@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Nethermind.PQ/Nethermind.PQ.csproj" />
+  <Project Path="src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj" />
+  <Project Path="tests/Nethermind.PQ.Tests/Nethermind.PQ.Tests.csproj" />
+  <Project Path="benchmarks/Nethermind.PQ.Benchmarks/Nethermind.PQ.Benchmarks.csproj" />
+</Solution>

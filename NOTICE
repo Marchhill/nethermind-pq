@@ -1,0 +1,51 @@
+nethermind-pq (Nethermind.PQ, Nethermind.PQ.Ethereum)
+
+The code is written from the specifications of its schemes: FIPS 180-4
+(SHA-2), FIPS 202 (SHA-3), FIPS 205 (SLH-DSA), NIST SP 800-208, RFC 8391
+(XMSS), RFC 8554 (LMS and HSS), the lean consensus specification of Ethereum
+(https://github.com/leanEthereum/leanSpec) for leanSig, and the leanXMSS and
+leanSPHINCS specification drafts. It is not a port of another implementation.
+It is distributed under the MIT License. See LICENSE.
+
+Constants taken from other projects:
+
+- src/Nethermind.PQ.Ethereum/LeanSig/LeanSigPoseidonConstants.cs holds
+  the round constants and matrix rows of Poseidon1 over the KoalaBear field,
+  copied from leanEthereum/leanSpec, which takes them from Plonky3
+  (https://github.com/Plonky3/Plonky3).
+
+Test data taken from other projects (tests only, not part of the packages):
+
+- Data/LmsAcvp.json and Data/SlhDsaAcvpSample.json are samples of the NIST
+  ACVP-Server vectors (https://github.com/usnistgov/ACVP-Server, commit
+  c719d09ba78c58c8a2083f0967c23fafb2e088bc).
+- Data/XmssKat.json is taken from
+  https://github.com/post-quantum-cryptography/KAT, directory XMSS, commit
+  f238e347b1323344208eb316df9993c923334817.
+- The LMS vectors in LmsTestsRfcVectors.cs are those of RFC 8554, Appendix F.
+- The leanSig vectors are those of leanEthereum/leanSpec, and an excerpt of
+  the first key of https://github.com/leanEthereum/leansig-test-keys.
+- Data/LeanXmssRustVector*.txt and Data/LeanSphincsRustVector*.txt are keys
+  and signatures that the Rust reference implementation of the two schemes
+  produced (https://github.com/leanEthereum/leanVM, crates/lean_xmss and
+  crates/lean_sphincs, commit 324c10bd3ecfc33375e53e3a4d8573fed145f381),
+  written by benchmarks/native/leanxmss_bench.rs and leansphincs_bench.rs.
+
+The tests and benchmarks use BouncyCastle.Cryptography from NuGet and, when
+it is present on the machine, the libcrypto of OpenSSL.
+
+Two optional scripts download and build other implementations to measure
+this code against. scripts/build-native-baselines.ps1: the SPHINCS+
+reference implementation (https://github.com/sphincs/sphincsplus).
+scripts/build-native-references.ps1: the eXtended Keccak Code Package
+(https://github.com/XKCP/XKCP), the LMS and HSS implementation of the authors
+of RFC 8554 (https://github.com/cisco/hash-sigs), the XMSS reference
+implementation (https://github.com/XMSS/xmss-reference), leanSig
+(https://github.com/leanEthereum/leanSig) and leanVM
+(https://github.com/leanEthereum/leanVM). The timing programs for them are in
+benchmarks/native. Both scripts use the w64devkit compiler
+(https://github.com/skeeto/w64devkit); the second also uses a Rust toolchain
+when one is installed.
+
+None of these is part of the two packages, and no code of
+theirs is in this repository.
