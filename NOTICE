@@ -30,6 +30,16 @@ Test data taken from other projects (tests only, not part of the packages):
   produced (https://github.com/leanEthereum/leanVM, crates/lean_xmss and
   crates/lean_sphincs, commit 324c10bd3ecfc33375e53e3a4d8573fed145f381),
   written by benchmarks/native/leanxmss_bench.rs and leansphincs_bench.rs.
+- Data/EthLib holds the leanSPHINCS and leanXMSS test vectors of EthLib, the
+  specification of the two schemes in Lean (https://github.com/ethereum/EthLib,
+  CC0-1.0, directory tests/cryptography, commit
+  c4474ed422d83b6b735ef802ee43960abe1b788f), unchanged, as leanVM carries them
+  at commit 324c10bd3ecfc33375e53e3a4d8573fed145f381.
+- Data/LeanBindings holds the leanSPHINCS test vectors of the native EIP-8288
+  backend of the Nethermind client
+  (https://github.com/NethermindEth/lean-bindings, MIT License, directory
+  src/bindings/Nethermind.Crypto.Lean/testing/lean-vectors, commit
+  8dbfc66e4bf0dd7723e531e62bc316c2f416eb53), unchanged.
 
 The tests and benchmarks use BouncyCastle.Cryptography from NuGet and, when
 it is present on the machine, the libcrypto of OpenSSL.
