@@ -47,6 +47,11 @@ design on random states against a plain permutation written from FIPS 202 before
   registers: the code the JIT makes has no spill. Rotations by 8 and by 56 bits are one byte shuffle. XKCP's AVX2
   code for four states, compiled by gcc on the same machine, takes 0.254 µs in its best configuration (0.509 µs for
   eight states) and 0.318 µs in its default one.
+- **Two states in Arm64 Neon registers**, four times, for Arm64: lane *i* of two states is one 128-bit register.
+  With the SHA3 extension (Armv8.2, exposed by .NET 11) the three-way XORs are `EOR3`, theta's rotate-and-XOR is
+  `RAX1`, theta's XOR and rho together are `XAR`, and chi is `BCAX`. On an Apple M-series core the eight states cost
+  0.60 µs, against 1.30 µs without the extension (a rotation is then a shift and a shift-and-insert) and 1.95 µs for
+  eight states one by one in general registers.
 - **One state** is what a chain of dependent hashes needs: a sponge over a long input, a Merkle path. With AVX-512
   each row of five lanes is one 512-bit register; pi gathers each output row from the five input rows with three
   lane permutations, theta is added by two permutations of the column parity (so theta and pi run side by side),
