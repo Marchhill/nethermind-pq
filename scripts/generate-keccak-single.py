@@ -675,6 +675,14 @@ class LaneKit:
     def rc(self, e): return f"{e} ^ Vector128.CreateScalarUnsafe({{rc}})"
 
 
+class Sha3LaneKit(LaneKit):
+    """One lane per 128-bit register with the Arm64 SHA3 extension: EOR3, RAX1, XAR and BCAX."""
+    def xor5(self, a): return f"Sha3.Xor(Sha3.Xor({a[0]}, {a[1]}, {a[2]}), {a[3]}, {a[4]})"
+    def d(self, cm, cp): return f"Sha3.BitwiseRotateLeftBy1AndXor({cm}, {cp})"
+    def b(self, a, d, rot): return f"Sha3.XorRotateRight({a}, {d}, {64 - rot})" if rot else f"{a} ^ {d}"
+    def chi(self, b0, b1, b2): return f"Sha3.BitwiseClearXor({b0}, {b2}, {b1})"
+
+
 def lanes_unrolled(k, name, summary):
     out = [f"    /// <summary>{summary}</summary>",
            "    [MethodImpl(MethodImplOptions.AggressiveOptimization)]",
@@ -803,6 +811,7 @@ def main():
         "using System.Runtime.CompilerServices;",
         "using System.Runtime.InteropServices;",
         "using System.Runtime.Intrinsics;",
+        "using System.Runtime.Intrinsics.Arm;",
         "using System.Runtime.Intrinsics.X86;",
         "",
         "namespace Nethermind.PQ.Hashing;",
@@ -817,8 +826,9 @@ def main():
         "/// With AVX-512 each row is one 512-bit register (lanes 5 to 7 kept zero); pi takes each output row from the",
         "/// five input rows with three permutations, theta is added to each output row by two permutations of the",
         "/// column parity (so theta and pi run side by side), rho is one variable rotation per output row, and chi is",
-        "/// two lane rotations and one TernaryLogic per row. Without AVX-512 the state is permuted in general registers,",
-        "/// each round reading its lanes from memory and writing its rows to a second buffer.",
+        "/// two lane rotations and one TernaryLogic per row. On Arm64 with the SHA3 extension (.NET 11), Permute keeps one",
+        "/// lane per 128-bit register. Otherwise the state is permuted in general registers, each round reading its lanes",
+        "/// from memory and writing its rows to a second buffer.",
         "/// No branch or memory index depends on the state, so the time does not depend on the data.",
         "/// </remarks>",
         "public static class KeccakF1600Single",
@@ -826,7 +836,7 @@ def main():
         "    /// <summary>The number of lanes that <see cref=\"Absorb17\"/> takes per block: the rate of SHA3-256 and Keccak-256.</summary>",
         "    public const int Rate17 = 17;",
         "",
-        "    /// <summary>True when this class uses AVX-512 on this machine; otherwise it uses general registers.</summary>",
+        "    /// <summary>True when this class uses AVX-512 on this machine (Permute alone also has an Arm64 SHA3 path).</summary>",
         "    public static bool IsAccelerated => Avx512F.IsSupported;",
         "",
         "    private static ReadOnlySpan<ulong> RoundConstants =>",
@@ -842,6 +852,9 @@ def main():
         "    public static void Permute(ref ulong state)",
         "    {",
         "        if (Avx512F.IsSupported) PermuteAvx512FusedLateRho(ref state);",
+        "#if NET11_0_OR_GREATER",
+        "        else if (Sha3.IsSupported) PermuteLanesSha3(ref state);",
+        "#endif",
         "        else PermuteFallback(ref state);",
         "    }",
         "",
@@ -892,6 +905,9 @@ def main():
     lines += emit_first(late, "PermuteFirst4Avx512") + [""]
     lines += emit_absorb(late, "Absorb17Avx512") + [""]
     lines += lanes_two_round(LaneKit(), "PermuteLanesTwoRound", "One lane per 128-bit register (no lane moves at all, as in the eight-state code), a loop of two rounds.") + [""]
+    lines += ["#if NET11_0_OR_GREATER"]
+    lines += lanes_two_round(Sha3LaneKit(), "PermuteLanesSha3", "One lane per 128-bit register with the Arm64 SHA3 extension, a loop of two rounds.")
+    lines += ["#endif", ""]
     lines += scalar_two_round() + [""] + scalar_memory()
     if everything:
         lines += [""] + lanes_unrolled(LaneKit(), "PermuteLanesUnrolled", "One lane per 128-bit register, 24 rounds written out, rows in place.")

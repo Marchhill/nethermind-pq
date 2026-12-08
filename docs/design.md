@@ -51,7 +51,8 @@ design on random states against a plain permutation written from FIPS 202 before
   With the SHA3 extension (Armv8.2, exposed by .NET 11) the three-way XORs are `EOR3`, theta's rotate-and-XOR is
   `RAX1`, theta's XOR and rho together are `XAR`, and chi is `BCAX`. On an Apple M-series core the eight states cost
   0.60 µs, against 1.30 µs without the extension (a rotation is then a shift and a shift-and-insert) and 1.95 µs for
-  eight states one by one in general registers.
+  eight states one by one in general registers. One state with one lane per register and the same instructions
+  costs 0.147 µs there, against 0.221 µs in general registers, and is what `Permute` runs on such a processor.
 - **One state** is what a chain of dependent hashes needs: a sponge over a long input, a Merkle path. With AVX-512
   each row of five lanes is one 512-bit register; pi gathers each output row from the five input rows with three
   lane permutations, theta is added by two permutations of the column parity (so theta and pi run side by side),
@@ -157,6 +158,9 @@ a 32-byte public key and a 7,740-byte signature.
   trees of 2^8 leaves and the 24 FORS trees, and runs the counter searches eight candidates per permutation. Trees
   and searches are independent of one another and spread over threads.
 - Verification is 515 hashes. Alone, a signature fills on average 4.5 of the 8 states (115 calls, 20 µs).
+  54 of those calls are chains of dependent hashes with one state of work (the sponges of T_k and T_v, Tree.fold),
+  and nothing in the same signature can run beside them; they take the one-state permutation instead (61
+  eight-state calls and 54 one-state ones), which is cheaper wherever eight states are not one AVX-512 pass.
   `VerifyBatch` gives each of eight signatures one state and runs them in lockstep, which needs no scheduler: the
   chain lengths of a valid layer always sum to the same number. 515 calls for eight signatures, 11.6 µs each.
 
