@@ -162,7 +162,9 @@ internal sealed class Sponge
 
 /// <summary>The verifier's view of a proof: the stream and openings it reads, and the sponge they feed
 /// (<c>transcript.rs</c>; <c>formal/Statement/Verifier/Transcript.lean</c>).</summary>
-internal sealed class Transcript(LeanVmProof proof, Digest fiatShamirIv, Digest publicInput)
+/// <remarks>Its reads, challenges, grinds and openings are virtual so that a test can stand in for the prover and reach
+/// a check no single change of a real proof reaches first.</remarks>
+internal class Transcript(LeanVmProof proof, Digest fiatShamirIv, Digest publicInput)
 {
     /// <summary>Round-by-round target in bits: every verifier message's error, after its grind, is at most 2^-125.</summary>
     public const int SecurityBits = 125;
@@ -181,7 +183,7 @@ internal sealed class Transcript(LeanVmProof proof, Digest fiatShamirIv, Digest 
 
     public int StreamOffset => _streamOffset;
 
-    public E Sample() => _sponge.Sample();
+    public virtual E Sample() => _sponge.Sample();
 
     public E[] Samples(int count)
     {
@@ -190,7 +192,7 @@ internal sealed class Transcript(LeanVmProof proof, Digest fiatShamirIv, Digest 
         return result;
     }
 
-    private E Next()
+    protected virtual E Next()
     {
         LeanVmRejection.Require(_streamOffset < proof.Stream.Length, LeanVmVerifierError.StreamExhausted);
         return proof.Stream[_streamOffset++];
@@ -213,7 +215,7 @@ internal sealed class Transcript(LeanVmProof proof, Digest fiatShamirIv, Digest 
 
     /// <summary>The nonce is absorbed with its own tag, and the permutation that draws the next challenge must leave
     /// its third lane with the low <paramref name="bits"/> bits zero. A grind of zero bits is nothing.</summary>
-    public void GrindCheck(int bits)
+    public virtual void GrindCheck(int bits)
     {
         if (bits == 0) return;
         E nonce = Next();
@@ -225,7 +227,7 @@ internal sealed class Transcript(LeanVmProof proof, Digest fiatShamirIv, Digest 
     /// <summary>The leaf images at <paramref name="queries"/>, authenticated against <paramref name="root"/>.</summary>
     /// <remarks>The Rust verifier recomputes each path's root; the decoder has hashed the phase's tree once, every path's
     /// nodes among it, so its one root is every path's (<see cref="LeanVmProof.MerkleRoots"/>).</remarks>
-    public K[][] Merkle(Digest root, ulong blockLength, ulong[] queries, int leafWords)
+    public virtual K[][] Merkle(Digest root, ulong blockLength, ulong[] queries, int leafWords)
     {
         int height = Multilinear.Log2Strict(blockLength);
         LeanVmRejection.Require(_openingOffset < proof.MerkleOpenings.Length, LeanVmVerifierError.MerkleOpeningMissing);

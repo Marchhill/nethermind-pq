@@ -19,7 +19,8 @@ internal static class LeanVmTests
         (byte[] xmss, byte[] sphincs) = ReadClaims(File.ReadAllBytes(Check.DataFile("LeanVmRoot.claims")));
         Check.True(LeanVmAggregate.Verify(proof, xmss, sphincs, out LeanVmVerifierError error), $"the native root aggregate verifies ({error})");
         Check.True(xmss.Length == 2 * LeanVmAggregate.ClaimSize && sphincs.Length == 3 * LeanVmAggregate.ClaimSize, "the fixture's claims");
-        WrongProgram(proof, xmss, sphincs);
+        LeanVmBytecode changedProgram = WrongProgram(proof, xmss, sphincs);
+        Rejections(proof, xmss, sphincs, changedProgram);
         Garbage();
 
         if (!LeanVmNative.IsAvailable(out string reason))
@@ -29,7 +30,11 @@ internal static class LeanVmTests
         }
         Check.True(LeanVmNative.ProtocolVersion == LeanVmAggregate.ProtocolVersion, "the native bindings run the pinned protocol version");
         Differential("root fixture", proof, xmss, sphincs, TestOptions.Quick ? 2 : 6);
-        if (TestOptions.Quick) return;
+        if (TestOptions.Quick)
+        {
+            Console.WriteLine("  skipped the fresh native aggregates (--quick)");
+            return;
+        }
         foreach ((string name, byte[] fresh, byte[] freshXmss, byte[] freshSphincs) in LeanVmNative.FreshAggregates())
         {
             Check.True(LeanVmAggregate.Verify(fresh, freshXmss, freshSphincs, out error), $"the fresh {name} aggregate verifies ({error})");
@@ -130,7 +135,7 @@ internal static class LeanVmTests
 
     /// <summary>A program that differs from the aggregation program in one instruction has another IV, and the root
     /// aggregate is no proof of it.</summary>
-    private static void WrongProgram(byte[] proof, byte[] xmss, byte[] sphincs)
+    private static LeanVmBytecode WrongProgram(byte[] proof, byte[] xmss, byte[] sphincs)
     {
         byte[] compact = AggregationGuest.ReadCompact();
         // The first instruction's tag follows the instruction count's varint; its first operand follows the tag.
@@ -145,6 +150,104 @@ internal static class LeanVmTests
         Check.True(LeanVmAggregate.VerifySorted(bytecode, proof, sortedXmss, sortedSphincs) != LeanVmVerifierError.None, "the root aggregate is no proof of a changed program");
         Check.True(LeanVmProgram.Decode(changed.AsSpan(0, changed.Length - 1)) is null, "a truncated program does not decode");
         Check.True(LeanVmProgram.Decode([.. changed, 0]) is null, "an extended program does not decode");
+        return bytecode;
+    }
+
+    /// <summary>
+    /// The checks no single change of the fixture reaches first, each reached by a change made for it, with the exact
+    /// error: removing any of them makes its case fail with another error or none.
+    /// </summary>
+    /// <remarks>
+    /// A changed stream element moves every later challenge, so it fails at the next grind or Merkle opening unless a
+    /// check reads it first. The cases change an element a check reads right away, change what a decoded proof holds,
+    /// verify against a program with the same IV but other values, or replace the prover with a stub transcript.
+    /// </remarks>
+    private static void Rejections(byte[] proof, byte[] xmss, byte[] sphincs, LeanVmBytecode changedProgram)
+    {
+        LeanVmBytecode guest = AggregationGuest.Bytecode;
+        const int pointBytes = 8 + 16 * 23;
+        E[] point = new E[23];
+        for (int i = 0; i < point.Length; i++)
+            point[i] = new E(BinaryPrimitives.ReadUInt64LittleEndian(proof.AsSpan(8 + 16 * i)), BinaryPrimitives.ReadUInt64LittleEndian(proof.AsSpan(16 + 16 * i)));
+        Digest publicInput = LeanVmAggregate.StatementDigest(guest.FiatShamirIv, LeanVmAggregate.SortedClaims(xmss, nameof(xmss)),
+            LeanVmAggregate.SortedClaims(sphincs, nameof(sphincs)), point, guest.Evaluate(point));
+        LeanVmProof vm = LeanVmProof.FromBytes(proof.AsSpan(pointBytes)) ?? throw new InvalidOperationException("a proof");
+        E[] stream = vm.Stream;
+        MerklePath[][] openings = vm.MerkleOpenings;
+        Digest[] roots = vm.MerkleRoots;
+        Expect(LeanVmVerifierError.None, () => LeanVmVerifier.VerifyExecution(guest, publicInput, vm), "the fixture");
+
+        void Execution(LeanVmVerifierError error, E[] changedStream, MerklePath[][] changedOpenings, Digest[] changedRoots, string what) =>
+            Expect(error, () => LeanVmVerifier.VerifyExecution(guest, publicInput, new LeanVmProof(changedStream, changedOpenings, changedRoots)), what);
+        E[] Flipped(int index)
+        {
+            E[] changed = (E[])stream.Clone();
+            changed[index] += E.One;
+            return changed;
+        }
+
+        Execution(LeanVmVerifierError.StreamExhausted, stream[..^1], openings, roots, "the stream's last element left out");
+        Execution(LeanVmVerifierError.StreamExhausted, stream[..^2], openings, roots, "the stream's last two elements left out");
+        Execution(LeanVmVerifierError.StreamNotConsumed, [.. stream, E.One], openings, roots, "an element after the stream");
+        Execution(LeanVmVerifierError.MerkleNotConsumed, stream, [.. openings, openings[^1]], [.. roots, roots[^1]], "a phase after the openings");
+        MerklePath[] shortLeaf = (MerklePath[])openings[0].Clone();
+        shortLeaf[0] = new MerklePath(shortLeaf[0].LeafIndex, shortLeaf[0].Leaf[..^1], shortLeaf[0].Siblings);
+        Execution(LeanVmVerifierError.MerkleOpeningShape, stream, [shortLeaf, .. openings[1..]], roots, "a leaf a word short");
+
+        // The program's value at the bytecode point is the last element the bus reads: a program with the pinned IV but
+        // other values fails right after it, and changing that element fails the slot sumcheck's last check.
+        Transcript transcript = new(vm, guest.FiatShamirIv, publicInput);
+        Expect(LeanVmVerifierError.BytecodeValue, () => LeanVmVerifier.VerifyExecution(transcript, changedProgram, publicInput), "a program with other values");
+        Execution(LeanVmVerifierError.BytecodeShare, Flipped(transcript.StreamOffset - 1), openings, roots, "the bytecode value changed");
+        // Found by changing each element of the fixture in turn: the KECCAK GKR's committed output word.
+        Execution(LeanVmVerifierError.KeccakOutputOpening, Flipped(KeccakOutputWord), openings, roots, "the committed Keccak output word changed");
+        Execution(LeanVmVerifierError.WhirTerminal, Flipped(stream.Length - 1), openings, roots, "the final sumcheck's last element changed");
+
+        // A stub prover: every scalar one but for those given, every challenge zero, no grind, and zero leaves. Its bus
+        // GKR holds with a zero count root; its WHIR folds disagree with the zero leaves at the first final query.
+        Layout layout = Layout.Build(guest, stream[0].C0, [.. stream[1..(1 + Layout.TableCount)].Select(value => value.C0)]);
+        Expect(LeanVmVerifierError.BusCountZero, () => Bus.VerifyBalance(layout, new StubTranscript([E.One, E.Zero])), "a zero bus count");
+        Expect(LeanVmVerifierError.WhirFinalQuery,
+            () => Whir.Verify(new StubTranscript([]), Layout.MinStackedLog, Whir.MinLogInvRate, E.Zero, default, _ => E.Zero), "a final query off the folded lane");
+    }
+
+    /// <summary>The fixture's stream element that only the KECCAK GKR's output opening reads before it checks it.</summary>
+    private const int KeccakOutputWord = 2066;
+
+    private static void Expect(LeanVmVerifierError expected, Action verify, string what)
+    {
+        LeanVmVerifierError actual = LeanVmVerifierError.None;
+        try
+        {
+            verify();
+        }
+        catch (LeanVmRejection rejection)
+        {
+            actual = rejection.Error;
+        }
+        Check.True(actual == expected, $"{what}: {actual}, expected {expected}");
+    }
+
+    /// <summary>A transcript that answers for the prover: the given scalars and then ones, zero challenges, grinds that
+    /// pass, and openings of zero leaves.</summary>
+    private sealed class StubTranscript(E[] first) : Transcript(new LeanVmProof(new E[1 << 10], [], []), default, default)
+    {
+        private int _read;
+
+        protected override E Next() => _read < first.Length ? first[_read++] : E.One;
+
+        public override E Sample() => E.Zero;
+
+        public override void GrindCheck(int bits)
+        {
+        }
+
+        public override K[][] Merkle(Digest root, ulong blockLength, ulong[] queries, int leafWords)
+        {
+            K[][] leaves = new K[queries.Length][];
+            for (int i = 0; i < leaves.Length; i++) leaves[i] = new K[leafWords];
+            return leaves;
+        }
     }
 
     /// <summary>Bytes that are no proof give false, never an exception.</summary>

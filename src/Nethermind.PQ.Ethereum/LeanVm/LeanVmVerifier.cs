@@ -43,9 +43,14 @@ internal static class LeanVmVerifier
     /// <summary>Verifies that <paramref name="proof"/> shows an execution of <paramref name="bytecode"/> on
     /// <paramref name="publicInput"/>; returns where the bus's bytecode sumcheck leaves the stacked bytecode.</summary>
     /// <exception cref="LeanVmRejection">The proof is rejected.</exception>
-    public static E[] VerifyExecution(LeanVmBytecode bytecode, Digest publicInput, LeanVmProof proof)
+    public static E[] VerifyExecution(LeanVmBytecode bytecode, Digest publicInput, LeanVmProof proof) =>
+        VerifyExecution(new Transcript(proof, bytecode.FiatShamirIv, publicInput), bytecode, publicInput);
+
+    /// <summary><see cref="VerifyExecution(LeanVmBytecode, Digest, LeanVmProof)"/> on a transcript already started from
+    /// the IV and the public input.</summary>
+    /// <exception cref="LeanVmRejection">The proof is rejected.</exception>
+    public static E[] VerifyExecution(Transcript transcript, LeanVmBytecode bytecode, Digest publicInput)
     {
-        Transcript transcript = new(proof, bytecode.FiatShamirIv, publicInput);
 
         // 1] Memory log-size, table row counts, and log-inv-rate in WHIR.
         E[] announced = transcript.NextScalars(2 + Layout.TableCount);
