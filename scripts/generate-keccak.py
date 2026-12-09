@@ -45,6 +45,7 @@ class Scalar:
     def xor_rol(self, a, d, n): return f"BitOperations.RotateLeft({a} ^ {d}, {n})" if n else f"{a} ^ {d}"
     def chi(self, a, b, c): return f"{a} ^ (~{b} & {c})"
     def constant(self): return "Unsafe.Add(ref constants, round)"
+    def theta_d(self, x): return self.xor(f"c{(x + 4) % 5}", self.rol(f"c{(x + 1) % 5}", 1))
 
 
 class Avx2(Scalar):
@@ -88,12 +89,7 @@ class NeonSha3(Neon):
     def xor5(self, a): return f"Sha3.Xor(Sha3.Xor({a[0]}, {a[1]}, {a[2]}), {a[3]}, {a[4]})"
     def xor_rol(self, a, d, n): return f"Sha3.XorRotateRight({a}, {d}, {64 - n})" if n else f"{a} ^ {d}"
     def chi(self, a, b, c): return f"Sha3.BitwiseClearXor({a}, {c}, {b})"
-
-
-def theta_d(k, x):
-    if isinstance(k, NeonSha3):
-        return f"Sha3.BitwiseRotateLeftBy1AndXor(c{(x + 4) % 5}, c{(x + 1) % 5})"
-    return k.xor(f'c{(x + 4) % 5}', k.rol(f'c{(x + 1) % 5}', 1))
+    def theta_d(self, x): return f"Sha3.BitwiseRotateLeftBy1AndXor(c{(x + 4) % 5}, c{(x + 1) % 5})"
 
 
 def rounds(k, indent, count=24):
@@ -103,7 +99,7 @@ def rounds(k, indent, count=24):
     for x in range(5):
         out.append(f"{p}{k.type_} c{x} = {k.xor5([f'a{x + 5 * y}' for y in range(5)])};")
     for x in range(5):
-        out.append(f"{p}{k.type_} d{x} = {theta_d(k, x)};")
+        out.append(f"{p}{k.type_} d{x} = {k.theta_d(x)};")
     for dest in range(25):
         src, column, rot = SOURCE[dest]
         if getattr(k, "two_steps", False) and rot:
@@ -127,7 +123,7 @@ def last_round(k, indent, lanes):
     for x in range(5):
         out.append(f"{p}{k.type_} c{x} = {k.xor5([f'a{x + 5 * y}' for y in range(5)])};")
     for x in range(5):
-        out.append(f"{p}{k.type_} d{x} = {theta_d(k, x)};")
+        out.append(f"{p}{k.type_} d{x} = {k.theta_d(x)};")
     for dest in range(5):
         src, column, rot = SOURCE[dest]
         if getattr(k, "two_steps", False) and rot:
