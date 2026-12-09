@@ -473,11 +473,16 @@ internal static class LeanVmNative
             using Ethereum.PostQuantum.Aggregate _ = Ethereum.PostQuantum.Aggregate.FromBytes(proof, Claims(xmss), Claims(sphincs));
             return true;
         }
-        catch (Ethereum.PostQuantum.LeanPqException)
+        catch (Ethereum.PostQuantum.LeanPqException e) when (e.Message is MalformedAggregate or AggregateRejected)
         {
             return false;
         }
     }
+
+    // The two checked errors of Aggregate::from_bytes (bindings/rust/src/error.rs at the pin); any other failure, a
+    // panic or a null handle, is no verdict and fails the test.
+    private const string MalformedAggregate = "malformed aggregate: the bytes are not a leanVM aggregate proof";
+    private const string AggregateRejected = "the aggregate does not prove the given claims";
 
     private static Ethereum.PostQuantum.SignatureClaim[] Claims(byte[] claims)
     {
