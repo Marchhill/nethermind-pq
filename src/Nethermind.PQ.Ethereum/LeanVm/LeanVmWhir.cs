@@ -150,14 +150,17 @@ internal static class Whir
 
     /// <summary>The level's batched query claims, as one weight at <paramref name="point"/>: each query's novel-basis
     /// column weight <c>prod_k (1 + p_k (1 + What_k(x_q)))</c>, scaled by its power of the level's lambda.</summary>
-    private static E InducedWeight(int messageLog, ulong[] queries, E[] queryWeights, ReadOnlySpan<E> point)
+    /// <param name="messageLog">The level's message log size, the length the point must have.</param>
+    /// <param name="queryWhats">Each query's <c>What_k(x_q)</c>, from the level's subspace.</param>
+    /// <param name="queryWeights">Each query's power of lambda.</param>
+    /// <param name="point">The terminal point, restricted to the level's message coordinates.</param>
+    private static E InducedWeight(int messageLog, K[][] queryWhats, E[] queryWeights, ReadOnlySpan<E> point)
     {
         LeanVmRejection.Require(point.Length == messageLog, LeanVmVerifierError.InducedBasisDimensions);
-        Subspace subspace = new(messageLog);
         E total = E.Zero;
-        for (int q = 0; q < queries.Length; q++)
+        for (int q = 0; q < queryWhats.Length; q++)
         {
-            K[] what = subspace.At(new K(queries[q]));
+            K[] what = queryWhats[q];
             E product = queryWeights[q];
             for (int k = 0; k < point.Length; k++) product *= E.One + point[k] * (new K(1) + what[k]);
             total += product;
@@ -260,10 +263,11 @@ internal static class Whir
             K[][] words = transcript.Merkle(currentRoot, blockLength, queries, leafWords);
             // Each row folds to the folded lane at its point; less the high part it is the low part's value there.
             E batched = E.Zero;
+            K[][] queryWhats = new K[queries.Length][];
             for (int q = 0; q < queries.Length; q++)
             {
                 K x = new(queries[q]);
-                K[] what = subspace.At(x);
+                K[] what = queryWhats[q] = subspace.At(x);
                 E correction = NovelEval(high, what) * what[mu];
                 batched += queryWeights[q] * (FoldRow(LanesOf(words[q]), x, rounds) + correction);
             }
@@ -274,7 +278,7 @@ internal static class Whir
             E lambda2 = lambda * lambda;
             claim += lambda2 * batched;
             int levelMu = mu;
-            glued.Add(new GluedClaim(lambda2, foldStart, x => InducedWeight(levelMu, queries, queryWeights, x)));
+            glued.Add(new GluedClaim(lambda2, foldStart, x => InducedWeight(levelMu, queryWhats, queryWeights, x)));
             currentRoot = nextRoot;
         }
 
