@@ -174,11 +174,19 @@ internal static class LeanVmTests
         LeanVmProof vm = LeanVmProof.FromBytes(proof.AsSpan(pointBytes)) ?? throw new InvalidOperationException("a proof");
         E[] stream = vm.Stream;
         MerklePath[][] openings = vm.MerkleOpenings;
-        Digest[] roots = vm.MerkleRoots;
         Expect(LeanVmVerifierError.None, () => LeanVmVerifier.VerifyExecution(guest, publicInput, vm), "the fixture");
 
-        void Execution(LeanVmVerifierError error, E[] changedStream, MerklePath[][] changedOpenings, Digest[] changedRoots, string what) =>
-            Expect(error, () => LeanVmVerifier.VerifyExecution(guest, publicInput, new LeanVmProof(changedStream, changedOpenings, changedRoots)), what);
+        void Execution(LeanVmVerifierError error, E[] changedStream, MerklePath[][] changedOpenings, string what) =>
+            Expect(error, () => LeanVmVerifier.VerifyExecution(guest, publicInput, LeanVmProof.FromParts(changedStream, changedOpenings)), what);
+        void Encoding(LeanVmVerifierError error, string section, int offset, string what)
+        {
+            (_, int start, int length) = Sections(proof).Find(s => s.Name == section);
+            Check.True(offset < length, $"{section} has byte {offset}");
+            byte[] changed = (byte[])proof.Clone();
+            changed[start + offset] ^= 1;
+            Check.True(LeanVmAggregate.Verify(changed, xmss, sphincs, out LeanVmVerifierError actual) == (error == LeanVmVerifierError.None) && actual == error,
+                $"{what}: {actual}, expected {error}");
+        }
         E[] Flipped(int index)
         {
             E[] changed = (E[])stream.Clone();
@@ -186,22 +194,30 @@ internal static class LeanVmTests
             return changed;
         }
 
-        Execution(LeanVmVerifierError.StreamExhausted, stream[..^1], openings, roots, "the stream's last element left out");
-        Execution(LeanVmVerifierError.StreamExhausted, stream[..^2], openings, roots, "the stream's last two elements left out");
-        Execution(LeanVmVerifierError.StreamNotConsumed, [.. stream, E.One], openings, roots, "an element after the stream");
-        Execution(LeanVmVerifierError.MerkleNotConsumed, stream, [.. openings, openings[^1]], [.. roots, roots[^1]], "a phase after the openings");
+        Execution(LeanVmVerifierError.StreamExhausted, stream[..^1], openings, "the stream's last element left out");
+        Execution(LeanVmVerifierError.StreamNotConsumed, [.. stream, E.One], openings, "an element after the stream");
+        Execution(LeanVmVerifierError.MerkleNotConsumed, stream, [.. openings, openings[^1]], "a phase after the openings");
+        Execution(LeanVmVerifierError.MerkleOpeningMissing, stream, openings[..^1], "the last phase left out");
         MerklePath[] shortLeaf = (MerklePath[])openings[0].Clone();
         shortLeaf[0] = new MerklePath(shortLeaf[0].LeafIndex, shortLeaf[0].Leaf[..^1], shortLeaf[0].Siblings);
-        Execution(LeanVmVerifierError.MerkleOpeningShape, stream, [shortLeaf, .. openings[1..]], roots, "a leaf a word short");
+        Execution(LeanVmVerifierError.MerkleOpeningShape, stream, [shortLeaf, .. openings[1..]], "a leaf a word short");
+        MerklePath[] swapped = (MerklePath[])openings[0].Clone();
+        int other = Array.FindIndex(swapped, path => path.LeafIndex != swapped[0].LeafIndex);
+        (swapped[0], swapped[other]) = (swapped[other], swapped[0]);
+        Execution(LeanVmVerifierError.MerkleOpeningPosition, stream, [swapped, .. openings[1..]], "two paths swapped");
+        Encoding(LeanVmVerifierError.MerkleRootMismatch, "phase 0 rows", 8 * 3 + 2, "a leaf word changed");
+        Encoding(LeanVmVerifierError.MerkleRootMismatch, "phase 0 siblings", 32 * 2 + 5, "a sibling changed");
+        // The first grind is the commitment's OOD sample's, after the announced sizes and the root's two halves.
+        Execution(LeanVmVerifierError.GrindingNonce, Flipped(2 + Layout.TableCount + 2), openings, "the first grind's nonce changed");
 
         // The program's value at the bytecode point is the last element the bus reads: a program with the pinned IV but
         // other values fails right after it, and changing that element fails the slot sumcheck's last check.
         Transcript transcript = new(vm, guest.FiatShamirIv, publicInput);
         Expect(LeanVmVerifierError.BytecodeValue, () => LeanVmVerifier.VerifyExecution(transcript, changedProgram, publicInput), "a program with other values");
-        Execution(LeanVmVerifierError.BytecodeShare, Flipped(transcript.StreamOffset - 1), openings, roots, "the bytecode value changed");
+        Execution(LeanVmVerifierError.BytecodeShare, Flipped(transcript.StreamOffset - 1), openings, "the bytecode value changed");
         // Found by changing each element of the fixture in turn: the KECCAK GKR's committed output word.
-        Execution(LeanVmVerifierError.KeccakOutputOpening, Flipped(KeccakOutputWord), openings, roots, "the committed Keccak output word changed");
-        Execution(LeanVmVerifierError.WhirTerminal, Flipped(stream.Length - 1), openings, roots, "the final sumcheck's last element changed");
+        Execution(LeanVmVerifierError.KeccakOutputOpening, Flipped(KeccakOutputWord), openings, "the committed Keccak output word changed");
+        Execution(LeanVmVerifierError.WhirTerminal, Flipped(stream.Length - 1), openings, "the final sumcheck's last element changed");
 
         // A stub prover: every scalar one but for those given, every challenge zero, no grind, and zero leaves. Its bus
         // GKR holds with a zero count root; its WHIR folds disagree with the zero leaves at the first final query.
@@ -230,7 +246,7 @@ internal static class LeanVmTests
 
     /// <summary>A transcript that answers for the prover: the given scalars and then ones, zero challenges, grinds that
     /// pass, and openings of zero leaves.</summary>
-    private sealed class StubTranscript(E[] first) : Transcript(new LeanVmProof(new E[1 << 10], [], []), default, default)
+    private sealed class StubTranscript(E[] first) : Transcript(LeanVmProof.FromParts([], []), default, default)
     {
         private int _read;
 
