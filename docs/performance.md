@@ -190,9 +190,18 @@ Measured on another machine than the rest of this page: an Apple M2 Max (ARM64),
 | Aggregate | Size | This, .NET 11 | This, .NET 10 | leanVM (Rust) | × | This, no hardware intrinsics | Allocated by one verification |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Leaf, 3 leanSPHINCS claims | 160,016 B | 5.35 ms | 5.04 ms | 7.75 ms | 1.45 | 10.8 ms | 1.07 MB |
-| Node over that leaf and one of 2 leanXMSS claims | 187,624 B | 7.26 ms | 7.28 ms | 12.2 ms | 1.68 | 15.7 ms | 1.12 MB |
+| Node over that leaf and a 2-claim leanXMSS leaf | 187,624 B | 7.26 ms | 7.28 ms | 12.2 ms | 1.68 | 15.7 ms | 1.12 MB |
 
-The aggregation program is expanded and checked once per process, in 0.4 to 0.9 s (`LeanVmAggregate.Prepare`). An evaluation of the program's bytecode costs 2.7 ms (5.7 ms without hardware intrinsics): a leaf, which defers the all-zeros point, makes one, at the bus's bytecode point; a node makes a second, at its non-zero deferred point. Decoding the proof takes 0.9 ms. The last column is `DOTNET_EnableHWIntrinsic=0`, the plain carry-less multiply; it is what x64 without `PCLMULQDQ` would run. The x64 path has not been timed.
+The aggregation program is expanded and checked once per process, in 0.4 to 0.9 s (`LeanVmAggregate.Prepare`). An evaluation of the program's bytecode costs 2.7 ms (5.7 ms without hardware intrinsics): a leaf, which defers the all-zeros point, makes one, at the bus's bytecode point; a node makes a second, at its non-zero deferred point. Decoding the proof takes 0.9 ms. The last column is `DOTNET_EnableHWIntrinsic=0`, the plain carry-less multiply; it is what x64 without `PCLMULQDQ` would run.
+
+On x64, an AMD EPYC 7642 (Zen 2, AVX2, Keccak four states at a time), .NET 11, the same driver, the range of two runs:
+
+| Aggregate | This, .NET 11 | leanVM (Rust) | × | Allocated by one verification |
+|---|---:|---:|---:|---:|
+| Leaf, 3 leanSPHINCS claims | 9.46–9.68 ms | 18.6–20.5 ms | 2.0 | 1.07 MB |
+| Node over that leaf and a 2-claim leanXMSS leaf | 13.7–14.6 ms | 28.9–30.5 ms | 2.1 | 1.12 MB |
+
+There, decoding the root proof takes 0.85 ms with its tree nodes hashed four at a time, 1.73 ms one at a time.
 
 ## LMS and HSS (RFC 8554)
 

@@ -118,6 +118,7 @@ internal static class LeanVmTests
     /// encoding check against bytecodes that encode no program.</summary>
     private static void Bytecode()
     {
+        // Only MSBuild on Windows infers a culture from the ".bin" in the name, so only a Windows build can fail this.
         Check.True(Array.IndexOf(typeof(LeanVmAggregate).Assembly.GetManifestResourceNames(), AggregationGuest.ResourceName) >= 0,
             "the program is a resource of the main assembly, not of a satellite");
         LeanVmBytecode guest = AggregationGuest.Bytecode;

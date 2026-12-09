@@ -8,7 +8,7 @@
 //!
 //! Into the folder: AggregationGuest.bin, the aggregation program in the compact form LeanVmProgram.cs reads, and the
 //! tests' aggregates with their claims (AggregateClaims::to_bytes): LeanVmLeaf, a leaf of three leanSPHINCS claims;
-//! LeanVmRoot, a node over that leaf and one of two leanXMSS claims; LeanVmLeafRate1, 3 and 4, the first leaf proved
+//! LeanVmRoot, a node over that leaf and a 2-claim leanXMSS leaf; LeanVmLeafRate1, 3 and 4, the first leaf proved
 //! at the other log inverse rates. Proving is deterministic, so the files do not
 //! change. It prints "operation,microseconds" lines.
 
