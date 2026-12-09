@@ -191,11 +191,19 @@ internal static class LeanVmTests
             LeanVmAggregate.SortedClaims(sphincs, nameof(sphincs)), point, guest.Evaluate(point));
         LeanVmProof vm = LeanVmProof.FromBytes(proof.AsSpan(pointBytes)) ?? throw new InvalidOperationException("a proof");
         E[] stream = vm.Stream;
-        MerklePath[][] openings = vm.MerkleOpenings;
+        MerklePhase[] openings = vm.Phases;
         Expect(LeanVmVerifierError.None, () => LeanVmVerifier.VerifyExecution(guest, publicInput, vm), "the fixture");
+        // Hashing the trees' nodes eight at a time gives the same phases as one at a time.
+        foreach (bool batched in new[] { false, true })
+        {
+            LeanVmProof decoded = LeanVmProof.FromBytes(proof.AsSpan(pointBytes), batched) ?? throw new InvalidOperationException("a proof");
+            for (int phase = 0; phase < openings.Length; phase++)
+                Check.True(decoded.Phases[phase].Root == openings[phase].Root && decoded.Phases[phase].Height == openings[phase].Height,
+                    $"phase {phase} decodes alike with batched hashing {batched}");
+        }
 
-        void Execution(LeanVmVerifierError error, E[] changedStream, MerklePath[][] changedOpenings, string what) =>
-            Expect(error, () => LeanVmVerifier.VerifyExecution(guest, publicInput, LeanVmProof.FromParts(changedStream, changedOpenings)), what);
+        void Execution(LeanVmVerifierError error, E[] changedStream, MerklePhase[] changedOpenings, string what) =>
+            Expect(error, () => LeanVmVerifier.VerifyExecution(guest, publicInput, new LeanVmProof(changedStream, changedOpenings)), what);
         void Encoding(LeanVmVerifierError error, string section, int offset, string what)
         {
             (_, int start, int length) = Sections(proof).Find(s => s.Name == section);
@@ -216,18 +224,17 @@ internal static class LeanVmTests
         Execution(LeanVmVerifierError.StreamNotConsumed, [.. stream, E.One], openings, "an element after the stream");
         Execution(LeanVmVerifierError.MerkleNotConsumed, stream, [.. openings, openings[^1]], "a phase after the openings");
         Execution(LeanVmVerifierError.MerkleOpeningMissing, stream, openings[..^1], "the last phase left out");
-        MerklePath[] shortLeaf = (MerklePath[])openings[0].Clone();
-        shortLeaf[0] = new MerklePath(shortLeaf[0].LeafIndex, shortLeaf[0].Leaf[..^1], shortLeaf[0].Siblings);
-        Execution(LeanVmVerifierError.MerkleOpeningShape, stream, [shortLeaf, .. openings[1..]], "a leaf a word short");
-        MerklePath[] swapped = (MerklePath[])openings[0].Clone();
+        MerklePhase first = openings[0];
+        MerklePath[] shortLeaf = (MerklePath[])first.Paths.Clone();
+        shortLeaf[0] = new MerklePath(shortLeaf[0].LeafIndex, shortLeaf[0].Leaf[..^1]);
+        Execution(LeanVmVerifierError.MerkleOpeningShape, stream, [first with { Paths = shortLeaf }, .. openings[1..]], "a leaf a word short");
+        Execution(LeanVmVerifierError.MerkleOpeningShape, stream, [first with { Height = first.Height - 1 }, .. openings[1..]], "a tree a level short");
+        MerklePath[] swapped = (MerklePath[])first.Paths.Clone();
         int other = Array.FindIndex(swapped, path => path.LeafIndex != swapped[0].LeafIndex);
         (swapped[0], swapped[other]) = (swapped[other], swapped[0]);
-        Execution(LeanVmVerifierError.MerkleOpeningPosition, stream, [swapped, .. openings[1..]], "two paths swapped");
-        MerklePath[] otherSibling = (MerklePath[])openings[0].Clone();
-        Digest[] siblings = (Digest[])otherSibling[1].Siblings.Clone();
-        siblings[0] = Digest.FromHalves(siblings[0].Low + E.One, siblings[0].High);
-        otherSibling[1] = new MerklePath(otherSibling[1].LeafIndex, otherSibling[1].Leaf, siblings);
-        Execution(LeanVmVerifierError.MerkleRootMismatch, stream, [otherSibling, .. openings[1..]], "a sibling of the second path changed");
+        Execution(LeanVmVerifierError.MerkleOpeningPosition, stream, [first with { Paths = swapped }, .. openings[1..]], "two paths swapped");
+        Execution(LeanVmVerifierError.MerkleRootMismatch, stream, [first with { Root = Digest.FromHalves(first.Root.Low + E.One, first.Root.High) }, .. openings[1..]],
+            "the paths' root changed");
         Encoding(LeanVmVerifierError.MerkleRootMismatch, "phase 0 rows", 8 * 3 + 2, "a leaf word changed");
         Encoding(LeanVmVerifierError.MerkleRootMismatch, "phase 0 siblings", 32 * 2 + 5, "a sibling changed");
         // The first grind is the commitment's OOD sample's, after the announced sizes and the root's two halves.
@@ -269,7 +276,7 @@ internal static class LeanVmTests
 
     /// <summary>A transcript that answers for the prover: the given scalars and then ones, zero challenges, grinds that
     /// pass, and openings of zero leaves.</summary>
-    private sealed class StubTranscript(E[] first) : Transcript(LeanVmProof.FromParts([], []), default, default)
+    private sealed class StubTranscript(E[] first) : Transcript(new LeanVmProof([], []), default, default)
     {
         private int _read;
 

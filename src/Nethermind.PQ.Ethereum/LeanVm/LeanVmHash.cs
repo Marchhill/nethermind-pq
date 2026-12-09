@@ -89,19 +89,23 @@ internal static class LeanVmHash
         return Digest.FromBytes(output);
     }
 
-    public static Digest HashPair(Digest left, Digest right)
+    /// <summary>Keccak-256 of each <paramref name="inputLength"/>-byte input in turn, into <paramref name="outputs"/>.</summary>
+    /// <param name="inputs">The inputs, one after another.</param>
+    /// <param name="inputLength">The length of each input.</param>
+    /// <param name="outputs">One digest per input.</param>
+    /// <param name="batched">Whether to hash full groups of eight inputs together, the rest one at a time.</param>
+    public static void HashEach(ReadOnlySpan<byte> inputs, int inputLength, Span<Digest> outputs, bool batched)
     {
-        Span<byte> pair = stackalloc byte[64];
-        left.WriteTo(pair);
-        right.WriteTo(pair[32..]);
-        return Hash(pair);
-    }
-
-    /// <summary>A leaf's hash: its words, little-endian.</summary>
-    public static Digest HashLeaf(ReadOnlySpan<K> image)
-    {
-        byte[] bytes = new byte[8 * image.Length];
-        for (int i = 0; i < image.Length; i++) BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(8 * i), image[i].Value);
-        return Hash(bytes);
+        Span<byte> digests = stackalloc byte[8 * 32];
+        int i = 0;
+        if (batched)
+        {
+            for (; i + 8 <= outputs.Length; i += 8)
+            {
+                Keccak.Keccak256X8(inputs.Slice(i * inputLength, 8 * inputLength), inputLength, digests);
+                for (int k = 0; k < 8; k++) outputs[i + k] = Digest.FromBytes(digests[(32 * k)..]);
+            }
+        }
+        for (; i < outputs.Length; i++) outputs[i] = Hash(inputs.Slice(i * inputLength, inputLength));
     }
 }
