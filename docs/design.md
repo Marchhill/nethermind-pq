@@ -160,9 +160,8 @@ a 32-byte public key and a 7,740-byte signature.
   and searches are independent of one another and spread over threads.
 - Verification is 515 hashes. Alone, a signature fills on average 4.5 of the 8 states (115 calls, 20 µs).
   54 of those calls are chains of dependent hashes with one state of work (the sponges of T_k and T_v, Tree.fold),
-  and nothing in the same signature can run beside them; they take the one-state permutation instead (61
-  eight-state calls and 54 one-state ones). With AVX-512 the two permutations cost about the same and the
-  eight-state call is kept.
+  and nothing in the same signature can run beside them; they hash one state of 25 consecutive lanes with the
+  one-state permutation instead (61 eight-state calls and 54 one-state ones).
   `VerifyBatch` gives each of eight signatures one state and runs them in lockstep, which needs no scheduler: the
   chain lengths of a valid layer always sum to the same number. 515 calls for eight signatures, 11.6 µs each.
 
