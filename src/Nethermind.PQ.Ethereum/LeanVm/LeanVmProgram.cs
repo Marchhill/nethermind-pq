@@ -94,7 +94,6 @@ internal sealed class LeanVmProgram
     /// <summary>The program's stacked bytecode, prepared; null if it is not the encoding of a program.</summary>
     public LeanVmBytecode? ToBytecode() => LeanVmBytecode.Create(Count << Layout.BusBits, StackedWord);
 
-    /// <summary>Decompresses a Brotli stream.</summary>
     public static byte[] Decompress(Stream compressed)
     {
         using BrotliStream brotli = new(compressed, CompressionMode.Decompress);

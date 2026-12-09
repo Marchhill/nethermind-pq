@@ -1,7 +1,7 @@
 //! Writes what the leanVM aggregate verifier of this library is built and tested from, with the Rust leanVM
 //! (github.com/leanEthereum/leanVM) at commit 17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b, protocol version 1, the commit
-//! of the Ethereum.LeanPq 0.19.2 bindings, and times its native verifier. Copy this file to crates/lean_vm/examples
-//! of that commit and run it from the repository root:
+//! of the Ethereum.LeanPq 0.19.2 bindings, and times its native verifier. Copy this file as
+//! crates/lean_vm/examples/pq_leanvm.rs of that commit and run it from the repository root:
 //!
 //!     cargo run --release --locked -p lean_vm --example pq_leanvm -- <folder>
 //!     brotli -q 11 -w 24 -c <folder>/AggregationGuest.bin > src/Nethermind.PQ.Ethereum/LeanVm/AggregationGuest.bin.br

@@ -67,8 +67,6 @@ public enum LeanVmVerifierError
     CommittedSize,
     /// <summary>Too many stacked claims.</summary>
     StackedClaims,
-    /// <summary>Bytecode is not the encoding of a program.</summary>
-    BytecodeShape,
 }
 
 /// <summary>A rejection, thrown inside the verifier and turned into a verdict at its entry point.</summary>
