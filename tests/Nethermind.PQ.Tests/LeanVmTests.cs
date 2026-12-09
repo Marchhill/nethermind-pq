@@ -205,6 +205,11 @@ internal static class LeanVmTests
         int other = Array.FindIndex(swapped, path => path.LeafIndex != swapped[0].LeafIndex);
         (swapped[0], swapped[other]) = (swapped[other], swapped[0]);
         Execution(LeanVmVerifierError.MerkleOpeningPosition, stream, [swapped, .. openings[1..]], "two paths swapped");
+        MerklePath[] otherSibling = (MerklePath[])openings[0].Clone();
+        Digest[] siblings = (Digest[])otherSibling[1].Siblings.Clone();
+        siblings[0] = Digest.FromHalves(siblings[0].Low + E.One, siblings[0].High);
+        otherSibling[1] = new MerklePath(otherSibling[1].LeafIndex, otherSibling[1].Leaf, siblings);
+        Execution(LeanVmVerifierError.MerkleRootMismatch, stream, [otherSibling, .. openings[1..]], "a sibling of the second path changed");
         Encoding(LeanVmVerifierError.MerkleRootMismatch, "phase 0 rows", 8 * 3 + 2, "a leaf word changed");
         Encoding(LeanVmVerifierError.MerkleRootMismatch, "phase 0 siblings", 32 * 2 + 5, "a sibling changed");
         // The first grind is the commitment's OOD sample's, after the announced sizes and the root's two halves.
