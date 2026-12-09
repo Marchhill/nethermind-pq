@@ -53,7 +53,7 @@ with one lane per 128-bit register reuse the eight-state round and are checked b
   `RAX1`, theta's XOR and rho together are `XAR`, and chi is `BCAX`. On an Apple M-series core the eight states cost
   0.60 µs, against 1.30 µs without the extension (a rotation is then a shift and a shift-and-insert) and 1.95 µs for
   eight states one by one in general registers. One state with one lane per register and the same instructions
-  costs 0.147 µs there, against 0.221 µs in general registers; `Permute`, `PermuteFirst4` and `Absorb17` use it on
+  costs 0.147 µs there, against 0.207 µs in general registers; `Permute`, `PermuteFirst4` and `Absorb17` use it on
   such a processor.
 - **One state** is what a chain of dependent hashes needs: a sponge over a long input, a Merkle path. With AVX-512
   each row of five lanes is one 512-bit register; pi gathers each output row from the five input rows with three
@@ -61,9 +61,12 @@ with one lane per 128-bit register reuse the eight-state round and are checked b
   rho is one variable rotation per row, chi is two lane rotations and one `vpternlogq`. That is 0.141 µs, as much as
   eight states cost, because the limit is the same: the lane permutations have a latency of five cycles and the
   processor runs two per cycle. On Arm64 with SHA3 on .NET 11 each lane is one 128-bit register (see above). On x86
-  without AVX-512, and on Arm64 without SHA3 or on .NET 10, the state is permuted in general registers, each round
-  reading its lanes from memory and writing its rows to a second buffer (0.157 µs here; the form with all 25 lanes
-  in local variables, which the JIT cannot keep in 15 registers, is 0.20 µs). With AVX-512, `Absorb17` keeps the
+  without AVX-512 the state is permuted in general registers, each round reading its lanes from memory and writing
+  its rows to a second buffer (0.157 µs here; the form with all 25 lanes in local variables, which the JIT cannot
+  keep in 15 registers, is 0.20 µs). On Arm64 without SHA3 or on .NET 10, which has the registers for it, `Permute`
+  and `Absorb17` take the form with all lanes in locals (0.207 µs on an Apple M-series core, against 0.225 µs with
+  the lanes in memory); `PermuteFirst4` keeps the scalar code of `KeccakF1600` (0.230 µs), as no form of the
+  locals design stops after lanes 0 to 3. With AVX-512, `Absorb17` keeps the
   state in registers across the blocks of a sponge; with Arm64 SHA3 that is no faster than one `Permute` per block,
   which is what it does there.
 - **`PermuteX8First4`** produces only lanes 0 to 3 of each result. A hash whose output is 32 bytes or less needs no
