@@ -30,6 +30,14 @@ internal static class Multilinear
     public static E[] EqKernel(ReadOnlySpan<E> point)
     {
         E[] result = new E[1 << point.Length];
+        EqKernel(point, result);
+        return result;
+    }
+
+    /// <summary><see cref="EqKernel(ReadOnlySpan{E})"/> into the first <c>2^point.Length</c> entries of
+    /// <paramref name="result"/>.</summary>
+    public static void EqKernel(ReadOnlySpan<E> point, Span<E> result)
+    {
         result[0] = E.One;
         for (int k = 0; k < point.Length; k++)
         {
@@ -42,7 +50,6 @@ internal static class Multilinear
                 result[i] += high;
             }
         }
-        return result;
     }
 
     /// <summary>The multilinear extension of <paramref name="table"/> at <paramref name="point"/>, LSB-first.</summary>

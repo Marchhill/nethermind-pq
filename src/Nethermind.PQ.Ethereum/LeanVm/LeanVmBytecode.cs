@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using Nethermind.PQ.Hashing;
 
@@ -110,7 +111,9 @@ internal sealed class LeanVmBytecode
     {
         LeanVmRejection.Require(point.Length < 64 && (ulong)Length == 1UL << point.Length, LeanVmVerifierError.MultilinearSize);
         int lowCount = Math.Min(point.Length, BlockLog);
-        E[] lowWeights = Multilinear.EqKernel(point[..lowCount]);
+        // 2^14 weights, 256 KiB: rented, as every proof evaluates the program at least once.
+        E[] lowWeights = ArrayPool<E>.Shared.Rent(1 << lowCount);
+        Multilinear.EqKernel(point[..lowCount], lowWeights);
         E[] highWeights = Multilinear.EqKernel(point[lowCount..]);
         E result = E.Zero;
         for (int block = 0; block < highWeights.Length; block++)
@@ -124,6 +127,7 @@ internal sealed class LeanVmBytecode
             }
             result += highWeights[block] * blockValue;
         }
+        ArrayPool<E>.Shared.Return(lowWeights);
         return result;
     }
 
