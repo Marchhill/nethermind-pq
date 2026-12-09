@@ -19,6 +19,17 @@ internal static class LeanVmTests
         (byte[] xmss, byte[] sphincs) = ReadClaims(File.ReadAllBytes(Check.DataFile("LeanVmRoot.claims")));
         Check.True(LeanVmAggregate.Verify(proof, xmss, sphincs, out LeanVmVerifierError error), $"the native root aggregate verifies ({error})");
         Check.True(xmss.Length == 2 * LeanVmAggregate.ClaimSize && sphincs.Length == 3 * LeanVmAggregate.ClaimSize, "the fixture's claims");
+        // A leaf at each log inverse rate, each its own query schedule; the bindings prove at rate 2 only.
+        (string Name, byte[] Proof, byte[] Xmss, byte[] Sphincs)[] leaves = [.. new[] { "LeanVmLeafRate1", "LeanVmLeaf", "LeanVmLeafRate3", "LeanVmLeafRate4" }.Select(name =>
+        {
+            (byte[] leafXmss, byte[] leafSphincs) = ReadClaims(File.ReadAllBytes(Check.DataFile(name + ".claims")));
+            return (name, File.ReadAllBytes(Check.DataFile(name + ".proof")), leafXmss, leafSphincs);
+        })];
+        foreach ((string name, byte[] leaf, byte[] leafXmss, byte[] leafSphincs) in leaves)
+        {
+            Check.True(LeanVmAggregate.Verify(leaf, leafXmss, leafSphincs, out error), $"{name} verifies ({error})");
+            Check.True(!LeanVmAggregate.Verify(leaf, leafXmss, leafSphincs[..^64]), $"{name} is no proof of fewer claims");
+        }
         LeanVmBytecode changedProgram = WrongProgram(proof, xmss, sphincs);
         Rejections(proof, xmss, sphincs, changedProgram);
         Garbage();
@@ -30,6 +41,11 @@ internal static class LeanVmTests
         }
         Check.True(LeanVmNative.ProtocolVersion == LeanVmAggregate.ProtocolVersion, "the native bindings run the pinned protocol version");
         Differential("root fixture", proof, xmss, sphincs, TestOptions.Quick ? 2 : 6);
+        foreach ((string name, byte[] leaf, byte[] leafXmss, byte[] leafSphincs) in leaves)
+        {
+            Check.True(LeanVmNative.Verify(leaf, leafXmss, leafSphincs), $"native accepts {name}");
+            if (!TestOptions.Quick) Differential(name, leaf, leafXmss, leafSphincs, 2);
+        }
         if (TestOptions.Quick)
         {
             Console.WriteLine("  skipped the fresh native aggregates (--quick)");

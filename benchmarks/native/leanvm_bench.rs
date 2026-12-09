@@ -6,9 +6,10 @@
 //!     cargo run --release --locked -p lean_vm --example pq_leanvm -- <folder>
 //!     brotli -q 11 -w 24 -c <folder>/AggregationGuest.bin > src/Nethermind.PQ.Ethereum/LeanVm/AggregationGuest.bin.br
 //!
-//! Into the folder: AggregationGuest.bin, the aggregation program in the compact form LeanVmProgram.cs reads, and
-//! LeanVmRoot.proof and LeanVmRoot.claims, an aggregate over two leaves (three leanSPHINCS claims, two leanXMSS ones)
-//! and its claims (AggregateClaims::to_bytes), the tests' fixture. Proving is deterministic, so the files do not
+//! Into the folder: AggregationGuest.bin, the aggregation program in the compact form LeanVmProgram.cs reads, and the
+//! tests' aggregates with their claims (AggregateClaims::to_bytes): LeanVmLeaf, a leaf of three leanSPHINCS claims;
+//! LeanVmRoot, a node over that leaf and one of two leanXMSS claims; LeanVmLeafRate1, 3 and 4, the first leaf proved
+//! at the other log inverse rates. Proving is deterministic, so the files do not
 //! change. It prints "operation,microseconds" lines.
 
 use std::time::Instant;
@@ -87,6 +88,9 @@ fn compact(program: &[Op]) -> Vec<u8> {
 }
 
 fn time(name: &str, rounds: usize, mut f: impl FnMut()) {
+    for _ in 0..3 {
+        f();
+    }
     let mut best = f64::MAX;
     for _ in 0..rounds {
         let start = Instant::now();
@@ -117,12 +121,22 @@ fn main() {
             (public, message, lean_xmss::sign(&secret, &message, index))
         })
         .collect();
+    let write = |name: &str, (claims, proof): &(AggregateClaims, AggregateProof)| {
+        std::fs::write(format!("{folder}/{name}.proof"), proof.to_bytes()).expect("writing a proof");
+        std::fs::write(format!("{folder}/{name}.claims"), claims.to_bytes()).expect("writing claims");
+    };
+    // The bindings prove at log inverse rate 2; the leaves at 1, 3 and 4 cover the verifier's other query schedules.
+    for rate in [1, 3, 4] {
+        let leaf = aggregate(&[], vec![], sphincs.clone(), None, OutputClaims::All, rate).expect("a leaf");
+        write(&format!("LeanVmLeafRate{rate}"), &leaf);
+    }
     let leaf_sphincs = aggregate(&[], vec![], sphincs, None, OutputClaims::All, 2).expect("a leaf");
     let leaf_xmss = aggregate(&[], xmss, vec![], None, OutputClaims::All, 2).expect("a leaf");
     let root = aggregate(&[leaf_sphincs.clone(), leaf_xmss], vec![], vec![], None, OutputClaims::All, 2).expect("a node");
-    std::fs::write(format!("{folder}/LeanVmRoot.proof"), root.1.to_bytes()).expect("writing the proof");
-    std::fs::write(format!("{folder}/LeanVmRoot.claims"), root.0.to_bytes()).expect("writing the claims");
+    write("LeanVmLeaf", &leaf_sphincs);
+    write("LeanVmRoot", &root);
 
+    // The two aggregates the C# benchmark group LeanVm times, in the same way: warm-up, then the fastest of 21 rounds.
     fn verify((claims, proof): &(AggregateClaims, AggregateProof)) -> impl FnMut() + '_ {
         let bytes = proof.to_bytes();
         move || assert!(AggregateProof::from_bytes(&bytes).expect("a proof").verify(claims))

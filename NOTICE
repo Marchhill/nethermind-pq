@@ -64,8 +64,8 @@ Test data taken from other projects (tests only, not part of the packages):
   produced (https://github.com/leanEthereum/leanVM, crates/lean_xmss and
   crates/lean_sphincs, commit 324c10bd3ecfc33375e53e3a4d8573fed145f381),
   written by benchmarks/native/leanxmss_bench.rs and leansphincs_bench.rs.
-- Data/LeanVmRoot.proof and Data/LeanVmRoot.claims are an aggregate proof and
-  its claims that leanVM at commit 17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b
+- Data/LeanVm*.proof and Data/LeanVm*.claims are aggregate proofs and their
+  claims that leanVM at commit 17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b
   produced, written by benchmarks/native/leanvm_bench.rs.
 
 The tests and benchmarks use BouncyCastle.Cryptography from NuGet and, when
