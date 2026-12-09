@@ -134,7 +134,7 @@ public static class LeanVmAggregate
 /// </summary>
 internal static class AggregationGuest
 {
-    private const string ResourceName = "Nethermind.PQ.Ethereum.LeanVm.AggregationGuest.bin.br";
+    internal const string ResourceName = "Nethermind.PQ.Ethereum.LeanVm.AggregationGuest.bin.br";
 
     /// <summary>The program's Fiat-Shamir IV at the pinned commit.</summary>
     public static readonly Digest ExpectedIv = Digest.FromBytes(Convert.FromHexString("48e6b44638b23e99dd4a5cfc7004980010ca8c642e5f0d2a8901107bbc2dac1b"));

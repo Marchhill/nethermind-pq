@@ -11,7 +11,8 @@
     <ProjectReference Include="../Nethermind.PQ/Nethermind.PQ.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="LeanVm/AggregationGuest.bin.br" LogicalName="Nethermind.PQ.Ethereum.LeanVm.AggregationGuest.bin.br" />
+    <!-- WithCulture: otherwise MSBuild on Windows reads "bin" as a culture and moves the program to a satellite assembly. -->
+    <EmbeddedResource Include="LeanVm/AggregationGuest.bin.br" LogicalName="Nethermind.PQ.Ethereum.LeanVm.AggregationGuest.bin.br" WithCulture="false" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Nethermind.PQ.Tests" />

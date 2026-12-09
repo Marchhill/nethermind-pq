@@ -102,6 +102,8 @@ internal static class LeanVmTests
     /// encoding check against bytecodes that encode no program.</summary>
     private static void Bytecode()
     {
+        Check.True(Array.IndexOf(typeof(LeanVmAggregate).Assembly.GetManifestResourceNames(), AggregationGuest.ResourceName) >= 0,
+            "the program is a resource of the main assembly, not of a satellite");
         LeanVmBytecode guest = AggregationGuest.Bytecode;
         Check.True(guest.FiatShamirIv == AggregationGuest.ExpectedIv && guest.Length == 1 << 23, "the embedded program has the pinned IV");
 
