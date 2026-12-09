@@ -18,7 +18,7 @@ use isa::{DerefMode, Op, OutCells};
 use lean_vm::{AggregateClaims, AggregateProof, OutputClaims, aggregate, lean_sphincs, lean_xmss, setup};
 use verifier::layout::{OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR};
 
-/// Repeatable bytes (SplitMix64).
+/// Repeatable bytes (SplitMix64), as in the other examples: each is copied alone into a leanVM crate, so each keeps a copy.
 struct Stream(u64);
 
 impl Stream {
