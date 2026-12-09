@@ -402,7 +402,11 @@ internal sealed class Layout
 
     private static readonly Func<E[], E[]> NoConstraints = static _ => [];
 
-    public static Table[] BuildTables()
+    /// <summary>The tables every layout shares, read only once built. Declared after every static field the build
+    /// reads, so it is initialized after them.</summary>
+    private static readonly Table[] _tables = BuildTables();
+
+    private static Table[] BuildTables()
     {
         Table keccak = new(OpKeccak, KeccakColumns(), FlushesKeccak(), NoConstraints);
         // A padding row is zero, but for KECCAK's output lanes: a padding row permutes zeros.
@@ -479,7 +483,7 @@ internal sealed class Layout
             LeanVmVerifierError.AnnouncedTableSizes);
         logBytecode -= BusBits;
         int[] logHeights = LogHeights(tableRows);
-        Table[] tables = BuildTables();
+        Table[] tables = _tables;
         (BusBlock[] push, BusBlock[] pull, BusBlock[] count) = TableBusBlocks(tables, logHeights, tableRows);
         KeccakShape keccak = new(logHeights[OpKeccak], KeccakDepth);
         int[] kappas = ColumnKappas(tables, (int)logMemory, logBytecode, logHeights);
