@@ -3,7 +3,9 @@
     python scripts/generate-keccak-single.py
 
 Every design is written as a list of operations, run here on random states against a plain Keccak-f[1600] written
-from FIPS 202 (so the lane-move and rotation tables are checked before any C# exists), and then printed as C#.
+from FIPS 202 (so the lane-move and rotation tables are checked before any C# exists), and then printed as C#. The
+one-lane-per-register designs (LaneKit, Sha3LaneKit) print the round of the eight-state code and are checked by the
+tests only.
 """
 import random
 import sys
@@ -943,10 +945,10 @@ def main():
         "        else Absorb17Fallback(ref state, ref lanes, count);",
         "    }",
         "",
-        "    /// <summary>The path of <see cref=\"PermuteFirst4\"/> for machines without AVX-512.</summary>",
+        "    /// <summary>The path of <see cref=\"PermuteFirst4\"/> for machines without AVX-512 or Arm64 SHA3.</summary>",
         "    internal static void PermuteFirst4Fallback(ref ulong state) => KeccakF1600.PermuteFirst4Plain(ref state);",
         "",
-        "    /// <summary>The path of <see cref=\"Absorb17\"/> for machines without AVX-512.</summary>",
+        "    /// <summary>The path of <see cref=\"Absorb17\"/> for machines without AVX-512 or Arm64 SHA3.</summary>",
         "    internal static void Absorb17Fallback(ref ulong state, ref ulong lanes, int count)",
         "    {",
         "        for (int block = 0; block < count; block++)",
@@ -957,7 +959,7 @@ def main():
         "        }",
         "    }",
         "",
-        "    /// <summary>The path of <see cref=\"Permute\"/> for machines without AVX-512.</summary>",
+        "    /// <summary>The path of <see cref=\"Permute\"/> for machines without AVX-512 or Arm64 SHA3.</summary>",
         "    internal static void PermuteFallback(ref ulong state) => PermuteScalarMemory(ref state);",
         "",
     ]
