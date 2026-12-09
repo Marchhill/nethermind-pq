@@ -155,15 +155,17 @@ The stateless scheme of the draft *leanSPHINCS*: a hypertree of three layers (he
 few-time signature with 24 trees of height 10, WOTS+C with 64 chains of four positions, 16-byte values, Keccak-256;
 a 32-byte public key and a 7,740-byte signature.
 
-- Everything goes through eight Keccak states with the lanes written directly; a hash value is two lanes. The code
-  is generic over a small permuter type, so the tests can count permutations or force an instruction set without
-  any cost to the public interface. The counts are exact: 271,361 permutations for a key, 515 for a verification.
+- Hashing goes through eight Keccak states with the lanes written directly, except the chains of dependent hashes,
+  which run on one state (below); a hash value is two lanes. The code is generic over a small permuter type, so the
+  tests can count permutations or force an instruction set without any cost to the public interface. The counts
+  are exact: 271,361 permutations for a key, 515 for a verification.
 - Key generation builds the top tree (2^10 leaves of 64 chains) and keeps it in the key object; signing builds two
   trees of 2^8 leaves and the 24 FORS trees, and runs the counter searches eight candidates per permutation. Trees
   and searches are independent of one another and spread over threads.
-- Verification is 515 hashes. Alone, a signature makes 61 eight-state calls, about 7.6 busy states each, and 54
-  one-state calls: the sponges of T_k and T_v and Tree.fold are chains of dependent hashes, nothing in the same
-  signature can run beside them, and they hash one state of 25 consecutive lanes with the one-state permutation.
+- Verification is 515 hashes. Alone, a signature makes 54 one-state calls and typically 61 eight-state calls of
+  about 7.6 busy states each (sometimes 62: the longest-first chain scheduler can need a ninth round in a layer).
+  The one-state calls are the sponges of T_k and T_v and Tree.fold: chains of dependent hashes that nothing in the
+  same signature can run beside, so they hash one state of 25 consecutive lanes with the one-state permutation.
   `VerifyBatch` gives each of eight signatures one state and runs them in lockstep, which needs no scheduler: the
   chain lengths of a valid layer always sum to the same number. 515 calls for eight signatures, 11.6 µs each.
 
