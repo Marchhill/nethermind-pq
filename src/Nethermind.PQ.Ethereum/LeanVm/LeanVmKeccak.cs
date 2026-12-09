@@ -55,22 +55,30 @@ internal static class KeccakGkr
         return 64 * ((lane % 5 + k) % 5 + 5 * (lane / 5)) + z;
     }
 
-    /// <summary>The transpose of theta, rho, pi on weight vectors: <c>&lt;w, L(a)&gt; = &lt;L^T(w), a&gt;</c>.</summary>
-    private static E[] LinearTranspose(E[] w)
+    /// <summary>The transpose of theta, rho, pi on weight vectors, <c>&lt;w, L(a)&gt; = &lt;L^T(w), a&gt;</c>, for
+    /// <c>w[j] = laneWeights[j / 64] eqZ[j % 64]</c>, into <paramref name="result"/>.</summary>
+    private static void LinearTranspose(ReadOnlySpan<E> laneWeights, ReadOnlySpan<E> eqZ, E[] result)
     {
-        E[] g = new E[Bits]; // the weight each position of theta's output carries
+        // First the weight each position of theta's output carries, and its column sums.
+        Span<E> columns = stackalloc E[5 * 64];
+        columns.Clear();
         for (int lane = 0; lane < LeanVmHash.StateLanes; lane++)
+        {
+            E laneWeight = laneWeights[LeanVmHash.Pi[lane]];
+            int rho = LeanVmHash.Rho[lane];
+            Span<E> column = columns.Slice(64 * (lane % 5), 64);
             for (int z = 0; z < 64; z++)
-                g[64 * lane + z] = w[64 * LeanVmHash.Pi[lane] + (z + LeanVmHash.Rho[lane]) % 64];
-        E[] columns = new E[5 * 64];
-        for (int j = 0; j < Bits; j++) columns[64 * (j / 64 % 5) + j % 64] += g[j];
-        E[] result = new E[Bits];
+            {
+                E g = laneWeight * eqZ[(z + rho) % 64];
+                result[64 * lane + z] = g;
+                column[z] += g;
+            }
+        }
         for (int j = 0; j < Bits; j++)
         {
             int x = j / 64 % 5, z = j % 64;
-            result[j] = g[j] + columns[64 * ((x + 1) % 5) + z] + columns[64 * ((x + 4) % 5) + (z + 1) % 64];
+            result[j] += columns[64 * ((x + 1) % 5) + z] + columns[64 * ((x + 4) % 5) + (z + 1) % 64];
         }
-        return result;
     }
 
     /// <summary>The instance weights of a claim made at the polynomial point <paramref name="s"/>: each unit vector's
@@ -92,8 +100,8 @@ internal static class KeccakGkr
     }
 
     /// <summary>A claim on the states <paramref name="step"/> layers below the committed outputs becomes one on the
-    /// states a layer further down.</summary>
-    private static Claim VerifyLayer(Transcript transcript, KeccakShape shape, int step, Claim claim)
+    /// states a layer further down, its weights written to <paramref name="weights"/>, which the claim then holds.</summary>
+    private static Claim VerifyLayer(Transcript transcript, KeccakShape shape, int step, Claim claim, E[] weights)
     {
         // 1] The product polynomial: the claim's weighted sum of the packs' unprojected chi.
         E[] product = transcript.NextScalars(ProductBits);
@@ -151,9 +159,8 @@ internal static class KeccakGkr
             E Shifted(int k) => eqLane[Along(64 * lane, k) / 64];
             laneWeights[lane] = eqLane[lane] + beta * (Shifted(4) + beta * Shifted(3));
         }
-        E[] weights = new E[Bits];
-        for (int j = 0; j < Bits; j++) weights[j] = laneWeights[j / 64] * eqZ[j % 64];
-        return new Claim(t[0] + beta * (t[1] + beta * t[2]), mu, point, LinearTranspose(weights));
+        LinearTranspose(laneWeights, eqZ, weights);
+        return new Claim(t[0] + beta * (t[1] + beta * t[2]), mu, point, weights);
     }
 
     /// <summary>A sumcheck over the slot: the point it ends on, the weight the claim puts on each slice there, and
@@ -201,8 +208,11 @@ internal static class KeccakGkr
         E last = Multilinear.EqKernel(segment)[shape.Segments - 1] * Multilinear.Dot(lanes.AsSpan(0, LeanVmHash.StateLanes), output);
         E committed = shape.Segments > 1 ? transcript.NextScalar() : E.Zero;
         Claim first = new(committed + last, Multilinear.EqKernel(instance.AsSpan(0, PackBits)), point, weights);
-        Claim claim = VerifyLayer(transcript, shape, 0, first);
-        for (int step = 1; step < shape.Depth; step++) claim = VerifyLayer(transcript, shape, step, claim);
+        // A layer reads its claim's weights and writes the next one's, so two arrays take turns; the first claim keeps
+        // its own until its output opening.
+        E[][] layerWeights = [new E[Bits], new E[Bits]];
+        Claim claim = first;
+        for (int step = 0; step < shape.Depth; step++) claim = VerifyLayer(transcript, shape, step, claim, layerWeights[step % 2]);
 
         // The committed outputs, whose instance weights are an eq already: slice 0 holds the slot's weight.
         (E[] Point, E Value)? outputs = null;
