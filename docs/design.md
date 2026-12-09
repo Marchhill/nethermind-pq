@@ -158,10 +158,9 @@ a 32-byte public key and a 7,740-byte signature.
 - Key generation builds the top tree (2^10 leaves of 64 chains) and keeps it in the key object; signing builds two
   trees of 2^8 leaves and the 24 FORS trees, and runs the counter searches eight candidates per permutation. Trees
   and searches are independent of one another and spread over threads.
-- Verification is 515 hashes. Alone, a signature fills on average 4.5 of the 8 states (115 calls, 20 µs).
-  54 of those calls are chains of dependent hashes with one state of work (the sponges of T_k and T_v, Tree.fold),
-  and nothing in the same signature can run beside them; they hash one state of 25 consecutive lanes with the
-  one-state permutation instead (61 eight-state calls and 54 one-state ones).
+- Verification is 515 hashes. Alone, a signature makes 61 eight-state calls, about 7.6 busy states each, and 54
+  one-state calls: the sponges of T_k and T_v and Tree.fold are chains of dependent hashes, nothing in the same
+  signature can run beside them, and they hash one state of 25 consecutive lanes with the one-state permutation.
   `VerifyBatch` gives each of eight signatures one state and runs them in lockstep, which needs no scheduler: the
   chain lengths of a valid layer always sum to the same number. 515 calls for eight signatures, 11.6 µs each.
 
