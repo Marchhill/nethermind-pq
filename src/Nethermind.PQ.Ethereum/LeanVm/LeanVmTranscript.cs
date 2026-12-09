@@ -223,22 +223,22 @@ internal sealed class Transcript(LeanVmProof proof, Digest fiatShamirIv, Digest 
     }
 
     /// <summary>The leaf images at <paramref name="queries"/>, authenticated against <paramref name="root"/>.</summary>
+    /// <remarks>The Rust verifier recomputes each path's root; the decoder has hashed the phase's tree once, every path's
+    /// nodes among it, so its one root is every path's (<see cref="LeanVmProof.MerkleRoots"/>).</remarks>
     public K[][] Merkle(Digest root, ulong blockLength, ulong[] queries, int leafWords)
     {
         int height = Multilinear.Log2Strict(blockLength);
         LeanVmRejection.Require(_openingOffset < proof.MerkleOpenings.Length, LeanVmVerifierError.MerkleOpeningMissing);
+        Digest pathsRoot = proof.MerkleRoots[_openingOffset];
         MerklePath[] paths = proof.MerkleOpenings[_openingOffset++];
         foreach (MerklePath path in paths)
             LeanVmRejection.Require(path.Leaf.Length == leafWords && path.Siblings.Length == height, LeanVmVerifierError.MerkleOpeningShape);
         bool positions = paths.Length == queries.Length;
         for (int i = 0; positions && i < paths.Length; i++) positions = paths[i].LeafIndex == queries[i];
         LeanVmRejection.Require(positions, LeanVmVerifierError.MerkleOpeningPosition);
+        LeanVmRejection.Require(pathsRoot == root, LeanVmVerifierError.MerkleRootMismatch);
         K[][] leaves = new K[paths.Length][];
-        for (int i = 0; i < paths.Length; i++)
-        {
-            LeanVmRejection.Require(paths[i].Root() == root, LeanVmVerifierError.MerkleRootMismatch);
-            leaves[i] = paths[i].Leaf;
-        }
+        for (int i = 0; i < paths.Length; i++) leaves[i] = paths[i].Leaf;
         return leaves;
     }
 

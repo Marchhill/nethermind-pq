@@ -9,21 +9,14 @@ internal sealed class MerklePath(ulong leafIndex, K[] leaf, Digest[] siblings)
     public readonly ulong LeafIndex = leafIndex;
     public readonly K[] Leaf = leaf;
     public readonly Digest[] Siblings = siblings;
-
-    public Digest Root()
-    {
-        Digest node = LeanVmHash.HashLeaf(Leaf);
-        for (int level = 0; level < Siblings.Length; level++)
-            node = ((LeafIndex >> level) & 1) == 0 ? LeanVmHash.HashPair(node, Siblings[level]) : LeanVmHash.HashPair(Siblings[level], node);
-        return node;
-    }
 }
 
 /// <summary>
 /// A leanVM execution proof: the scalar stream, and the Merkle openings, one phase per commitment opened, each query's
-/// path in the order the verifier samples them (<c>transcript.rs</c>, <c>wire.rs</c>).
+/// path in the order the verifier samples them, with the root every path of the phase climbs to (<c>transcript.rs</c>,
+/// <c>wire.rs</c>).
 /// </summary>
-internal sealed class LeanVmProof(E[] stream, MerklePath[][] merkleOpenings)
+internal sealed class LeanVmProof(E[] stream, MerklePath[][] merkleOpenings, Digest[] merkleRoots)
 {
     /// <summary>The most phases a proof, queries a phase, leaf words and tree height may have (<c>wire.rs</c>): hostile
     /// bytes unprune to a bounded size.</summary>
@@ -34,6 +27,10 @@ internal sealed class LeanVmProof(E[] stream, MerklePath[][] merkleOpenings)
 
     public readonly E[] Stream = stream;
     public readonly MerklePath[][] MerkleOpenings = merkleOpenings;
+
+    /// <summary>Per phase, the root its paths climb to: each path's root is this one, since the paths share their
+    /// nodes and every node is hashed once, from the same children the paths list.</summary>
+    public readonly Digest[] MerkleRoots = merkleRoots;
 
     /// <summary>
     /// The proof <paramref name="bytes"/> encode, or null unless they are exactly one proof's encoding. Nothing is
@@ -54,19 +51,21 @@ internal sealed class LeanVmProof(E[] stream, MerklePath[][] merkleOpenings)
         for (int i = 0; i < stream.Length; i++) stream[i] = new E(words[2 * i].Value, words[2 * i + 1].Value);
         if (!input.U32(out uint phases) || phases > MaxPhases) return null;
         MerklePath[][] openings = new MerklePath[phases][];
+        Digest[] roots = new Digest[phases];
         for (int phase = 0; phase < openings.Length; phase++)
         {
-            MerklePath[]? paths = ReadPhase(ref input);
-            if (paths is null) return null;
+            if (ReadPhase(ref input, out roots[phase]) is not { } paths) return null;
             openings[phase] = paths;
         }
-        return input.IsEmpty ? new LeanVmProof(stream, openings) : null;
+        return input.IsEmpty ? new LeanVmProof(stream, openings, roots) : null;
     }
 
-    /// <summary>Unprunes a phase back into its paths, hashing the nodes they share. Nothing is authenticated here: the
-    /// verifier checks every path. What is refused is anything but the one encoding of a phase within the bounds.</summary>
-    private static MerklePath[]? ReadPhase(ref Reader input)
+    /// <summary>Unprunes a phase back into its paths, hashing the nodes they share up to the <paramref name="root"/>
+    /// they all climb to. Nothing is authenticated here: the verifier checks that root. What is refused is anything but
+    /// the one encoding of a phase within the bounds.</summary>
+    private static MerklePath[]? ReadPhase(ref Reader input, out Digest root)
     {
+        root = default;
         if (!input.U32(out uint count) || count > MaxQueries) return null;
         ulong[] queries = new ulong[count];
         for (int i = 0; i < queries.Length; i++)
@@ -140,6 +139,8 @@ internal sealed class LeanVmProof(E[] stream, MerklePath[][] merkleOpenings)
             nodeCount = parentCount;
         }
 
+        // Every position is below 2^height, so the last level is the root alone.
+        root = nodes[0];
         MerklePath[] paths = new MerklePath[distinct];
         for (int i = 0; i < distinct; i++) paths[i] = new MerklePath(positions[i], leaves[i], siblings[i]);
         MerklePath[] result = new MerklePath[count];
