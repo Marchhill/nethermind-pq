@@ -51,7 +51,6 @@ internal static class LeanVmVerifier
     /// <exception cref="LeanVmRejection">The proof is rejected.</exception>
     public static E[] VerifyExecution(Transcript transcript, LeanVmBytecode bytecode, Digest publicInput)
     {
-
         // 1] Memory log-size, table row counts, and log-inv-rate in WHIR.
         E[] announced = transcript.NextScalars(2 + Layout.TableCount);
         foreach (E value in announced) LeanVmRejection.Require(value.C1 == 0, LeanVmVerifierError.AnnouncedHighLimb);

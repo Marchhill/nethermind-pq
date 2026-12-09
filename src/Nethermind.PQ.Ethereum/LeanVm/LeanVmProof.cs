@@ -16,7 +16,7 @@ internal sealed class MerklePath(ulong leafIndex, K[] leaf, Digest[] siblings)
 /// path in the order the verifier samples them, with the root every path of the phase climbs to (<c>transcript.rs</c>,
 /// <c>wire.rs</c>).
 /// </summary>
-internal sealed class LeanVmProof(E[] stream, MerklePath[][] merkleOpenings, Digest[] merkleRoots)
+internal sealed class LeanVmProof
 {
     /// <summary>The most phases a proof, queries a phase, leaf words and tree height may have (<c>wire.rs</c>): hostile
     /// bytes unprune to a bounded size.</summary>
@@ -25,12 +25,41 @@ internal sealed class LeanVmProof(E[] stream, MerklePath[][] merkleOpenings, Dig
     public const int MaxLeafWords = 64;
     public const int MaxHeight = 32;
 
-    public readonly E[] Stream = stream;
-    public readonly MerklePath[][] MerkleOpenings = merkleOpenings;
+    public readonly E[] Stream;
+    public readonly MerklePath[][] MerkleOpenings;
 
-    /// <summary>Per phase, the root its paths climb to: each path's root is this one, since the paths share their
-    /// nodes and every node is hashed once, from the same children the paths list.</summary>
-    public readonly Digest[] MerkleRoots = merkleRoots;
+    /// <summary>Per phase, the root every one of its paths climbs to, or null if they climb to different roots, which
+    /// no commitment matches.</summary>
+    public readonly Digest?[] MerkleRoots;
+
+    private LeanVmProof(E[] stream, MerklePath[][] merkleOpenings, Digest?[] merkleRoots)
+    {
+        Stream = stream;
+        MerkleOpenings = merkleOpenings;
+        MerkleRoots = merkleRoots;
+    }
+
+    /// <summary>A proof of these parts, each phase's root computed from its paths; for tests, which build proofs the
+    /// decoder would not.</summary>
+    internal static LeanVmProof FromParts(E[] stream, MerklePath[][] merkleOpenings)
+    {
+        Digest?[] roots = new Digest?[merkleOpenings.Length];
+        for (int phase = 0; phase < roots.Length; phase++)
+        {
+            Digest? root = null;
+            for (int i = 0; i < merkleOpenings[phase].Length; i++)
+            {
+                MerklePath path = merkleOpenings[phase][i];
+                Digest node = LeanVmHash.HashLeaf(path.Leaf);
+                for (int level = 0; level < path.Siblings.Length; level++)
+                    node = ((path.LeafIndex >> level) & 1) == 0 ? LeanVmHash.HashPair(node, path.Siblings[level]) : LeanVmHash.HashPair(path.Siblings[level], node);
+                if (i == 0) root = node;
+                else if (root != node) root = null;
+            }
+            roots[phase] = root;
+        }
+        return new LeanVmProof(stream, merkleOpenings, roots);
+    }
 
     /// <summary>
     /// The proof <paramref name="bytes"/> encode, or null unless they are exactly one proof's encoding. Nothing is
@@ -51,11 +80,12 @@ internal sealed class LeanVmProof(E[] stream, MerklePath[][] merkleOpenings, Dig
         for (int i = 0; i < stream.Length; i++) stream[i] = new E(words[2 * i].Value, words[2 * i + 1].Value);
         if (!input.U32(out uint phases) || phases > MaxPhases) return null;
         MerklePath[][] openings = new MerklePath[phases][];
-        Digest[] roots = new Digest[phases];
+        Digest?[] roots = new Digest?[phases];
         for (int phase = 0; phase < openings.Length; phase++)
         {
-            if (ReadPhase(ref input, out roots[phase]) is not { } paths) return null;
+            if (ReadPhase(ref input, out Digest root) is not { } paths) return null;
             openings[phase] = paths;
+            roots[phase] = root;
         }
         return input.IsEmpty ? new LeanVmProof(stream, openings, roots) : null;
     }

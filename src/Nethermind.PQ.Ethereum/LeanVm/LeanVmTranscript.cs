@@ -207,7 +207,6 @@ internal class Transcript(LeanVmProof proof, Digest fiatShamirIv, Digest publicI
 
     public E[] NextScalars(int count)
     {
-        LeanVmRejection.Require(count <= proof.Stream.Length - _streamOffset, LeanVmVerifierError.StreamExhausted);
         E[] result = new E[count];
         for (int i = 0; i < count; i++) result[i] = NextScalar();
         return result;
@@ -231,7 +230,7 @@ internal class Transcript(LeanVmProof proof, Digest fiatShamirIv, Digest publicI
     {
         int height = Multilinear.Log2Strict(blockLength);
         LeanVmRejection.Require(_openingOffset < proof.MerkleOpenings.Length, LeanVmVerifierError.MerkleOpeningMissing);
-        Digest pathsRoot = proof.MerkleRoots[_openingOffset];
+        Digest? pathsRoot = proof.MerkleRoots[_openingOffset];
         MerklePath[] paths = proof.MerkleOpenings[_openingOffset++];
         foreach (MerklePath path in paths)
             LeanVmRejection.Require(path.Leaf.Length == leafWords && path.Siblings.Length == height, LeanVmVerifierError.MerkleOpeningShape);
