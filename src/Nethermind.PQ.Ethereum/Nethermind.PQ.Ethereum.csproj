@@ -4,7 +4,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Optimize>true</Optimize>
     <PackageId>Nethermind.PQ.Ethereum</PackageId>
-    <Description>Efficient C# hash-based signatures of Ethereum's post-quantum proposals: leanXMSS, leanSPHINCS and leanSig, on the vectorised hash engines of Nethermind.PQ.</Description>
+    <Description>Efficient C# hash-based signatures of Ethereum's post-quantum proposals: leanXMSS, leanSPHINCS and leanSig, on the vectorised hash engines of Nethermind.PQ, and a verifier of leanVM aggregate proofs.</Description>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
   <ItemGroup>

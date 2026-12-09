@@ -4,8 +4,8 @@ namespace Nethermind.PQ.Ethereum.LeanVm;
 
 /// <summary>
 /// Verifies leanVM aggregate proofs (leanSTARK): one proof that every listed leanXMSS and leanSPHINCS claim, a
-/// public key and the 32-byte message it signed, had a valid signature. This is the aggregate that EIP-8288 puts in
-/// a block. Verification only; there is no prover here.
+/// public key and the 32-byte message it signed, had a valid signature. EIP-8288 admits leanSPHINCS claims only: its
+/// callers pass an empty leanXMSS list. Verification only; there is no prover here.
 /// </summary>
 /// <remarks>
 /// <para>

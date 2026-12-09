@@ -1,6 +1,6 @@
 # nethermind-pq
 
-Efficient, pure C# hash-based signatures for .NET 10 and .NET 11, without native runtime dependencies: the schemes of Ethereum's post-quantum proposals (leanXMSS, leanSPHINCS, leanSig), the standards (SLH-DSA of FIPS 205, XMSS of RFC 8391, LMS and HSS of RFC 8554) and the one-time and few-time schemes they are built from. It also verifies leanVM aggregate proofs (leanSTARK), the aggregates of leanXMSS and leanSPHINCS signatures that EIP-8288 puts in blocks.
+Efficient, pure C# hash-based signatures for .NET 10 and .NET 11, without native runtime dependencies: the schemes of Ethereum's post-quantum proposals (leanXMSS, leanSPHINCS, leanSig), the standards (SLH-DSA of FIPS 205, XMSS of RFC 8391, LMS and HSS of RFC 8554) and the one-time and few-time schemes they are built from. It also verifies leanVM aggregate proofs (leanSTARK) of leanXMSS and leanSPHINCS signatures; EIP-8288 puts aggregates of leanSPHINCS signatures alone in blocks.
 
 A hash-based signature spends nearly all of its time on very many short hashes that do not depend on one another. The code is built around that: Keccak-f[1600] on eight states at once, SHA-256 on sixteen, SHA-512 on eight and Poseidon1 on sixteen, in AVX-512 registers (AVX2 and plain code as fallbacks), and every scheme written so that its hashes arrive in full batches. On one thread it generates SLH-DSA keys and signs two to four times faster than the SPHINCS+ reference implementation in C with AVX2 and about ten times faster than OpenSSL 3.5, with the same keys and signatures. For every scheme here it is faster than the fastest C or Rust implementation that could be built on the test machine; see [benchmarks](#benchmarks).
 
@@ -71,7 +71,7 @@ LeanVmAggregate.Prepare();                                      // optional: loa
 bool valid = LeanVmAggregate.Verify(proof, leanXmssClaims, leanSphincsClaims);
 ```
 
-The verifier is pinned to leanVM commit `17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b` (protocol version 1), the commit of the `Ethereum.LeanPq` 0.19.2 bindings that Nethermind's native backend uses; the tests compare every verdict with theirs. Claims may come in any order and repeat. A proof of another protocol version, or with a LeanDA blob commitment, does not verify.
+EIP-8288 admits only leanSPHINCS signatures, so its callers pass an empty leanXMSS list; aggregates that mix the two schemes are leanVM's general case. The verifier is pinned to leanVM commit `17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b` (protocol version 1), the commit of the `Ethereum.LeanPq` 0.19.2 bindings that Nethermind's native backend uses; the tests compare every verdict with theirs. Claims may come in any order and repeat. A proof of another protocol version, or with a LeanDA blob commitment, does not verify.
 
 .NET 10 has a type `System.Security.Cryptography.SlhDsa`; a file that imports both namespaces needs an alias for one of them.
 
