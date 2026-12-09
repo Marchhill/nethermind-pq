@@ -782,25 +782,6 @@ def lanes_first4(k, name, summary):
     return out
 
 
-def lanes_absorb(k, name, summary):
-    """The rate-17 sponge with the lanes kept in registers from one block to the next."""
-    out = [f"    /// <summary>{summary}</summary>",
-           "    [MethodImpl(MethodImplOptions.AggressiveOptimization)]",
-           f"    internal static void {name}(ref ulong state, ref ulong lanes, int count)", "    {",
-           "        ref ulong constants = ref MemoryMarshal.GetReference(RoundConstants);"]
-    out += lanes_locals(k)
-    out += ["        for (int block = 0; block < count; block++)", "        {",
-            "            ref ulong input = ref Unsafe.Add(ref lanes, Rate17 * block);"]
-    for i in range(17):
-        out.append(f"            a{i} ^= {k.load(i).replace('ref state', 'ref input')};")
-    out += lanes_loop(k, 24, 12)
-    out.append("        }")
-    for i in range(25):
-        out.append(f"        {k.store(i, f'a{i}')};")
-    out.append("    }")
-    return out
-
-
 def check_scalar_model():
     """The in-place renaming and the complemented chi formulas, run on the reference rounds."""
     rng = random.Random(2)
@@ -971,7 +952,19 @@ def main():
     lines += ["#if NET11_0_OR_GREATER"]
     lines += lanes_two_round(Sha3LaneKit(), "PermuteLanesSha3", "One lane per 128-bit register with the Arm64 SHA3 extension, a loop of two rounds.")
     lines += [""] + lanes_first4(Sha3LaneKit(), "PermuteFirst4LanesSha3", "<see cref=\"PermuteLanesSha3\"/>, but only lanes 0 to 3 of the result are made and written.")
-    lines += [""] + lanes_absorb(Sha3LaneKit(), "Absorb17LanesSha3", "<see cref=\"Absorb17\"/> with <see cref=\"PermuteLanesSha3\"/>; the state stays in registers between blocks.")
+    lines += [
+        "",
+        "    /// <summary><see cref=\"Absorb17\"/> with <see cref=\"PermuteLanesSha3\"/>.</summary>",
+        "    internal static void Absorb17LanesSha3(ref ulong state, ref ulong lanes, int count)",
+        "    {",
+        "        for (int block = 0; block < count; block++)",
+        "        {",
+        "            ref ulong input = ref Unsafe.Add(ref lanes, Rate17 * block);",
+        "            for (int i = 0; i < Rate17; i++) Unsafe.Add(ref state, i) ^= Unsafe.Add(ref input, i);",
+        "            PermuteLanesSha3(ref state);",
+        "        }",
+        "    }",
+    ]
     lines += ["#endif", ""]
     lines += scalar_two_round() + [""] + scalar_memory()
     if everything:

@@ -63,8 +63,9 @@ with one lane per 128-bit register reuse the eight-state round and are checked b
   processor runs two per cycle. On Arm64 with SHA3 on .NET 11 each lane is one 128-bit register (see above). On x86
   without AVX-512, and on Arm64 without SHA3 or on .NET 10, the state is permuted in general registers, each round
   reading its lanes from memory and writing its rows to a second buffer (0.157 µs here; the form with all 25 lanes
-  in local variables, which the JIT cannot keep in 15 registers, is 0.20 µs). `Absorb17` keeps the state in
-  registers across the blocks of a sponge with AVX-512 and with Arm64 SHA3.
+  in local variables, which the JIT cannot keep in 15 registers, is 0.20 µs). With AVX-512, `Absorb17` keeps the
+  state in registers across the blocks of a sponge; with Arm64 SHA3 that is no faster than one `Permute` per block,
+  which is what it does there.
 - **`PermuteX8First4`** produces only lanes 0 to 3 of each result. A hash whose output is 32 bytes or less needs no
   more, the last round is then a fifth of the work, and the caller keeps its padding and constant lanes in the state
   from one call to the next. The schemes on Keccak use it for every one-block hash.
