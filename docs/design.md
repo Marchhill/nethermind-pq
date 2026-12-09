@@ -249,8 +249,9 @@ readable Lean transcription (`formal/Statement/Verifier`), which the table names
   2^19 instructions, a stacked bytecode of 2^23 words. It is embedded as a compact encoding of its instructions
   (3.6 MB, 550 kB with Brotli) and expanded on first use (or `Prepare`), 0.4 to 0.9 s; the expansion checks its
   Fiat-Shamir IV against the pinned one, so a program that is not the commit's is never used. The prepared form
-  groups the bytecode's 2^14-word blocks by value, so the evaluation at the deferred point, which the verifier
-  needs for every proof, costs 2.7 ms instead of a pass over 2^23 words.
+  groups the bytecode's 2^14-word blocks by value, so an evaluation costs 2.7 ms instead of a pass over 2^23
+  words. Every proof needs one, at the point where the bus's bytecode sumcheck ends; a node needs a second, at the
+  point it defers, while a leaf (the EIP-8288 shape) defers the all-zeros point and reads the first word instead.
 - **Fields.** K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1) and E = K[y]/(y^2 + xy + 1). A product is a carry-less
   multiply: `PMULL` on ARM64, `PCLMULQDQ` on x64, and otherwise a plain one from sixteen integer multiplies of
   masked operands (the high half from the bit-reversed operands), which the tests compare with the instructions and with a schoolbook product. Nothing else needs a hardware

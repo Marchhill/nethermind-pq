@@ -193,7 +193,7 @@ Measured on another machine than the rest of this page: an Apple M2 Max (ARM64),
 | Leaf, 16 leanSPHINCS claims | 164,640 B | 4.94 ms | 4.58 ms | 8.34 ms | 1.69 | 10.2 ms |
 | Node over the two leaves | 182,336 B | 7.89 ms | 7.76 ms | 12.4 ms | 1.57 | 16.3 ms |
 
-The aggregation program is expanded and checked once per process, in 0.4 to 0.9 s (`LeanVmAggregate.Prepare`). Of a verification, 2.7 ms is the evaluation of the program's bytecode at the deferred point (5.7 ms without hardware intrinsics) and 0.9 ms the decoding of the proof. The last column is `DOTNET_EnableHWIntrinsic=0`, the plain carry-less multiply; it is what x64 without `PCLMULQDQ` would run. The x64 path has not been timed.
+The aggregation program is expanded and checked once per process, in 0.4 to 0.9 s (`LeanVmAggregate.Prepare`). An evaluation of the program's bytecode costs 2.7 ms (5.7 ms without hardware intrinsics): a leaf, which defers the all-zeros point, makes one, at the bus's bytecode point; a node makes a second, at its non-zero deferred point. Decoding the proof takes 0.9 ms. The last column is `DOTNET_EnableHWIntrinsic=0`, the plain carry-less multiply; it is what x64 without `PCLMULQDQ` would run. The x64 path has not been timed.
 
 ## LMS and HSS (RFC 8554)
 
