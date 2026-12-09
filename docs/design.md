@@ -247,7 +247,7 @@ readable Lean transcription (`formal/Statement/Verifier`), which the table names
   Fiat-Shamir IV, the digests of the two claim lists, a zero DA digest, the point and the bytecode's value there.
 - **The program.** Every node of an aggregation tree proves the same program (`guests/lean_ethereum.py`):
   2^19 instructions, a stacked bytecode of 2^23 words. It is embedded as a compact encoding of its instructions
-  (3.6 MB, 550 kB with Brotli) and expanded on first use (or `Prepare`), 0.5 to 0.7 s; the expansion checks its
+  (3.6 MB, 550 kB with Brotli) and expanded on first use (or `Prepare`), 0.4 to 0.9 s; the expansion checks its
   Fiat-Shamir IV against the pinned one, so a program that is not the commit's is never used. The prepared form
   groups the bytecode's 2^14-word blocks by value, so the evaluation at the deferred point, which the verifier
   needs for every proof, costs 2.7 ms instead of a pass over 2^23 words.

@@ -189,11 +189,11 @@ Measured on another machine than the rest of this page: an Apple M2 Max (ARM64),
 
 | Aggregate | Size | This, .NET 11 | This, .NET 10 | leanVM (Rust) | × | This, no hardware intrinsics |
 |---|---:|---:|---:|---:|---:|---:|
-| Leaf, 1 leanSPHINCS claim | 149,976 B | 6.30 ms | 6.73 ms | 8.04 ms | 1.28 | 11.9 ms |
-| Leaf, 16 leanSPHINCS claims | 164,640 B | 5.89 ms | 5.92 ms | 8.43 ms | 1.43 | 11.4 ms |
-| Node over the two leaves | 182,336 B | 9.03 ms | 8.98 ms | 12.5 ms | 1.39 | 17.8 ms |
+| Leaf, 1 leanSPHINCS claim | 149,976 B | 5.21 ms | 5.28 ms | 7.82 ms | 1.50 | 10.6 ms |
+| Leaf, 16 leanSPHINCS claims | 164,640 B | 4.94 ms | 4.58 ms | 8.34 ms | 1.69 | 10.2 ms |
+| Node over the two leaves | 182,336 B | 7.89 ms | 7.76 ms | 12.4 ms | 1.57 | 16.3 ms |
 
-The aggregation program is expanded and checked once per process, in 0.5 to 0.7 s (`LeanVmAggregate.Prepare`). Of a verification, 2.7 ms is the evaluation of the program's bytecode at the deferred point (5.7 ms without hardware intrinsics) and 0.9 ms the decoding of the proof. The last column is `DOTNET_EnableHWIntrinsic=0`, the plain carry-less multiply; it is what x64 without `PCLMULQDQ` would run. The x64 path has not been timed.
+The aggregation program is expanded and checked once per process, in 0.4 to 0.9 s (`LeanVmAggregate.Prepare`). Of a verification, 2.7 ms is the evaluation of the program's bytecode at the deferred point (5.7 ms without hardware intrinsics) and 0.9 ms the decoding of the proof. The last column is `DOTNET_EnableHWIntrinsic=0`, the plain carry-less multiply; it is what x64 without `PCLMULQDQ` would run. The x64 path has not been timed.
 
 ## LMS and HSS (RFC 8554)
 
