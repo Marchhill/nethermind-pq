@@ -33,8 +33,8 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 | `Digits(ReadOnlySpan<byte>, Span<int>)` | `Digits-scalar`: writes `digitList` to the first 36 ints of a span apart from the hash, returns their sum | `digit_eq`: of a 32-byte hash, the digits `digits` takes |
 | `SplitDigest(ReadOnlySpan<byte>, Span<int>)` | `SplitDigest-scalar`: writes `forsIndices` to the first 16 ints of a span apart from the hash, returns `leafIndex` | `forsIndex_eq`, `leafIndex_eq`: of a 32-byte hash, the indices `digest` takes |
 
-Each gate takes about 10 to 40 seconds once LeanCIL's library is built, and its axioms are `propext` and
-`Quot.sound`. The refinement theorems use at most `propext`, `Classical.choice` and `Quot.sound`.
+Each gate takes about 10 to 40 seconds once LeanCIL's library is built. Its axioms are `propext` and `Quot.sound`,
+with `Classical.choice` for the gates over spans. The refinement theorems use at most `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Not yet proved
 
