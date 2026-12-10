@@ -71,6 +71,19 @@ private theorem apart_at {r b : Reference} {w total : Nat} (apart : Apart r w (b
     Apart r w (b.element 1 0, total) := by
   simpa [Reference.element] using apart
 
+private theorem and31 (x : W32) (small : x.toNat < 32) : (x &&& 31#32).toNat % 32 = x.toNat := by
+  rw [BitVec.toNat_and, show (31#32).toNat = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  simp only [Nat.reducePow]
+  omega
+
+private theorem succ_toNat (z : W32) (small : z.toNat < 18) : (z + 1).toNat = z.toNat + 1 := by
+  bv_omega
+
+private theorem succ_ofNat (z : W32) (small : z.toNat < 18) : z + 1 = BitVec.ofNat 32 (z.toNat + 1) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [succ_toNat z small, BitVec.toNat_ofNat]
+  omega
+
 theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W64) (type keyPair position : W32)
     (path : SpanView) (height : W32) (node : SpanView) (base nodeAt : Reference)
     (formed : memory.WellFormed) (valid : buffer.validate memory = .ok ()) (width : buffer.width = 1)
@@ -270,14 +283,12 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
         (position >>> ((z + 1 &&& 31).toNat % 32)) ++ (climbNode P layer tree type keyPair position pathBytes z.toNat
           start ++ (pathBytes.drop (18 * z.toNat)).take 18)), node, nodeAt)
-        (by cil_lookup [climbFrame]) thSite.call ?stepped ?encoded ?permitted ?continuation
-      case stepped =>
-        trace_state
-        cil_checked_step_normalized [CIL.truth, climbFrame, roValid, nv2, width, writable, nWidth, nWritable, address,
-          nAddress]
-      case encoded =>
-        trace_state
-        rfl
+        (by cil_lookup [climbFrame]) thSite.call
+        (by
+          trace_state
+          cil_checked_step_normalized [CIL.truth, climbFrame, roValid, nv2, width, writable, nWidth, nWritable, address,
+            nAddress])
+        (by trace_state; rfl) ?permitted ?continuation
       all_goals trace_state
       all_goals sorry
     · sorry
