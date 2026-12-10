@@ -279,6 +279,8 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       rw [show buffer.asReadOnly = (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView) from rfl]
       have roValid : (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView).validate m2 = .ok () := by
         first | exact bv2 | simpa [SpanView.validate] using bv2
+      have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate m2 = .ok () := by
+        rw [← address, ← width]; exact roValid
       refine CIL.Safety.loop_terminates_call thHolds ((⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView),
         base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
         (position >>> ((z + 1 &&& 31).toNat % 32)) ++ (climbNode P layer tree type keyPair position pathBytes z.toNat
@@ -286,7 +288,7 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         (by cil_lookup [climbFrame]) thSite.call
         (by
           trace_state
-          cil_checked_step_normalized [CIL.truth, climbFrame, roValid, nv2, width, writable, nWidth, nWritable, address,
+          cil_checked_step_normalized [CIL.truth, climbFrame, roValid', nv2, width, writable, nWidth, nWritable, address,
             nAddress])
         (by trace_state; rfl) ?permitted ?continuation
       all_goals trace_state
