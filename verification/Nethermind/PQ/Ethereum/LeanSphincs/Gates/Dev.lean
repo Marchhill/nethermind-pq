@@ -399,18 +399,34 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         first | exact bv2 | simpa [SpanView.validate] using bv2
       have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate m2 = .ok () := by
         rw [← address, ← width]; exact roValid
-      cil_loop_call thHolds ((⟨.address base, buffer.length, 1, false⟩ : SpanView),
+      refine CIL.Safety.loop_terminates_call thHolds ((⟨.address base, buffer.length, 1, false⟩ : SpanView),
         base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
         (position >>> ((z + 1 &&& 31).toNat % 32)) ++ ((pathBytes.drop (18 * z.toNat)).take 18 ++
-          climbNode P layer tree type keyPair position pathBytes z.toNat start)), node, nodeAt) at thSite
-        [climbFrame, roValid', nv2, width, writable, nWidth, nWritable, address, nAddress]
-      case precondition.th =>
-        have bytesLength := read_length whole
+          climbNode P layer tree type keyPair position pathBytes z.toNat start)), node, nodeAt)
+        (by cil_lookup [climbFrame]) thSite.call
+        (by cil_checked_step_normalized [CIL.truth, climbFrame, roValid', nv2, width, writable, nWidth, nWritable,
+          address, nAddress])
+        (by rfl) ?_ ?_
+      · have bytesLength := read_length whole
         refine ⟨frame2.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, nv2, nWidth, nWritable, nAddress,
           by omega, nodeAcc2, by rw [stack2]; exact stack, by rw [stack2]; exact stackMax⟩
         · rw [bytesLength]; decide
         · rw [bytesLength]; omega
         · rw [bytesLength]; exact whole
+      intro called_1 output_1 call
+      obtain ⟨_, invoked_1⟩ := call.invoked
+      have confined_1 := call.framed
+      have returned_1 := call.post
+      clear call
+      dsimp only [thContract] at returned_1 confined_1 ⊢
+      have calledFormed_1 := invoke_preserves_wellFormed _ _ _ _ _ _ _ frame2.wellFormed invoked_1
+      have calledFrame_1 := frame2.after_confined confined_1 calledFormed_1
+        (fun entry member => by
+          simp only [List.mem_singleton] at member; subst member
+          exact ⟨(nodeAt, 1 * 18), by simp, by simp [Within]⟩)
+        (fun entry member => by
+          simp only [List.mem_singleton] at member; subst member
+          exact nodeOld)
       have zs := succ_toNat z (by omega)
       have sibFrame := calledFrame_1.set_local 1 (.span 1 false (some sib))
       simp only [List.set] at sibFrame
