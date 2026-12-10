@@ -1,0 +1,29 @@
+/-!
+# `LeanSphincsN18Core`, as words
+
+The scalar helpers of `Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core`, written over the words they compute
+with, in the wrapping arithmetic of `int`, `uint` and `ulong` and with the shift counts masked as the IL masks them.
+Each gate proves that the compiled method computes the function of the same name here; `Refinement.lean` relates these
+functions to the vendored specification.
+-/
+
+namespace LeanSphincsProof
+
+/-- `Height(int)`: the height of a layer's trees, 18 at the top layer and 5 below it. -/
+def height (layer : BitVec 32) : BitVec 32 := if layer = 2#32 then 18#32 else 5#32
+
+/-- `LayerOffset(int)`: `N + ForsBytes + layer * (WotsBytes + LowHeight * N)`. -/
+def layerOffset (layer : BitVec 32) : BitVec 32 := layer * 742#32 + 3186#32
+
+/-- The index shifted to a layer's trees, `index >> (LowHeight * layer)`. -/
+def layerIndex (index layer : BitVec 32) : BitVec 32 := index >>> ((5#32 * layer) &&& 31#32)
+
+/-- `Position(uint, int, out ulong, out uint)`'s tree. -/
+def positionTree (index layer : BitVec 32) : BitVec 64 :=
+  (layerIndex index layer >>> (height layer &&& 31#32)).setWidth 64
+
+/-- `Position(uint, int, out ulong, out uint)`'s leaf. -/
+def positionLeaf (index layer : BitVec 32) : BitVec 32 :=
+  layerIndex index layer &&& ((1#32 <<< (height layer &&& 31#32)) - 1#32)
+
+end LeanSphincsProof

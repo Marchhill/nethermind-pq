@@ -1,0 +1,61 @@
+# Verification
+
+Machine-checked proofs, with [LeanCIL](https://github.com/NethermindEth/LeanCIL), about the compiled leanSPHINCS
+verifier of `Nethermind.PQ.Ethereum`, against the Lean specification of
+[ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs). LeanCIL extracts a method's CIL from the Release
+assembly into Lean and checks a proof against its semantics, so a proof is about the code that ships. We prove IL, not
+machine code: the JIT and the .NET runtime are trusted.
+
+## Layout
+
+One Lake project, one LeanCIL pin and one `gates.json`.
+
+- `Specs/LeanSphincs/` is ethereum/lean-sphincs's `formal/Scheme/` at 164608f, vendored by
+  `scripts/vendor-lean-sphincs-spec.py` (see [its README](Specs/LeanSphincs/README.md)); `SpecTests/` holds its known
+  answers, checked by `#guard` when the library builds.
+- `Nethermind/PQ/Ethereum/LeanSphincs/` mirrors the C# namespace: `Model.lean` writes each verified method as the
+  function of words it computes, `Refinement.lean` proves those functions equal to the specification's, and
+  `Gates/` proves each compiled method computes its function. Gate proofs import the extracted program, so
+  `leancil gates` checks them and `lake build` does not.
+- `artifacts/gates/<gate>` is LeanCIL's output.
+
+## What is proved
+
+| Method of `LeanSphincsN18Core` | Gate | Specification |
+| --- | --- | --- |
+| `Height(int)` | `Height-scalar`: returns `height` | `height_eq`: `LAYERS` of each layer |
+| `LayerOffset(int)` | `LayerOffset-scalar`: returns `layerOffset` | `layerOffset_eq`: where `verify` takes each layer's part |
+| `Position(uint, int, out ulong, out uint)` | none yet | `position_eq`: the model is `position` at each layer |
+
+Each gate takes about 10 to 20 seconds once LeanCIL's library is built, and its axioms are `propext` and
+`Quot.sound`. The refinement theorems use at most `propext`, `Classical.choice` and `Quot.sound`.
+
+## Not yet proved
+
+`leancil blockers` over the rest of `LeanSphincsN18Core` admits `WriteBigEndian`, `WriteAddress`, `Digits`,
+`SplitDigest`, `Position` and `WriteDigestInput`, whose proofs are next. Every method that hashes (`Th`, `Climb`,
+`ForsPublicKey`, `WotsPublicKey`, `Verify`) is blocked by its call to `Nethermind.PQ.Hashing.Keccak.Keccak256` in the
+other assembly, whose Keccak-f[1600] reads static round constants LeanCIL does not load. The plan is to import
+`Keccak256` as an assumed contract, that it computes the specification's `keccak256` (`Specs/LeanSphincs/Keccak.lean`);
+LeanCIL's assumed contracts cover only methods that reach a P/Invoke for now. `Verify` also compares the root with
+`MemoryExtensions.SequenceEqual`, which LeanCIL does not model.
+
+## Pins
+
+- LeanCIL `b3e1a935a6339c974c0f3b318547d1da210486dd` (Lean 4.35.0, .NET SDK 11).
+- ethereum/lean-sphincs `164608f`.
+
+## Run
+
+Install elan, the .NET SDK of `global.json` and the `leancil` tool built from the pinned revision.
+
+```bash
+dotnet build src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj -c Release -f net11.0
+
+cd verification
+lake build
+leancil gates gates.json
+```
+
+A cold `leancil gates` first builds LeanCIL's certified library (several minutes). `.github/workflows/verification.yml`
+runs both on every change to the verifier or the proofs.

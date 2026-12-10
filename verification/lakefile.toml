@@ -1,6 +1,6 @@
 name = "verification"
 version = "0.1.0"
-defaultTargets = ["Specs", "SpecTests"]
+defaultTargets = ["Specs", "SpecTests", "Nethermind"]
 
 [[require]]
 name = "leancil"
@@ -17,3 +17,12 @@ globs = ["Specs.LeanSphincs.+"]
 name = "SpecTests"
 globs = ["SpecTests.+"]
 leanOptions = { warningAsError = true }
+
+# Shared definitions and lemmas, mirroring the C# namespaces. Gate proofs under `Gates/` import the extracted program
+# and are checked by `leancil gates`, not built here.
+[[lean_lib]]
+name = "Nethermind"
+globs = [
+  "Nethermind.PQ.Ethereum.LeanSphincs.Model",
+  "Nethermind.PQ.Ethereum.LeanSphincs.Refinement",
+]
