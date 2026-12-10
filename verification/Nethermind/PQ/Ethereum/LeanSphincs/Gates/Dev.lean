@@ -245,9 +245,10 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       have rAddr : read m2 { base with offset := base.offset + 18 } 22 1 = .ok (addressBytes layer tree type keyPair
           (z + 1) (position >>> ((z + 1 &&& 31).toNat % 32))) := by
         have r := addrC.read frame2.wellFormed (by decide)
-          (access_slice_zero frame2.wellFormed room2 _ (by simp [addressBytes_length])
-            (by simp [addressBytes_length]))
-        simpa [elementBytes_one, addressBytes_length, Reference.element] using r
+          (access_slice_zero frame2.wellFormed room2 _ (by rw [addressBytes_length]; decide)
+            (by rw [addressBytes_length]; decide))
+        rw [addressBytes_length] at r
+        simpa [elementBytes_one, Reference.element] using r
       have rCur : read m2 { base with offset := base.offset + (18 + 22) } 18 1 =
           .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) := by
         have r1 := write_readback _ _ _ _ _ w1
@@ -263,7 +264,7 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         (read_append_of_wellFormed frame2.wellFormed (read_append_of_wellFormed frame2.wellFormed rP rAddr) rCur) rSib
       simp only [List.append_assoc] at whole
       rw [show buffer.asReadOnly = (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView) from rfl]
-      cil_loop_call thHolds (⟨buffer.reference, buffer.length, buffer.width, false⟩, base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
+      cil_loop_call thHolds ((⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView), base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
         (position >>> ((z + 1 &&& 31).toNat % 32)) ++ (climbNode P layer tree type keyPair position pathBytes z.toNat
           start ++ (pathBytes.drop (18 * z.toNat)).take 18)), node, nodeAt) at thSite [climbFrame]
       all_goals trace_state
