@@ -264,9 +264,20 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         (read_append_of_wellFormed frame2.wellFormed (read_append_of_wellFormed frame2.wellFormed rP rAddr) rCur) rSib
       simp only [List.append_assoc] at whole
       rw [show buffer.asReadOnly = (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView) from rfl]
-      cil_loop_call thHolds ((⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView), base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
+      have roValid : (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView).validate m2 = .ok () := by
+        first | exact bv2 | simpa [SpanView.validate] using bv2
+      refine CIL.Safety.loop_terminates_call thHolds ((⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView),
+        base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
         (position >>> ((z + 1 &&& 31).toNat % 32)) ++ (climbNode P layer tree type keyPair position pathBytes z.toNat
-          start ++ (pathBytes.drop (18 * z.toNat)).take 18)), node, nodeAt) at thSite [climbFrame]
+          start ++ (pathBytes.drop (18 * z.toNat)).take 18)), node, nodeAt)
+        (by cil_lookup [climbFrame]) thSite.call ?stepped ?encoded ?permitted ?continuation
+      case stepped =>
+        trace_state
+        cil_checked_step_normalized [CIL.truth, climbFrame, roValid, nv2, width, writable, nWidth, nWritable, address,
+          nAddress]
+      case encoded =>
+        trace_state
+        rfl
       all_goals trace_state
       all_goals sorry
     · sorry
