@@ -46,7 +46,10 @@ LeanCIL's model of it.
 
 ## Pins
 
-- LeanCIL `b3e1a935a6339c974c0f3b318547d1da210486dd` (Lean 4.35.0, .NET SDK 11).
+- LeanCIL `d6bbbe7558e5858954e0eada72e917c3c9048f3b` (Lean 4.35.0, .NET SDK 11), the head of the branch
+  `integration/nethermind-pq-leansphincs`: LeanCIL `main` with the open NethermindEth/LeanCIL#763, #764 and #799
+  (contract imports and assumed contracts, for `Keccak256`) and #800 (`SequenceEqual`) merged in. The pin moves to
+  `main` once those merge.
 - ethereum/lean-sphincs `164608f`.
 
 ## Run
