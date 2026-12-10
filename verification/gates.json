@@ -118,7 +118,7 @@
         "Nethermind.PQ": "../src/Nethermind.PQ.Ethereum/bin/Release/net11.0/Nethermind.PQ.dll"
       },
       "importSha256": {
-        "Nethermind.PQ": "89047ab19d4387d261eee833cf047fb4d05c8d016e056dc9660041eeb3213d77"
+        "Nethermind.PQ": "5136d01e6dba8ff5842f09efe7034ff7da1a8633dc0d99d0366f895c11498aef"
       },
       "importInterfaceSha256": {
         "Nethermind.PQ": "c841acc1ec70973e1dbec806b1b70c91a3a79a1238d4d9f747fabac47f27bd34"
