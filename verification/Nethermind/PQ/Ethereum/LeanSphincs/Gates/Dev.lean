@@ -293,13 +293,140 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         · rw [bytesLength]; decide
         · rw [bytesLength]; omega
         · rw [bytesLength]; exact whole
+      have zs := succ_toNat z (by omega)
       have sibFrame := calledFrame_1.set_local 1 (.span 1 false (some sib))
       simp only [List.set] at sibFrame
       clear calledFrame_1
       cil_loop_recurse recurse (z + 1, sib)
-      all_goals trace_state
-      all_goals sorry
-    · sorry
+      case invariant =>
+        dsimp only
+        have bitN : (position >>> z.toNat) &&& 1#32 = 0#32 := by rwa [and31 z (by omega)] at bit
+        refine ⟨by rw [zs]; omega,
+          (storeLocal_stackLimit storing).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
+        rw [storedBelow.read nodeAt nodeOld 18 1, returned_1, zs]
+        simp only [climbNode, climbStep]
+        rw [if_pos bitN, show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
+          succ_ofNat z (by omega)]
+        all_goals simp only [List.append_assoc]
+      case measure =>
+        dsimp only
+        rw [zs]
+        omega
+    · have acc40 : access called (base.element 1 40) ((pathBytes.drop (18 * z.toNat)).take 18).length 1 true = .ok () := by
+        rw [sibLength']
+        simpa [Reference.element, Nat.add_assoc] using access_slice calledFormed roomC 22 18 (by omega) (by omega)
+      obtain ⟨m1, w1⟩ := write_succeeds acc40
+      have copy1 := copy_step (body := climbBody) (pc := 51) (frame := climbFrame memory buffer path node home sib)
+        (slot := 1) rfl (calledFrame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ sibCut))
+        (by rw [sibWidth, pWidth]) (by rw [sibWritable, readOnly]) sibAddress sibLength (by decide)
+        (calledFrame.caller_valid formed sv40) sw40 swr40 sa40 (by omega)
+        (calledFrame.confined.read_apart formed sibRead sibApart) w1
+      have frame1 := calledFrame.write w1 ⟨(base.element 1 18, 1 * 58), by simp, by
+        simp [Within, Reference.element, sibLength'] <;> omega⟩ (by simpa [Reference.element] using baseOld)
+      have room1 : access m1 (base.element 1 18) 58 1 true = .ok () :=
+        (frame1.confined.access_write _ baseOld 58 1).trans room
+      have acc58 : access m1 (base.element 1 58) (climbNode P layer tree type keyPair position pathBytes z.toNat start).length 1 true = .ok () := by
+        rw [nodeLength]
+        simpa [Reference.element, Nat.add_assoc] using access_slice frame1.wellFormed room1 40 18 (by omega)
+          (by omega)
+      obtain ⟨m2, w2⟩ := write_succeeds acc58
+      have nodeM1 : read m1 nodeAt 18 1 = .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) := by
+        refine write_preserves_disjoint_read w1 nodeC ?_
+        rw [sibLength']
+        exact apart_inside nodeApart (s := 40) (n := 18) (by omega)
+      have copy2 := copy_step (body := climbBody) (pc := 56) (frame := climbFrame memory buffer path node home sib)
+        (slot := 4) rfl (frame1.caller_valid formed nValid) nWidth nWritable nAddress nLong (by decide)
+        (frame1.caller_valid formed sv58) sw58 swr58 sa58 (by omega) nodeM1 w2
+      have frame2 := frame1.write w2 ⟨(base.element 1 18, 1 * 58), by simp, by
+        simp [Within, Reference.element, nodeLength] <;> omega⟩ (by simpa [Reference.element] using baseOld)
+      have bv2 := frame2.caller_valid formed valid
+      have readOnlyStep : modelStep (some (.memory .spanReadOnly)) climbBody 58
+          (climbFrame memory buffer path node home sib) [.bufferSpan buffer] m2 =
+          .ok (.next 59 [.bufferSpan buffer.asReadOnly] (climbFrame memory buffer path node home sib) m2) := by
+        rw [modelStep_memory]
+        simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
+          Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, bv2, checkedAt,
+          Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
+      cil_loop_advance [climbFrame, sibCutM, sibStore, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth,
+        nWritable, show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega, bit,
+        cut40c, cut58c, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega, copy1, copy2,
+        readOnlyStep]
+      have nv2 := frame2.caller_valid formed nValid
+      have room2 : access m2 (base.element 1 18) 58 1 true = .ok () :=
+        (frame2.confined.access_write _ baseOld 58 1).trans room
+      have nodeOld : nodeAt.allocation < memory.nextIdentity := formed.access_bound nAccess
+      have nodeAcc2 : access m2 nodeAt 18 1 true = .ok () :=
+        (frame2.confined.access_write nodeAt nodeOld 18 1).trans nAccess
+      have stack2 : m2.stackLimit = memory.stackLimit :=
+        (write_stackLimit w2).trans ((write_stackLimit w1).trans
+          ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked).trans limit))
+      have rP : read m2 base 18 1 = .ok P :=
+        frame2.confined.read_apart formed prefixRead (fun entry member => by
+          simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
+          rcases member with rfl | rfl
+          · exact Or.inr (Or.inl (by simp [Reference.element]))
+          · rcases nodeApart with h | h | h
+            · exact Or.inl (Ne.symm h)
+            · exact Or.inr (Or.inr (by dsimp only at h ⊢; omega))
+            · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega)))
+      have addrC := (returned.after_write_apart w1 (Or.inr (Or.inl (by
+          dsimp only; simp only [Reference.element, addressBytes_length]; omega)))).after_write_apart w2
+        (Or.inr (Or.inl (by dsimp only; simp only [Reference.element, addressBytes_length]; omega)))
+      have rAddr : read m2 { base with offset := base.offset + 18 } 22 1 = .ok (addressBytes layer tree type keyPair
+          (z + 1) (position >>> ((z + 1 &&& 31).toNat % 32))) := by
+        have r := addrC.read frame2.wellFormed (by decide)
+          (access_slice_zero frame2.wellFormed room2 _ (by rw [addressBytes_length]; decide)
+            (by rw [addressBytes_length]; decide))
+        rw [addressBytes_length] at r
+        simpa [elementBytes_one, Reference.element] using r
+      have rSib : read m2 { base with offset := base.offset + (18 + 22) } 18 1 = .ok ((pathBytes.drop (18 * z.toNat)).take 18) := by
+        have r1 := write_readback _ _ _ _ _ w1
+        rw [sibLength'] at r1
+        simpa [Reference.element] using
+          write_preserves_disjoint_read w2 r1 (Or.inr (Or.inl (by simp only [Reference.element]; omega)))
+      have rCur : read m2 { base with offset := base.offset + (18 + 22 + 18) } 18 1 = .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) := by
+        have r2 := write_readback _ _ _ _ _ w2
+        rw [nodeLength] at r2
+        simpa [Reference.element] using r2
+      have whole := read_append_of_wellFormed frame2.wellFormed
+        (read_append_of_wellFormed frame2.wellFormed (read_append_of_wellFormed frame2.wellFormed rP rAddr) rSib) rCur
+      simp only [List.append_assoc] at whole
+      rw [show buffer.asReadOnly = (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView) from rfl]
+      have roValid : (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView).validate m2 = .ok () := by
+        first | exact bv2 | simpa [SpanView.validate] using bv2
+      have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate m2 = .ok () := by
+        rw [← address, ← width]; exact roValid
+      cil_loop_call thHolds ((⟨.address base, buffer.length, 1, false⟩ : SpanView),
+        base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
+        (position >>> ((z + 1 &&& 31).toNat % 32)) ++ ((pathBytes.drop (18 * z.toNat)).take 18 ++
+          climbNode P layer tree type keyPair position pathBytes z.toNat start)), node, nodeAt) at thSite
+        [climbFrame, roValid', nv2, width, writable, nWidth, nWritable, address, nAddress]
+      case precondition.th =>
+        have bytesLength := read_length whole
+        refine ⟨frame2.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, nv2, nWidth, nWritable, nAddress,
+          by omega, nodeAcc2, by rw [stack2]; exact stack, by rw [stack2]; exact stackMax⟩
+        · rw [bytesLength]; decide
+        · rw [bytesLength]; omega
+        · rw [bytesLength]; exact whole
+      have zs := succ_toNat z (by omega)
+      have sibFrame := calledFrame_1.set_local 1 (.span 1 false (some sib))
+      simp only [List.set] at sibFrame
+      clear calledFrame_1
+      cil_loop_recurse recurse (z + 1, sib)
+      case invariant =>
+        dsimp only
+        have bitN : ¬(position >>> z.toNat) &&& 1#32 = 0#32 := by rwa [and31 z (by omega)] at bit
+        refine ⟨by rw [zs]; omega,
+          (storeLocal_stackLimit storing).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
+        rw [storedBelow.read nodeAt nodeOld 18 1, returned_1, zs]
+        simp only [climbNode, climbStep]
+        rw [if_neg bitN, show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
+          succ_ofNat z (by omega)]
+        all_goals simp only [List.append_assoc]
+      case measure =>
+        dsimp only
+        rw [zs]
+        omega
 
 theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
     (fun linked => climbContract.Holds linked climb) := by
