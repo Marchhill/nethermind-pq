@@ -2,11 +2,13 @@ name: Verification
 
 on:
   pull_request:
-    # The proof sources, the C# the gates extract and the build inputs of its assembly.
+    # The proof sources and their vendoring script, the C# the gates extract and the build inputs of its assembly.
     paths: &inputs
       - .github/workflows/verification.yml
       - global.json
       - Directory.Build.props
+      - scripts/vendor-lean-sphincs-spec.py
+      - src/Directory.Build.props
       - src/Nethermind.PQ/**
       - src/Nethermind.PQ.Ethereum/**
       - verification/**
@@ -31,6 +33,7 @@ env:
   DOTNET_NOLOGO: true
   ELAN_VERSION: v4.2.4
   ELAN_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
+  LEAN_SPHINCS_COMMIT: 164608fbb6652e77625b1d024ab85a8c738d808e
 
 jobs:
   gates:
@@ -41,13 +44,25 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
 
+      - name: Check the vendored specification
+        run: |
+          git init --quiet "$RUNNER_TEMP/lean-sphincs"
+          git -C "$RUNNER_TEMP/lean-sphincs" fetch --quiet --depth 1 https://github.com/ethereum/lean-sphincs.git \
+            "$LEAN_SPHINCS_COMMIT"
+          git -C "$RUNNER_TEMP/lean-sphincs" checkout --quiet FETCH_HEAD
+          python3 scripts/vendor-lean-sphincs-spec.py "$RUNNER_TEMP/lean-sphincs"
+          git diff --exit-code -- verification/Specs verification/SpecTests
+
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
 
+      # Reproducible, so that Nethermind.PQ.dll has the SHA-256 that gates.json and the Keccak256 contract pin.
       - name: Build Nethermind.PQ.Ethereum
-        run: dotnet build src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj -c Release -f net11.0
+        run: >-
+          dotnet build src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj -c Release -f net11.0
+          -p:ContinuousIntegrationBuild=true -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=none
 
       - name: Cache Lean toolchain
         uses: actions/cache@v5
@@ -89,11 +104,19 @@ jobs:
         working-directory: verification
         run: lake build
 
+      # Overwrites the committed sidecar, so the gates check the export and the last step catches a stale commit.
+      - name: Export the Keccak256 contract
+        working-directory: verification/interface
+        run: leancil export-contracts exports.json --output ../contracts/Nethermind.PQ.leancil.contracts
+
       - name: Check gates
         working-directory: verification
         run: |
           mkdir -p artifacts
           leancil gates gates.json 2>&1 | tee artifacts/gates.log
+
+      - name: Check the committed contract
+        run: git diff --exit-code -- verification/contracts
 
       - name: Upload gate artifacts
         if: failure()
@@ -103,5 +126,6 @@ jobs:
           path: |
             verification/artifacts
             verification/Generated
+            verification/contracts
           if-no-files-found: ignore
           retention-days: 14
