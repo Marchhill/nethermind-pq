@@ -424,12 +424,13 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
         pathAddress, by rw [pathLength, partLength]; decide, pRead1, rootValid1, rootWidth', rootWritable', rootAddr,
         rootLength, returned_1, rootAccess1, by decide, Or.inl ?_, ?_, Or.inl ?_,
         by rw [stack1]; exact Nat.le_trans (by decide) stack, by rw [stack1]; exact stackMax⟩
-      · (try dsimp only); omega
-      · rcases openingApart with h | h | h
+      · exact Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld (Nat.le_trans enteredGrows (Nat.le_of_eq rootsNew)))
+      · have ten : (10 : W32).toNat = 10 := rfl
+        rcases openingApart with h | h | h
         · exact Or.inl h
         · exact Or.inr (Or.inl (by (try dsimp only at h ⊢); omega))
         · exact Or.inr (Or.inr (by (try dsimp only at h ⊢); omega))
-      · (try dsimp only); omega
+      · exact Nat.ne_of_lt (Nat.lt_of_lt_of_le openingOld (Nat.le_trans enteredGrows (Nat.le_of_eq rootsNew)))
     intro called_2 output_2 call
     obtain ⟨_, invoked_2⟩ := call.invoked
     have confined_2 := call.framed
@@ -556,9 +557,9 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     obtain ⟨mw, ww⟩ := write_succeeds acc40
     have frameW := calledFrame.write ww ⟨(base.element 1 18, 1 * 310), by simp, by
       simp [Within, Reference.element, rootsLength] <;> omega⟩ (by simpa [Reference.element] using baseOld)
-    have copy := copy_step (body := forsBody) (pc := 92)
-      (frame := forsFrame memory buffer indices opening roots home1 home2 part root tmp) (slot := 0) rfl rootsValidC
-      rfl rfl rfl rfl (by show 0 < 288; decide) (calledFrame.caller_valid formed sv40) sw40 swr40 sa40
+    have copy := copy_view_step (body := forsBody) (pc := 92)
+      (frame := forsFrame memory buffer indices opening roots home1 home2 part root tmp) rootsValidC
+      rfl rfl rfl (by show 0 < 288; decide) (calledFrame.caller_valid formed sv40) sw40 swr40 sa40
       (by show 288 ≤ s40.length; omega) rootsC ww
     have bvW := frameW.caller_valid formed valid
     have kvW := frameW.caller_valid formed kValid
@@ -570,7 +571,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
         Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, bvW, checkedAt,
         Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
-    cil_loop_advance [forsFrame, cut40C, rootsValidC, bvW, kvW, width, writable, kWidth, kWritable,
+    cil_loop_advance [forsFrame, (by decide : ¬ (16 : Int) < 16), (by decide : ¬ (16 : Nat) < 16), cut40C,
+      rootsValidC, bvW, kvW, width, writable, kWidth, kWritable,
       show 40 ≤ buffer.length by omega, copy, readOnlyStep]
     have roomW : access mw (base.element 1 18) 310 1 true = .ok () :=
       (frameW.confined.access_write _ baseOld' 310 1).trans room

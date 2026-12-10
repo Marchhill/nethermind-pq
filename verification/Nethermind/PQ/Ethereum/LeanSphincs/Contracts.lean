@@ -469,6 +469,23 @@ theorem copy_step {body : CIL.Method} {pc : Nat} {frame : Frame} {m after : Memo
     dstAddress, loaded, writeIndexed_eq, written, show ¬ dst.length < n by omega, show n ≠ 0 by omega,
     checkedAt, Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
 
+/-- `CopyTo` of a byte span on the stack into a writable byte span writes the source bytes. -/
+theorem copy_view_step {body : CIL.Method} {pc : Nat} {frame : Frame} {m after : Memory} {dst src : SpanView}
+    {target s : Reference} {n : Nat} {bytes : List (BitVec 8)}
+    (srcValid : src.validate m = .ok ()) (srcWidth : src.width = 1)
+    (srcAddress : src.reference = .address s) (length : src.length = n) (positive : 0 < n)
+    (dstValid : dst.validate m = .ok ()) (dstWidth : dst.width = 1) (dstWritable : dst.writable = true)
+    (dstAddress : dst.reference = .address target) (room : n ≤ dst.length)
+    (loaded : read m s n 1 = .ok bytes) (written : write m target bytes 1 = .ok after) :
+    modelStep (some (.memory (.spanCopy 1 false))) body pc frame [.bufferSpan dst, .bufferSpan src] m =
+      .ok (.next (pc + 1) [] frame after) := by
+  rw [modelStep_memory]
+  simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
+    Value.hasUnspecified, staticInstruction, memoryInstruction, spanCopyInstruction, srcValid, srcWidth, srcAddress,
+    length, dstValid, dstWidth, dstWritable, dstAddress, loaded, writeIndexed_eq, written,
+    show ¬ dst.length < n by omega, show n ≠ 0 by omega, checkedAt, Except.mapError, Bind.bind, Except.bind, Pure.pure,
+    Except.pure]
+
 /-- A source is still valid and holds its bytes after writes confined to the output. -/
 theorem Source.at {entered m : Memory} {view : SpanView} {src base : Reference} {n size : Nat}
     {bytes : List (BitVec 8)} (source : Source entered view src n bytes base size) (positive : 0 < n)
