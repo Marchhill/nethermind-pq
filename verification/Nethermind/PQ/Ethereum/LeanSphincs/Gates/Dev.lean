@@ -100,14 +100,18 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
   dsimp only at bounded limit nodeRead
   have small : height.toNat < 2 ^ 31 := by omega
   by_cases exit : z.toNat = height.toNat
-  · obtain rfl : z = height := BitVec.eq_of_toNat_eq exit
-    have stays : ¬ height.toInt < height.toInt := Int.lt_irrefl _
+  · have stays : ¬ z.toInt < height.toInt := by rw [BitVec.eq_of_toNat_eq exit]; exact Int.lt_irrefl _
     cil_loop_finish [stays]
     trace_state
     all_goals sorry
   · have lower : z.toNat < height.toNat := by omega
     obtain ⟨s, cut, sv, sw, swr, sa, sl⟩ := SpanView.slice_bytes_from valid address width writable 18 (by omega)
-    cil_loop_advance [int_lt small lower, cut, valid, width, writable]
+    have bv := frame.caller_valid formed valid
+    have pv := frame.caller_valid formed pValid
+    have nv := frame.caller_valid formed nValid
+    have cutm := frame.caller_slice formed cut
+    cil_loop_advance [int_lt small lower, cutm, bv, pv, nv, width, writable, pWidth, readOnly, nWidth, nWritable,
+      show 18 ≤ buffer.length by omega]
     trace_state
     sorry
 
