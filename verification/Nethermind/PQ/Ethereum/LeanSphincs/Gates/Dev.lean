@@ -133,7 +133,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
   have homeBounds : ∀ id ∈ [home1.allocation, home2.allocation],
       memory.nextIdentity ≤ id ∧ id < entered.nextIdentity := fun id member =>
     frameSetup.fresh.2 id (by simpa [forsEntry.frame] using member)
-  have h1 := homeBounds _ (by simp)
+  have h1 := homeBounds home1.allocation (by simp)
   have h2 := homeBounds home2.allocation (by simp)
   have baseOld : base.allocation < memory.nextIdentity := by
     obtain ⟨reference, length, w, mode⟩ := buffer
