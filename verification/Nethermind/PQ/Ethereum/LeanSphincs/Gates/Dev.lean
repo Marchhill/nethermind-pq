@@ -16,18 +16,18 @@ private theorem go_eq {α : Type} (n : Nat) : ∀ (xs : List α) (acc₁ : Array
     List.toChunks.go (n + 1) xs acc₁ acc₂ =
       acc₂.toList ++ (acc₁.toList ++ xs.take (n + 1 - acc₁.size)) :: blocks n (xs.drop (n + 1 - acc₁.size))
   | [], acc₁, acc₂, _, _ => by
-    simp [List.toChunks.go]
+    simp [List.toChunks.go, blocks]
   | x :: xs, acc₁, acc₂, pos, le => by
     rw [List.toChunks.go]
     by_cases full : acc₁.size = n + 1
     · simp only [full, beq_self_eq_true, ite_true]
       rw [go_eq n xs _ _ (by simp) (by simp)]
+      all_goals simp [full, blocks]
     · have notFull : (acc₁.size == n + 1) = false := by simpa using full
       simp only [notFull, Bool.false_eq_true, ite_false]
       rw [go_eq n xs _ _ (by simp) (by simp; omega)]
       have more : n + 1 - acc₁.size = (n - acc₁.size) + 1 := by omega
       simp [more, Array.size_push]
-      omega
 
 private theorem toChunks_eq_blocks {α : Type} (n : Nat) (xs : List α) : xs.toChunks (n + 1) = blocks n xs := by
   cases xs with
@@ -99,9 +99,9 @@ theorem climbNode_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64
       rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
     rw [List.map_append, List.map_append, addressBytes_eq, word2, word3]
     by_cases bit : (position >>> h) &&& 1#32 = 0#32
-    · rw [if_pos bit, if_pos ((bit_iff position h).mp bit)]
+    · rw [ite_eq_left bit, ite_eq_left ((bit_iff position h).mp bit)]
       simp [List.map_take, List.map_drop]
-    · rw [if_neg bit, if_neg (fun e => bit ((bit_iff position h).mpr e))]
+    · rw [ite_eq_right bit, ite_eq_right (fun e => bit ((bit_iff position h).mpr e))]
       simp [List.map_take, List.map_drop]
 
 #print axioms climbNode_eq
