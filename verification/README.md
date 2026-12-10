@@ -37,7 +37,7 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 | `WriteDigestInput(Span<byte>, ReadOnlySpan<byte> ×4)` | `WriteDigestInput-scalar`: writes `digestInputBytes` (`r ‖ P ‖ root ‖ 0x00 ‖ 0x28 ‖ Context ‖ message`) to the first 132 bytes of a span apart from its inputs, nothing else | `digestInputBytes_eq`: the bytes are what `digest` hashes; `digest_eq_split`: with `SplitDigest`, the pair is `digest`'s |
 | `SplitDigest(ReadOnlySpan<byte>, Span<int>)` | `SplitDigest-scalar`: writes `forsIndices` to the first 16 ints of a span apart from the hash, returns `leafIndex` | `forsIndex_eq`, `leafIndex_eq`: of a 32-byte hash, the indices `digest` takes; `digest_eq_split` |
 | `Th(ReadOnlySpan<byte>, int, Span<byte>)` | `Th-scalar`: `thContract`, writes the first 18 bytes of `keccakBytes` of the span's first `40 + payload` bytes to a span apart from it, nothing else, given `Keccak256`'s assumed contract | `thBytes_eq`: of `P ‖ address ‖ x`, the bytes are `th` |
-| `Climb(Span<byte>, int, ulong, int, uint, uint, ReadOnlySpan<byte>, int, Span<byte>)` | `Climb-scalar`: `climbContract`, replaces an 18-byte node by `climbNode` of it through a call to `WriteAddress` and one to `Th` per level, writing nothing but the node and bytes 18 to 75 of the buffer, given `Keccak256`'s assumed contract | not yet related to `climb` |
+| `Climb(Span<byte>, int, ulong, int, uint, uint, ReadOnlySpan<byte>, int, Span<byte>)` | `Climb-scalar`: `climbContract`, replaces an 18-byte node by `climbNode` of it through a call to `WriteAddress` and one to `Th` per level, writing nothing but the node and bytes 18 to 75 of the buffer, given `Keccak256`'s assumed contract | `climbNode_eq`: the node is `climb`'s through the tree of `th` at the address's layer, tree, type and key pair |
 
 `Th` and `Climb` hash with `Nethermind.PQ.Hashing.Keccak.Keccak256`, which is not proved.
 `interface/exports.json` exports its contract (`interface/NethermindPQ/Hashing/Contracts.lean`) as an assumption,
@@ -55,7 +55,7 @@ specification, `Model`, `Contracts` or `Refinement` depends on an axiom other th
 
 ## Not yet proved
 
-`ForsPublicKey`, `WotsPublicKey` and `Verify`, and the relation of `climbNode` to the specification's `climb`. `Verify` also compares the root with `MemoryExtensions.SequenceEqual`,
+`ForsPublicKey`, `WotsPublicKey` and `Verify`. `Verify` also compares the root with `MemoryExtensions.SequenceEqual`,
 modelled by NethermindEth/LeanCIL#800. `Position`, which the signer calls, returns the pair of `PositionTree` and
 `PositionLeaf` through out parameters and is not proved.
 
