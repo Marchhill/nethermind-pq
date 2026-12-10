@@ -74,16 +74,24 @@ jobs:
           set -o pipefail
           cd verification/interface
           lake build 2>&1 | tail -3
-          leancil export-contracts exports.json --output ../contracts/Nethermind.PQ.leancil.contracts 2>&1 | grep -v PROGRESS | tail -20
+          if [[ ! -s ../dev/interface.sha256 ]]; then
+            leancil export-contracts exports.json --output ../contracts/Nethermind.PQ.leancil.contracts 2>&1 | grep -v PROGRESS \
+              | tee "$RUNNER_TEMP/export.log" | tail -20
+            grep -oP 'Interface digest: \K[0-9a-f]+' "$RUNNER_TEMP/export.log" > ../dev/interface.sha256
+          fi
           cd ..
-          cp contracts/Nethermind.PQ.leancil.contracts "$RUNNER_TEMP/"
           bin=../src/Nethermind.PQ.Ethereum/bin/Release/net11.0
           sha256sum "$bin/Nethermind.PQ.dll" "$bin/Nethermind.PQ.Ethereum.dll"
           leancil extract "$bin/Nethermind.PQ.Ethereum.dll" "$(< dev/method.txt)" dev/out scalar \
             --import contracts/Nethermind.PQ.leancil.contracts --import-implementation "Nethermind.PQ=$bin/Nethermind.PQ.dll" \
+            --import-sha256 "Nethermind.PQ=$(sha256sum "$bin/Nethermind.PQ.dll" | cut -d' ' -f1)" \
+            --import-interface-sha256 "Nethermind.PQ=$(< dev/interface.sha256)" \
             2>&1 | grep -v PROGRESS | tail -20
           ls dev/out
+      - run: cp verification/contracts/Nethermind.PQ.leancil.contracts "$RUNNER_TEMP/"
+        if: always()
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: contracts
           path: ${{ runner.temp }}/Nethermind.PQ.leancil.contracts
