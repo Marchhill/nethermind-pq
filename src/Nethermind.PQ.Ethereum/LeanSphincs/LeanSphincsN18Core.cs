@@ -106,11 +106,7 @@ internal static class LeanSphincsN18Core
     {
         // Index t starts at bit 10t, at most 6 bits into its first byte, so two bytes hold it.
         for (int t = 0; t < K; t++)
-        {
-            int bit = A * t;
-            int pair = hash[bit >> 3] << 8 | hash[(bit >> 3) + 1];
-            indices[t] = (pair >> (6 - (bit & 7))) & ((1 << A) - 1);
-        }
+            indices[t] = ((hash[A * t >> 3] << 8 | hash[(A * t >> 3) + 1]) >> (6 - (A * t & 7))) & ((1 << A) - 1);
         uint high = ((uint)hash[20] << 16 | (uint)hash[21] << 8 | hash[22]) & ((1u << 23) - 1);
         return high << 5 | (uint)(hash[23] & 31);
     }
