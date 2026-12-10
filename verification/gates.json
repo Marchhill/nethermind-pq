@@ -55,6 +55,15 @@
       ],
       "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/PositionLeaf.lean",
       "theorem": "LeanSphincsProof.PositionLeaf.correctness"
+    },
+    {
+      "name": "WriteBigEndian-scalar",
+      "method": "LeanSphincsN18Core::WriteBigEndian(System.Span`1<System.Byte>,ulong,int)",
+      "profiles": [
+        "scalar"
+      ],
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/WriteBigEndian.lean",
+      "theorem": "LeanSphincsProof.WriteBigEndian.correctness"
     }
   ]
 }

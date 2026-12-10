@@ -27,13 +27,14 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 | `LayerOffset(int)` | `LayerOffset-scalar`: returns `layerOffset` | `layerOffset_eq`: where `verify` takes each layer's part |
 | `PositionTree(uint, int)` | `PositionTree-scalar`: returns `positionTree` | `position_eq`: the pair is `position` at each layer |
 | `PositionLeaf(uint, int)` | `PositionLeaf-scalar`: returns `positionLeaf` | `position_eq` |
+| `WriteBigEndian(Span<byte>, ulong, int)` | `WriteBigEndian-scalar`: writes `bigEndian` to the first `width ≤ 8` bytes, nothing else | `bigEndian_eq`: the bytes are `be` |
 
 Each gate takes about 10 to 20 seconds once LeanCIL's library is built, and its axioms are `propext` and
 `Quot.sound`. The refinement theorems use at most `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Not yet proved
 
-`leancil blockers` over the rest of `LeanSphincsN18Core` admits `WriteBigEndian`, `WriteAddress`, `Digits`,
+`leancil blockers` over the rest of `LeanSphincsN18Core` admits `WriteAddress`, `Digits`,
 `SplitDigest` and `WriteDigestInput`, whose proofs are next. `Verify` takes the tree and the leaf from
 `PositionTree` and `PositionLeaf`; `Position`, which the signer calls, returns the same pair through out parameters. Every method that hashes (`Th`, `Climb`,
 `ForsPublicKey`, `WotsPublicKey`, `Verify`) is blocked by its call to `Nethermind.PQ.Hashing.Keccak.Keccak256` in the

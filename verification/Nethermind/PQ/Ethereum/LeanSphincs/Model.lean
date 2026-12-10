@@ -26,4 +26,11 @@ def positionTree (index layer : BitVec 32) : BitVec 64 :=
 def positionLeaf (index layer : BitVec 32) : BitVec 32 :=
   layerIndex index layer &&& ((1#32 <<< (height layer &&& 31#32)) - 1#32)
 
+/-- `WriteBigEndian(Span<byte>, ulong, int)`'s byte `i` of the `width`-byte encoding of `value`. -/
+def bigEndianByte (value : BitVec 64) (width i : Nat) : BitVec 8 := (value >>> (8 * (width - 1 - i))).setWidth 8
+
+/-- The first `count` bytes that `WriteBigEndian(Span<byte>, ulong, int)` writes. -/
+def bigEndian (value : BitVec 64) (width count : Nat) : List (BitVec 8) :=
+  (List.range count).map (bigEndianByte value width)
+
 end LeanSphincsProof
