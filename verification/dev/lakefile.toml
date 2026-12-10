@@ -29,9 +29,8 @@ globs = ["NethermindPQ.Hashing.+"]
 [[lean_lib]]
 name = "Ext"
 srcDir = "out"
-roots = ["Extracted", "ExtractedImports"]
+roots = ["DevExtracted", "DevExtractedImports"]
 
 [[lean_lib]]
 name = "Proof"
-srcDir = ".."
-roots = ["Nethermind.PQ.Ethereum.LeanSphincs.Gates.Dev"]
+roots = ["DevProof"]

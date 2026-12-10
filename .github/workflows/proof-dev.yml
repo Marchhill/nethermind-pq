@@ -88,6 +88,12 @@ jobs:
             --import-interface-sha256 "Nethermind.PQ=$(< dev/interface.sha256)" \
             2>&1 | grep -v PROGRESS | tail -20
           ls dev/out
+          # The leancil package has its own `Extracted` module, which would shadow the extraction's.
+          mv dev/out/Extracted.lean dev/out/DevExtracted.lean
+          sed 's/^import Extracted$/import DevExtracted/' dev/out/ExtractedImports.lean > dev/out/DevExtractedImports.lean
+          rm dev/out/ExtractedImports.lean
+          sed 's/^import ExtractedImports$/import DevExtractedImports/' Nethermind/PQ/Ethereum/LeanSphincs/Gates/Dev.lean \
+            > dev/DevProof.lean
       - run: cp verification/contracts/Nethermind.PQ.leancil.contracts "$RUNNER_TEMP/"
         if: always()
       - uses: actions/upload-artifact@v7
