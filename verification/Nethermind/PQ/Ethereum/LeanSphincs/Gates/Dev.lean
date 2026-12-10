@@ -29,6 +29,8 @@ prove_climb climb_holds climb climbBody th writeAddress th_holds writeAddress_ho
 bind_call forsAddressSite := writeAddress from forsBody [0]
 bind_call forsThSite := th from forsBody [0]
 bind_call forsClimbSite := climb from forsBody
+bind_call forsKeyAddressSite := writeAddress from forsBody [1]
+bind_call forsKeyThSite := th from forsBody [1]
 bind_entry forsEntry (memory : Memory) (buffer : SpanView) (tree : W64) (leaf : W32) (indices opening key : SpanView)
     (formed : memory.WellFormed) (valid : buffer.validate memory = .ok ()) (width : buffer.width = 1)
     (writable : buffer.writable = true) (iValid : indices.validate memory = .ok ()) (iWidth : indices.width = 4)
@@ -412,17 +414,18 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       (by cil_checked_step_normalized [CIL.truth, forsFrame, bv1, pathValid1, rootValid1, width, writable,
         pathWidth', pathReadOnly', rootWidth', rootWritable', address, pathAddress, rootAddr])
       (by rfl) ?_ ?_
-    · refine ⟨calledFormed_1, bv1, width, writable, address, by omega, rP1,
+    · dsimp only
+      refine ⟨calledFormed_1, bv1, width, writable, address, by omega, rP1,
         access_slice_zero calledFormed_1 room1 58 (by decide) (by decide), pathValid1, pathWidth', pathReadOnly',
         pathAddress, by rw [pathLength, partLength]; decide, pRead1, rootValid1, rootWidth', rootWritable', rootAddr,
         rootLength, returned_1, rootAccess1, by decide, Or.inl ?_, ?_, Or.inl ?_,
         by rw [stack1]; exact Nat.le_trans (by decide) stack, by rw [stack1]; exact stackMax⟩
-      · dsimp only; omega
+      · (try dsimp only); omega
       · rcases openingApart with h | h | h
         · exact Or.inl h
-        · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega))
-        · exact Or.inr (Or.inr (by dsimp only at h ⊢; omega))
-      · dsimp only; omega
+        · exact Or.inr (Or.inl (by (try dsimp only at h ⊢); omega))
+        · exact Or.inr (Or.inr (by (try dsimp only at h ⊢); omega))
+      · (try dsimp only); omega
     intro called_2 output_2 call
     obtain ⟨_, invoked_2⟩ := call.invoked
     have confined_2 := call.framed
@@ -436,26 +439,188 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
         · exact ⟨(base.element 1 18, 1 * 310), by simp, by simp [Within]⟩
-        · exact ⟨_, by simp, by simp [Within]⟩)
+        · exact ⟨_, List.mem_append_left _ (List.mem_singleton_self _), by simp [Within, BitVec.toNat_mul]⟩)
       (fun entry member => by simp only [List.mem_singleton] at member; subst member; dsimp only; omega)
       (fun index kind home slot entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp at slot
         all_goals (obtain ⟨-, rfl⟩ := slot; rcases member with rfl | rfl <;> simp only [Reference.element] <;>
-          first | exact rootsNe1.symm | exact rootsNe2.symm | (dsimp only; omega)))
+          first | exact rootsNe1.symm | exact rootsNe2.symm | omega))
+    have rootsAccess2 : access called_2 roots 288 1 true = .ok () :=
+      (confined_2.access_write roots (calledFormed_1.access_bound rootsAccess1) 288 1).trans rootsAccess1
+    have stack2 : called_2.stackLimit = memory.stackLimit :=
+      (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_2).trans stack1
+    have rootStart' : c.toNat * 18 % 4294967296 = 18 * c.toNat := by rw [Nat.mod_eq_of_lt (by omega)]; omega
+    first | rw [rootStart] at returned_2 | rw [rootStart'] at returned_2 | skip
+    have wv : w = v := by
+      rw [hw]; apply BitVec.eq_of_toNat_eq; have := v.isLt; simp at this ⊢; omega
+    have getV : idx.getD c.toNat 0 = v := by simp [List.getD_eq_getElem?_getD, found]
+    have cc : BitVec.ofNat 32 c.toNat = c := BitVec.eq_of_toNat_eq (by simp)
+    have rootModel : climbNode P 0 tree 3 leaf (c <<< 10 + w) (((openingBytes.drop (198 * c.toNat)).take 198).drop 18) 10
+        ((keccakBytes (P ++ (addressBytes 0 tree 3 leaf 0 (c <<< 10 + w) ++
+          ((openingBytes.drop (198 * c.toNat)).take 198).take 18))).take 18) =
+        forsRoot P tree leaf c.toNat (idx.getD c.toNat 0) ((openingBytes.drop (198 * c.toNat)).take 198) := by
+      rw [forsRoot, forsPosition, getV, cc, wv]
+      simp only [List.append_assoc]
+      rfl
+    have whole2 : read called_2 roots (18 * c.toNat + 18) 1 =
+        .ok (forsRoots P tree leaf idx openingBytes (c.toNat + 1)) := by
+      rw [forsRoots_succ]
+      rcases rootsRead with h0 | h
+      · have e : ({ roots with offset := roots.offset + 18 * c.toNat } : Reference) = roots := by
+          rw [h0, Nat.mul_zero, Nat.add_zero]
+        rw [show 18 * c.toNat + 18 = 18 by omega,
+          show forsRoots P tree leaf idx openingBytes c.toNat = [] by rw [h0]; simp [forsRoots], List.nil_append,
+          ← rootModel, ← e]
+        exact returned_2
+      · have r1 := storeLocal_bytes_read storing rootsNe2 h
+        have r2 := confined.read_apart storedFrame.wellFormed r1 (fun entry member => by
+          simp only [List.mem_singleton] at member; subst member
+          exact Or.inl (by simp only [Reference.element]; exact Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld
+            (Nat.le_trans enteredGrows (Nat.le_of_eq rootsNew)))))
+        have r3 := write_preserves_disjoint_read ww r2 (Or.inl (by
+          simp only [Reference.element]; exact Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld
+            (Nat.le_trans enteredGrows (Nat.le_of_eq rootsNew)))))
+        have r4 := confined_1.read_apart frameW.wellFormed r3 (fun entry member => by
+          simp only [List.mem_singleton] at member; subst member
+          exact Or.inr (Or.inl (by dsimp only; rw [rootStart]; omega)))
+        have r5 := confined_2.read_apart calledFormed_1 r4 (fun entry member => by
+          simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
+          rcases member with rfl | rfl
+          · exact Or.inl (by simp only [Reference.element]; exact Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld
+              (Nat.le_trans enteredGrows (Nat.le_of_eq rootsNew))))
+          · exact Or.inr (Or.inl (by
+              (try dsimp only); first | (rw [rootStart]; omega) | (rw [rootStart']; omega) | omega)))
+        exact read_append_of_wellFormed calledFormed_2 r5 (by rw [← rootModel]; exact returned_2)
     have tmpFrame := calledFrame_2.set_local 5 (.span 1 false (some tmp'))
     simp only [List.set] at tmpFrame
     clear calledFrame_2 calledFrame_1
     have cs := succ_toNat c (by omega)
     cil_loop_recurse recurse (c + 1, c <<< 10 + w, part', root', tmp')
     case invariant =>
-      trace_state
-      sorry
+      dsimp only
+      refine ⟨by rw [cs]; omega, (storeLocal_stackLimit storing).trans stack2, Or.inr ?_,
+        storeLocal_bytes_access storing rootsAccess2⟩
+      rw [cs, show 18 * (c.toNat + 1) = 18 * c.toNat + 18 by omega]
+      exact storeLocal_bytes_read storing rootsNe1 whole2
     case measure =>
       dsimp only
       rw [cs]
       omega
-  · sorry
-
+  · have c16 : c = (16 : W32) := BitVec.eq_of_toNat_eq (by simp; omega)
+    subst c16
+    rcases rootsRead with h0 | rootsRead
+    · simp at h0
+    have roots16 : read m roots 288 1 = .ok (forsRoots P tree leaf idx openingBytes 16) := by simpa using rootsRead
+    have stays : ¬ (16 : W32).toInt < (16 : W32).toInt := Int.lt_irrefl _
+    obtain ⟨s, cut, sv, sw, swr, sa, sl⟩ := SpanView.slice_bytes_from valid address width writable 18 (by omega)
+    have cutm := frame.caller_slice formed cut
+    have bv := frame.caller_valid formed valid
+    have kv := frame.caller_valid formed kValid
+    have baseOld' : (base.element 1 18).allocation < memory.nextIdentity := by
+      simpa [Reference.element] using baseOld
+    have roomM : access m (base.element 1 18) 310 1 true = .ok () :=
+      (frame.confined.access_write _ baseOld' 310 1).trans room
+    cil_loop_advance [forsFrame, stays, cutm, bv, kv, width, writable, kWidth, kWritable,
+      show 18 ≤ buffer.length by omega]
+    cil_loop_call waHolds (s, base.element 1 18, (0 : W32), tree, (4 : W32), leaf, (0 : W32), (0 : W32))
+      at forsKeyAddressSite [forsFrame, sw, swr, sa]
+    case precondition.writeAddress =>
+      refine ⟨frame.wellFormed, frame.caller_valid formed sv, sw, swr, sa, by omega, fun i bound => ?_⟩
+      simpa [Reference.element, Nat.add_assoc] using access_slice frame.wellFormed roomM i 1 (by omega) (by omega)
+    obtain ⟨s40, cut40, sv40, sw40, swr40, sa40, sl40⟩ :=
+      SpanView.slice_bytes_from valid address width writable 40 (by omega)
+    have cut40C := calledFrame.caller_slice formed cut40
+    have rootsOldM : roots.allocation < m.nextIdentity := frame.wellFormed.access_bound rootsAccess
+    have rootsAccessC : access called roots 288 1 true = .ok () :=
+      (confined.access_write roots rootsOldM 288 1).trans rootsAccess
+    have rootsValidC : SpanView.validate ⟨.address roots, 288, 1, true⟩ called = .ok () :=
+      SpanView.validate_of_access calledFormed (by simpa using rootsAccessC) (by decide) (by decide)
+    have rootsC : read called roots 288 1 = .ok (forsRoots P tree leaf idx openingBytes 16) :=
+      confined.read_apart frame.wellFormed roots16 (fun entry member => by
+        simp only [List.mem_singleton] at member; subst member
+        exact Or.inl (by simp only [Reference.element]; exact Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld
+          (Nat.le_trans enteredGrows (Nat.le_of_eq rootsNew)))))
+    have rootsLength : (forsRoots P tree leaf idx openingBytes 16).length = 288 := read_length rootsC
+    have roomC : access called (base.element 1 18) 310 1 true = .ok () :=
+      (calledFrame.confined.access_write _ baseOld' 310 1).trans room
+    have acc40 : access called (base.element 1 40) (forsRoots P tree leaf idx openingBytes 16).length 1 true =
+        .ok () := by
+      rw [rootsLength]
+      simpa [Reference.element, Nat.add_assoc] using access_slice calledFormed roomC 22 288 (by omega) (by omega)
+    obtain ⟨mw, ww⟩ := write_succeeds acc40
+    have frameW := calledFrame.write ww ⟨(base.element 1 18, 1 * 310), by simp, by
+      simp [Within, Reference.element, rootsLength] <;> omega⟩ (by simpa [Reference.element] using baseOld)
+    have copy := copy_step (body := forsBody) (pc := 92)
+      (frame := forsFrame memory buffer indices opening roots home1 home2 part root tmp) (slot := 0) rfl rootsValidC
+      rfl rfl rfl rfl (by decide) (calledFrame.caller_valid formed sv40) sw40 swr40 sa40 (by omega) rootsC ww
+    have bvW := frameW.caller_valid formed valid
+    have kvW := frameW.caller_valid formed kValid
+    have readOnlyStep : modelStep (some (.memory .spanReadOnly)) forsBody 94
+        (forsFrame memory buffer indices opening roots home1 home2 part root tmp) [.bufferSpan buffer] mw =
+        .ok (.next 95 [.bufferSpan buffer.asReadOnly] (forsFrame memory buffer indices opening roots home1 home2 part
+          root tmp) mw) := by
+      rw [modelStep_memory]
+      simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
+        Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, bvW, checkedAt,
+        Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
+    cil_loop_advance [forsFrame, cut40C, rootsValidC, bvW, kvW, width, writable, kWidth, kWritable,
+      show 40 ≤ buffer.length by omega, copy, readOnlyStep]
+    have roomW : access mw (base.element 1 18) 310 1 true = .ok () :=
+      (frameW.confined.access_write _ baseOld' 310 1).trans room
+    have rP : read mw base 18 1 = .ok P :=
+      frameW.confined.read_apart formed prefixRead (fun entry member => by
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
+        rcases member with rfl | rfl
+        · exact Or.inr (Or.inl (by simp [Reference.element]))
+        · rcases keyApart with h | h | h
+          · exact Or.inl (Ne.symm h)
+          · exact Or.inr (Or.inr (by dsimp only at h ⊢; omega))
+          · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega)))
+    have addrW := returned.after_write_apart ww (Or.inr (Or.inl (by
+      dsimp only; simp only [Reference.element, addressBytes_length]; omega)))
+    have rAddr : read mw { base with offset := base.offset + 18 } 22 1 =
+        .ok (addressBytes 0 tree 4 leaf 0 0) := by
+      have r := addrW.read frameW.wellFormed (by decide)
+        (access_slice_zero frameW.wellFormed roomW _ (by rw [addressBytes_length]; decide)
+          (by rw [addressBytes_length]; decide))
+      rw [addressBytes_length] at r
+      simpa [elementBytes_one, Reference.element] using r
+    have rRoots : read mw { base with offset := base.offset + (18 + 22) } 288 1 =
+        .ok (forsRoots P tree leaf idx openingBytes 16) := by
+      have r := write_readback _ _ _ _ _ ww
+      rw [rootsLength] at r
+      simpa [Reference.element] using r
+    have whole := read_append_of_wellFormed frameW.wellFormed
+      (read_append_of_wellFormed frameW.wellFormed rP rAddr) rRoots
+    simp only [List.append_assoc] at whole
+    rw [show buffer.asReadOnly = (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView) from rfl]
+    have roValid : (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView).validate mw = .ok () := by
+      first | exact bvW | simpa [SpanView.validate] using bvW
+    have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate mw = .ok () := by
+      rw [← address, ← width]; exact roValid
+    have keyOld' : keyAt.allocation < memory.nextIdentity := keyOld
+    have kAccessW : access mw keyAt 18 1 true = .ok () :=
+      (frameW.confined.access_write keyAt keyOld' 18 1).trans kAccess
+    have stackW : mw.stackLimit = memory.stackLimit :=
+      (write_stackLimit ww).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked).trans limit)
+    cil_loop_call thHolds ((⟨.address base, buffer.length, 1, false⟩ : SpanView), base, (288 : W32),
+      P ++ (addressBytes 0 tree 4 leaf 0 0 ++ forsRoots P tree leaf idx openingBytes 16), key, keyAt)
+      at forsKeyThSite [forsFrame, roValid', kvW, width, writable, kWidth, kWritable, address, kAddress]
+    case precondition.th =>
+      have bytesLength := read_length whole
+      refine ⟨frameW.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, kvW, kWidth, kWritable, kAddress,
+        by omega, kAccessW, by rw [stackW]; exact Nat.le_trans (by decide) stack, by rw [stackW]; exact stackMax⟩
+      · rw [bytesLength]; decide
+      · rw [bytesLength]; dsimp only; omega
+      · rw [bytesLength]; exact whole
+    cil_loop_finish
+    have owned : ∀ id ∈ (forsFrame memory buffer indices opening roots home1 home2 part root tmp).owned,
+        memory.nextIdentity ≤ id := by
+      intro id member
+      simp only [forsFrame, List.mem_cons, List.mem_nil_iff, or_false] at member
+      rcases member with rfl | rfl | rfl <;> omega
+    rw [(leaveFrame_preserves_memory_below _ _ _ owned).read keyAt keyOld 18 1, returned_1, forsKey]
+    simp only [List.append_assoc]
 
 end LeanSphincsProof.Fors
