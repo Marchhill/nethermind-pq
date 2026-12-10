@@ -283,6 +283,73 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     cil_loop_advance [forsFrame, tmpCutC, tmpStore, rootValidW, partValidC, bvC, width, writable, oWidth, oReadOnly,
       partWidth, partWritable, show 0 ≤ part'.length by omega, show 18 ≤ part'.length - 0 by omega, cut40C,
       show 40 ≤ buffer.length by omega, copy, readOnlyStep]
+    have baseOld' : (base.element 1 18).allocation < memory.nextIdentity := by
+      simpa [Reference.element] using baseOld
+    have roomW : access mw (base.element 1 18) 310 1 true = .ok () :=
+      (frameW.confined.access_write _ baseOld' 310 1).trans room
+    have rP : read mw base 18 1 = .ok P :=
+      frameW.confined.read_apart formed prefixRead (fun entry member => by
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
+        rcases member with rfl | rfl
+        · exact Or.inr (Or.inl (by simp [Reference.element]))
+        · rcases keyApart with h | h | h
+          · exact Or.inl (Ne.symm h)
+          · exact Or.inr (Or.inr (by dsimp only at h ⊢; omega))
+          · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega)))
+    have addrW := returned.after_write_apart ww (Or.inr (Or.inl (by
+      dsimp only; simp only [Reference.element, addressBytes_length]; omega)))
+    have rAddr : read mw { base with offset := base.offset + 18 } 22 1 =
+        .ok (addressBytes 0 tree 3 leaf 0 (c <<< 10 + w)) := by
+      have r := addrW.read frameW.wellFormed (by decide)
+        (access_slice_zero frameW.wellFormed roomW _ (by rw [addressBytes_length]; decide)
+          (by rw [addressBytes_length]; decide))
+      rw [addressBytes_length] at r
+      simpa [elementBytes_one, Reference.element] using r
+    have rSec : read mw { base with offset := base.offset + (18 + 22) } 18 1 =
+        .ok (((openingBytes.drop (198 * c.toNat)).take 198).take 18) := by
+      have r := write_readback _ _ _ _ _ ww
+      rw [secretLength] at r
+      simpa [Reference.element] using r
+    have whole := read_append_of_wellFormed frameW.wellFormed
+      (read_append_of_wellFormed frameW.wellFormed rP rAddr) rSec
+    simp only [List.append_assoc] at whole
+    rw [show buffer.asReadOnly = (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView) from rfl]
+    have roValid : (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView).validate mw = .ok () := by
+      first | exact bvW | simpa [SpanView.validate] using bvW
+    have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate mw = .ok () := by
+      rw [← address, ← width]; exact roValid
+    have stackW : mw.stackLimit = memory.stackLimit :=
+      (write_stackLimit ww).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked).trans
+        ((storeLocal_stackLimit storing).trans limit))
+    refine CIL.Safety.loop_terminates_call thHolds ((⟨.address base, buffer.length, 1, false⟩ : SpanView),
+      base, (18 : W32), P ++ (addressBytes 0 tree 3 leaf 0 (c <<< 10 + w) ++
+        ((openingBytes.drop (198 * c.toNat)).take 198).take 18), root',
+        { roots with offset := roots.offset + (c * 18).toNat })
+      (by cil_lookup [forsFrame]) forsThSite.call
+      (by cil_checked_step_normalized [CIL.truth, forsFrame, roValid', rootValidW, width, writable, rootWidth',
+        rootWritable', address, rootAddr])
+      (by rfl) ?_ ?_
+    · have bytesLength := read_length whole
+      refine ⟨frameW.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, rootValidW, rootWidth', rootWritable', rootAddr,
+        by omega, rootAccessW, by rw [stackW]; exact Nat.le_trans (by decide) stack, by rw [stackW]; exact stackMax⟩
+      · rw [bytesLength]; decide
+      · rw [bytesLength]; omega
+      · rw [bytesLength]; exact whole
+    intro called_1 output_1 call
+    obtain ⟨_, invoked_1⟩ := call.invoked
+    have confined_1 := call.framed
+    have returned_1 := call.post
+    clear call
+    dsimp only [thContract] at returned_1 confined_1 ⊢
+    have calledFormed_1 := invoke_preserves_wellFormed _ _ _ _ _ _ _ frameW.wellFormed invoked_1
+    have calledFrame_1 := frameW.after_owned confined_1 calledFormed_1
+      (fresh := [({ roots with offset := roots.offset + (c * 18).toNat }, 1 * 18)])
+      (fun entry member => ⟨entry, List.mem_append_left _ member, by simp [Within]⟩)
+      (fun entry member => by simp only [List.mem_singleton] at member; subst member; dsimp only; omega)
+      (fun index kind home slot entry member => by
+        simp only [List.mem_singleton] at member; subst member
+        rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp at slot
+        all_goals (obtain ⟨-, rfl⟩ := slot; dsimp only; omega))
     trace_state
     sorry
   · sorry
