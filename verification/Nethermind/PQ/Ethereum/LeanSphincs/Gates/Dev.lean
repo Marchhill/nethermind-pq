@@ -143,7 +143,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
   have keyOld : keyAt.allocation < memory.nextIdentity := formed.access_bound kAccess
   have openingOld : openingAt.allocation < memory.nextIdentity := formed.access_bound (read_access oRead)
   have rootsNew : entered.nextIdentity = roots.allocation := fresh.symm
-  have enteredGrows : memory.nextIdentity ≤ entered.nextIdentity := by omega
+  have enteredGrows : memory.nextIdentity ≤ entered.nextIdentity := Nat.le_of_lt (Nat.lt_of_le_of_lt h1.1 h1.2)
   have rootsOld : roots.allocation < m.nextIdentity := frame.wellFormed.access_bound rootsAccess
   have rootsValidM : SpanView.validate ⟨.address roots, 288, 1, true⟩ m = .ok () :=
     SpanView.validate_of_access frame.wellFormed (by simpa using rootsAccess) (by decide) (by decide)
@@ -155,16 +155,24 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     have iChecked := CheckedSpan.within ⟨iValid, iReadOnly, iContents⟩ formed frame indicesApart
     obtain ⟨v, found⟩ : ∃ v, idx[c.toNat]? = some v := ⟨idx[c.toNat], List.getElem?_eq_getElem (by omega)⟩
     obtain ⟨element, elementAt, loaded⟩ := iChecked.contents.load iv (by decide) found
+    have partStart : (c * 11 * 18).toNat = 198 * c.toNat := by
+      simp only [BitVec.toNat_mul]
+      rw [show (11 : W32).toNat = 11 from rfl, show (18 : W32).toNat = 18 from rfl,
+        Nat.mod_eq_of_lt (by omega : c.toNat * 11 < 2 ^ 32), Nat.mod_eq_of_lt (by omega : c.toNat * 11 * 18 < 2 ^ 32)]
+      omega
+    have rootStart : (c * 18).toNat = 18 * c.toNat := by
+      simp only [BitVec.toNat_mul]
+      rw [show (18 : W32).toNat = 18 from rfl, Nat.mod_eq_of_lt (by omega : c.toNat * 18 < 2 ^ 32)]
+      omega
     obtain ⟨part', partCut, partLength, partWidth, partWritable⟩ :=
-      SpanView.slice_succeeds opening memory (c * 11 * 18).toNat 198 oValid (by
-        rw [BitVec.toNat_mul, BitVec.toNat_mul]; simp; omega)
+      SpanView.slice_succeeds opening memory (c * 11 * 18).toNat 198 oValid (by rw [partStart]; omega)
     have partCutM := frame.caller_slice formed partCut
     have partValid := frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ partCut)
     have partStore := storeLocal_span m (some part) part' 1 false partValid (by rw [partWidth, oWidth])
       (by rw [partWritable, oReadOnly])
     obtain ⟨root', rootCut, rootLength, rootWidth, rootWritable⟩ :=
       SpanView.slice_succeeds ⟨.address roots, 288, 1, true⟩ m (c * 18).toNat 18 rootsValidM (by
-        rw [BitVec.toNat_mul]; simp; omega)
+        rw [rootStart]; dsimp only; omega)
     have rootValid := SpanView.slice_valid _ _ _ _ _ rootCut
     have rootStore := storeLocal_span m (some root) root' 1 true rootValid (by rw [rootWidth])
       (by rw [rootWritable])
@@ -172,7 +180,16 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     have cutm := frame.caller_slice formed cut
     cil_loop_advance [forsFrame, int_lt (index := c) small (by simpa using go), elementAt, loaded, partCutM, partStore, rootCut, rootStore,
       rootsValidM, cutm, bv, iv, ov, width, writable, iWidth, iReadOnly, oWidth, oReadOnly,
-      show 18 ≤ buffer.length by omega]
+      show 18 ≤ buffer.length by omega, show c.toNat < indices.length by rw [iContents.length, iLength]; exact go]
+    have roomS : access stored (base.element 1 18) 310 1 true = .ok () :=
+      (storedFrame.confined.access_write _ (by simpa [Reference.element] using baseOld) 310 1).trans room
+    cil_loop_call waHolds (s, base.element 1 18, (0 : W32), tree, (3 : W32), leaf, (0 : W32), _)
+      at forsAddressSite [forsFrame, sw, swr, sa]
+    case precondition.writeAddress =>
+      refine ⟨storedFrame.wellFormed, storedFrame.caller_valid formed sv, sw, swr, sa, by omega, fun i bound => ?_⟩
+      simpa [Reference.element, Nat.add_assoc] using access_slice storedFrame.wellFormed roomS i 1 (by omega)
+        (by omega)
+    trace_state
     sorry
   · sorry
 
