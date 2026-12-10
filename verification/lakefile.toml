@@ -24,5 +24,6 @@ leanOptions = { warningAsError = true }
 name = "Nethermind"
 globs = [
   "Nethermind.PQ.Ethereum.LeanSphincs.Model",
+  "Nethermind.PQ.Ethereum.LeanSphincs.Contracts",
   "Nethermind.PQ.Ethereum.LeanSphincs.Refinement",
 ]

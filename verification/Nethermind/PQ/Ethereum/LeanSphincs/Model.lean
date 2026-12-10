@@ -41,4 +41,25 @@ def digit (hash : List (BitVec 8)) (i : Nat) : BitVec 32 :=
 def digitList (hash : List (BitVec 8)) (count : Nat) : List (BitVec (8 * 4)) :=
   (List.range count).map (digit hash)
 
+/-- `SplitDigest(ReadOnlySpan<byte>, Span<int>)`'s FORS index `t`: ten bits of the hash from bit `10 t`,
+    read from the two bytes that hold them. -/
+def forsIndex (hash : List (BitVec 8)) (t : Nat) : BitVec 32 :=
+  BitVec.ofNat 32 ((((hash.getD (10 * t / 8) 0).toNat * 256 + (hash.getD (10 * t / 8 + 1) 0).toNat) >>>
+    (6 - 10 * t % 8)) % 1024)
+
+/-- The first `count` FORS indices that `SplitDigest(ReadOnlySpan<byte>, Span<int>)` writes. -/
+def forsIndices (hash : List (BitVec 8)) (count : Nat) : List (BitVec (8 * 4)) :=
+  (List.range count).map (forsIndex hash)
+
+/-- The hypertree index that `SplitDigest(ReadOnlySpan<byte>, Span<int>)` returns. -/
+def leafIndex (hash : List (BitVec 8)) : BitVec 32 :=
+  BitVec.ofNat 32 (((hash.getD 20 0).toNat * 65536 + (hash.getD 21 0).toNat * 256 + (hash.getD 22 0).toNat) %
+    2 ^ 23 * 32 + (hash.getD 23 0).toNat % 32)
+
+/-- The 22 bytes `WriteAddress(Span<byte>, int, ulong, int, uint, uint, uint)` writes: the layer and type as one byte
+    each, the tree as eight big-endian bytes, and the last three words as four each. -/
+def addressBytes (layer : BitVec 32) (tree : BitVec 64) (type keyPair word2 word3 : BitVec 32) : List (BitVec (8 * 1)) :=
+  [layer.setWidth 8] ++ bigEndian tree 8 8 ++ [type.setWidth 8] ++ bigEndian (keyPair.setWidth 64) 4 4 ++
+    bigEndian (word2.setWidth 64) 4 4 ++ bigEndian (word3.setWidth 64) 4 4
+
 end LeanSphincsProof

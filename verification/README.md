@@ -15,7 +15,8 @@ One Lake project, one LeanCIL pin and one `gates.json`.
   answers, checked by `#guard` when the library builds.
 - `Nethermind/PQ/Ethereum/LeanSphincs/` mirrors the C# namespace: `Model.lean` writes each verified method as the
   function of words it computes, `Refinement.lean` proves those functions equal to the specification's, and
-  `Gates/` proves each compiled method computes its function. Gate proofs import the extracted program, so
+  `Gates/` proves each compiled method computes its function. A gate extracts its method with the methods it calls,
+  so `Contracts.lean` states each callee's contract once, with a command that proves it in every gate that needs it. Gate proofs import the extracted program, so
   `leancil gates` checks them and `lake build` does not.
 - `artifacts/gates/<gate>` is LeanCIL's output.
 
@@ -27,16 +28,17 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 | `LayerOffset(int)` | `LayerOffset-scalar`: returns `layerOffset` | `layerOffset_eq`: where `verify` takes each layer's part |
 | `PositionTree(uint, int)` | `PositionTree-scalar`: returns `positionTree` | `position_eq`: the pair is `position` at each layer |
 | `PositionLeaf(uint, int)` | `PositionLeaf-scalar`: returns `positionLeaf` | `position_eq` |
-| `WriteBigEndian(Span<byte>, ulong, int)` | `WriteBigEndian-scalar`: writes `bigEndian` to the first `width ≤ 8` bytes, nothing else | `bigEndian_eq`: the bytes are `be` |
+| `WriteBigEndian(Span<byte>, ulong, int)` | `WriteBigEndian-scalar`: `writeBigEndianContract`, writes `bigEndian` to the first `width ≤ 8` bytes, nothing else | `bigEndian_eq`: the bytes are `be` |
+| `WriteAddress(Span<byte>, int, ulong, int, uint, uint, uint)` | `WriteAddress-scalar`: `writeAddressContract`, writes `addressBytes` to the first 22 bytes, nothing else, through four calls to `WriteBigEndian` | `addressBytes_eq`: the bytes are `adrs` |
 | `Digits(ReadOnlySpan<byte>, Span<int>)` | `Digits-scalar`: writes `digitList` to the first 36 ints of a span apart from the hash, returns their sum | `digit_eq`: of a 32-byte hash, the digits `digits` takes |
+| `SplitDigest(ReadOnlySpan<byte>, Span<int>)` | `SplitDigest-scalar`: writes `forsIndices` to the first 16 ints of a span apart from the hash, returns `leafIndex` | `forsIndex_eq`, `leafIndex_eq`: of a 32-byte hash, the indices `digest` takes |
 
-Each gate takes about 10 to 20 seconds once LeanCIL's library is built, and its axioms are `propext` and
+Each gate takes about 10 to 40 seconds once LeanCIL's library is built, and its axioms are `propext` and
 `Quot.sound`. The refinement theorems use at most `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Not yet proved
 
-`leancil blockers` over the rest of `LeanSphincsN18Core` admits `WriteAddress`,
-`SplitDigest` and `WriteDigestInput`, whose proofs are next. `Verify` takes the tree and the leaf from
+`leancil blockers` over the rest of `LeanSphincsN18Core` admits `WriteDigestInput`, whose proof is next. `Verify` takes the tree and the leaf from
 `PositionTree` and `PositionLeaf`; `Position`, which the signer calls, returns the same pair through out parameters. Every method that hashes (`Th`, `Climb`,
 `ForsPublicKey`, `WotsPublicKey`, `Verify`) is blocked by its call to `Nethermind.PQ.Hashing.Keccak.Keccak256` in the
 other assembly. The plan is to import `Keccak256` as an assumed contract, that it computes the specification's

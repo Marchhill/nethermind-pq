@@ -73,6 +73,24 @@
       ],
       "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/Digits.lean",
       "theorem": "LeanSphincsProof.Digits.correctness"
+    },
+    {
+      "name": "SplitDigest-scalar",
+      "method": "LeanSphincsN18Core::SplitDigest(System.ReadOnlySpan`1<System.Byte>,System.Span`1<int>)",
+      "profiles": [
+        "scalar"
+      ],
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/SplitDigest.lean",
+      "theorem": "LeanSphincsProof.SplitDigest.correctness"
+    },
+    {
+      "name": "WriteAddress-scalar",
+      "method": "LeanSphincsN18Core::WriteAddress(System.Span`1<System.Byte>,int,ulong,int,uint,uint,uint)",
+      "profiles": [
+        "scalar"
+      ],
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/WriteAddress.lean",
+      "theorem": "LeanSphincsProof.WriteAddress.correctness"
     }
   ]
 }

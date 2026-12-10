@@ -7,7 +7,8 @@ import Nethermind.PQ.Ethereum.LeanSphincs.Model
 For each of the three layers, the functions of `Model.lean` agree with `formal/Scheme/Spec.lean` of
 ethereum/lean-sphincs: the heights are `LAYERS`, the layer offsets are where `verify` takes each layer's part of the
 signature, `Position` is `position`, `WriteBigEndian` writes `be`, and
-`Digits` writes the digits `digits` takes from the hash.
+`Digits` writes the digits `digits` takes from the hash, and `SplitDigest` splits a hash as `digest`
+does.
 -/
 
 namespace LeanSphincsProof
@@ -138,5 +139,90 @@ theorem digit_eq (bytes : List (BitVec 8)) (long : bytes.length = 32) (i : Nat) 
     exact Nat.mod_mod_of_dvd _ (by decide)
 
 #print axioms digit_eq
+
+/-- The byte the IL reads back from the hash, as the specification's byte. -/
+private theorem byte_toUInt8 (byte : BitVec 8) : byte.toNat.toUInt8.toNat = byte.toNat := by
+  have := byte.isLt
+  simp
+
+/-- The FORS indices `SplitDigest` writes from a 32-byte hash are those `digest` takes from its first 20 bytes. -/
+theorem forsIndex_eq (bytes : List (BitVec 8)) (long : bytes.length = 32) (c : Nat) (inside : c < 16) :
+    (forsIndex bytes c).toNat =
+      toNat ((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).take 20) / 2 ^ (160 - A * (c + 1)) % 2 ^ A := by
+  let prefix20 := (bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).take 20
+  have length : prefix20.length = 20 := by simp [prefix20, long]
+  have first := toNat_byte prefix20 (10 * c / 8) (by omega)
+  have second := toNat_byte prefix20 (10 * c / 8 + 1) (by omega)
+  simp only [length, prefix20, List.getElem_take, List.getElem_map, byte_toUInt8] at first second
+  have get (i : Nat) (h : i < bytes.length) : bytes.getD i 0 = bytes[i] := by
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
+  have hi := (bytes[10 * c / 8]'(by omega)).isLt
+  have lo := (bytes[10 * c / 8 + 1]'(by omega)).isLt
+  simp only [forsIndex, get _ (show 10 * c / 8 < bytes.length by omega),
+    get _ (show 10 * c / 8 + 1 < bytes.length by omega), BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
+  rw [Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide))]
+  -- The ten bits sit `6 - 10 c % 8` bits above the two bytes' low end.
+  have r := Nat.mod_lt (10 * c) (show 0 < 8 by decide)
+  have even : 10 * c % 8 ≤ 6 := by omega
+  have shift : 160 - A * (c + 1) = 8 * (20 - 1 - (10 * c / 8 + 1)) + (6 - 10 * c % 8) := by
+    simp only [A]; omega
+  rw [shift, Nat.pow_add, Nat.pow_mul, show (2 : Nat) ^ 8 = 256 from rfl, ← Nat.div_div_eq_div_mul]
+  generalize window : toNat prefix20 / 256 ^ (20 - 1 - (10 * c / 8 + 1)) = w at second
+  have upper : w / 256 % 256 = (bytes[10 * c / 8]'(by omega)).toNat := by
+    rw [← first, ← window, Nat.div_div_eq_div_mul, ← Nat.pow_succ]
+    congr 3; omega
+  have pair : w % 65536 = (bytes[10 * c / 8]'(by omega)).toNat * 256 +
+      (bytes[10 * c / 8 + 1]'(by omega)).toNat := by
+    rw [← upper, ← second]; omega
+  have wide : 2 ^ (6 - 10 * c % 8) * 1024 ∣ 65536 := by
+    rw [show (1024 : Nat) = 2 ^ 10 from rfl, ← Nat.pow_add, show (65536 : Nat) = 2 ^ 16 from rfl]
+    exact Nat.pow_dvd_pow 2 (by omega)
+  simp only [A]
+  rw [← pair, show (2 : Nat) ^ 10 = 1024 from rfl, ← Nat.mod_mul_right_div_self, Nat.mod_mod_of_dvd _ wide]
+  exact Nat.mod_mul_right_div_self _ _ _
+
+/-- The hypertree index `SplitDigest` returns from a 32-byte hash is the index `digest` takes from bytes 20 to 23. -/
+theorem leafIndex_eq (bytes : List (BitVec 8)) (long : bytes.length = 32) :
+    (leafIndex bytes).toNat = toNat (((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).drop 20).take 3) % 2 ^ 23 * 2 ^ 5 +
+      ((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).getD 23 0).toNat % 2 ^ 5 := by
+  have get (i : Nat) (h : i < bytes.length) : bytes.getD i 0 = bytes[i] := by
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
+  have three : ((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).drop 20).take 3 =
+      [bytes[20].toNat.toUInt8, bytes[21].toNat.toUInt8, bytes[22].toNat.toUInt8] := by
+    apply List.ext_getElem
+    · simp [long]
+    · intro i h₁ h₂
+      simp only [List.length_take, List.length_drop, List.length_map, long] at h₁
+      match i, h₁ with
+      | 0, _ | 1, _ | 2, _ => simp
+  have b20 := bytes[20].isLt; have b21 := bytes[21].isLt; have b22 := bytes[22].isLt
+  have b23 := bytes[23].isLt
+  rw [three, toNat_cons, toNat_cons, toNat_cons]
+  simp only [leafIndex, get 20 (by omega), get 21 (by omega), get 22 (by omega), get 23 (by omega),
+    List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (show 23 < bytes.length by omega),
+    Option.map_some, Option.getD_some, byte_toUInt8, BitVec.toNat_ofNat, toNat, List.foldl_nil,
+    List.length_cons, List.length_nil]
+  rw [Nat.mod_eq_of_lt (by omega)]
+  simp
+  omega
+
+/-- The 22 bytes `WriteAddress` writes are `adrs` of its arguments. -/
+theorem addressBytes_eq (layer : BitVec 32) (tree : BitVec 64) (type keyPair word2 word3 : BitVec 32) :
+    (addressBytes layer tree type keyPair word2 word3).map (·.toNat.toUInt8) =
+      adrs layer.toNat tree.toNat type.toNat keyPair.toNat word2.toNat word3.toNat := by
+  have byte (x : BitVec 32) : (x.setWidth 8).toNat.toUInt8 = (x.toNat / 256 ^ 0).toUInt8 := by
+    apply UInt8.toNat.inj
+    simp [BitVec.toNat_setWidth]
+  have word (x : BitVec 32) : (x.setWidth 64).toNat = x.toNat := by
+    simp [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_trans x.isLt (by decide : 2 ^ 32 < 2 ^ 64))]
+  have one (x : BitVec 32) : [(x.setWidth 8).toNat.toUInt8] = be 1 x.toNat := by
+    rw [byte]; rfl
+  simp only [addressBytes, adrs, List.map_append, List.map_cons, List.map_nil, one]
+  erw [bigEndian_eq, bigEndian_eq, bigEndian_eq, bigEndian_eq]
+  simp only [word]
+
+#print axioms forsIndex_eq
+#print axioms leafIndex_eq
+#print axioms addressBytes_eq
 
 end LeanSphincsProof
