@@ -623,7 +623,7 @@ elab_rules : command
           (fun linked => climbContract.Holds linked $callee) := by
         rintro linked ⟨rest, rfl⟩ keccak
         have thHolds := $thGiven _ ⟨rest, rfl⟩ keccak
-        have waHolds := $waHolds.extend (linked := Extracted.program ++ rest) ⟨rest, rfl⟩
+        have waHolds := ($waHolds).extend (linked := Extracted.program ++ rest) ⟨rest, rfl⟩
         have found : (Extracted.program ++ rest)[$callee]? = some $body := by
           have own := $(mkIdent (callee.getId ++ `found))
           rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp own).1]; exact own
