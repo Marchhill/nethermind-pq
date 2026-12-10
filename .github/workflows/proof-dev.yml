@@ -1,0 +1,94 @@
+name: Proof dev
+
+on:
+  push:
+    branches: ['dev/**']
+
+concurrency:
+  group: proof-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+  ELAN_VERSION: v4.2.4
+  ELAN_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
+
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: >-
+          dotnet build src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj -c Release -f net11.0
+          -p:ContinuousIntegrationBuild=true -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=none
+      - uses: actions/cache@v5
+        with:
+          path: ~/.elan
+          key: verification-elan-${{ runner.os }}-${{ env.ELAN_VERSION }}-${{ hashFiles('verification/lean-toolchain') }}
+      - run: |
+          if [[ ! -x "$HOME/.elan/bin/elan" ]]; then
+            archive="$RUNNER_TEMP/elan.tar.gz"
+            curl --fail --location --retry 3 --retry-all-errors --output "$archive" \
+              "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
+            echo "$ELAN_SHA256  $archive" | sha256sum --check
+            tar -xzf "$archive" -C "$RUNNER_TEMP"
+            "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(< verification/lean-toolchain)"
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/leancil-tool
+          key: proof-dev-leancil-${{ hashFiles('verification/dev/lakefile.toml') }}
+      - working-directory: ${{ runner.temp }}
+        run: |
+          if [[ ! -x leancil-tool/leancil ]]; then
+            revision=$(grep -oP 'rev = "\K[0-9a-f]+' "$GITHUB_WORKSPACE/verification/dev/lakefile.toml")
+            git init --quiet leancil-source
+            git -C leancil-source fetch --quiet --depth 1 https://github.com/NethermindEth/LeanCIL.git "$revision"
+            git -C leancil-source checkout --quiet FETCH_HEAD
+            dotnet pack leancil-source/Extractor -c Release -o leancil-package
+            package=$(basename leancil-package/Nethermind.LeanCIL.*.nupkg .nupkg)
+            dotnet tool install Nethermind.LeanCIL --tool-path leancil-tool --add-source leancil-package \
+              --version "${package#Nethermind.LeanCIL.}"
+          fi
+          echo "$RUNNER_TEMP/leancil-tool" >> "$GITHUB_PATH"
+      - name: Export and extract
+        run: |
+          set -o pipefail
+          cd verification/interface
+          leancil export-contracts exports.json --output ../contracts/Nethermind.PQ.leancil.contracts 2>&1 | grep -v PROGRESS | tail -20
+          cd ..
+          cp contracts/Nethermind.PQ.leancil.contracts "$RUNNER_TEMP/"
+          bin=../src/Nethermind.PQ.Ethereum/bin/Release/net11.0
+          sha256sum "$bin/Nethermind.PQ.dll" "$bin/Nethermind.PQ.Ethereum.dll"
+          leancil extract "$bin/Nethermind.PQ.Ethereum.dll" "$(< dev/method.txt)" dev/out scalar \
+            --import contracts/Nethermind.PQ.leancil.contracts --import-implementation "Nethermind.PQ=$bin/Nethermind.PQ.dll" \
+            2>&1 | grep -v PROGRESS | tail -20
+          ls dev/out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: contracts
+          path: ${{ runner.temp }}/Nethermind.PQ.leancil.contracts
+      - uses: actions/cache@v5
+        with:
+          path: verification/dev/.lake
+          key: proof-dev-lake-${{ hashFiles('verification/dev/lakefile.toml') }}-${{ github.run_id }}
+          restore-keys: proof-dev-lake-${{ hashFiles('verification/dev/lakefile.toml') }}-
+      - name: Build proof
+        working-directory: verification/dev
+        run: |
+          set -o pipefail
+          lake build Proof 2>&1 | grep -vE 'PROGRESS|^. \[[0-9]+/[0-9]+\] (Built|Replayed)' | cut -c1-2000

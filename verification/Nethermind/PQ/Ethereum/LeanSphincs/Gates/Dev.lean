@@ -1,0 +1,114 @@
+import ExtractedImports
+import Nethermind.PQ.Ethereum.LeanSphincs.Hashing
+open CIL.Safety
+open CIL (W32 W64)
+namespace LeanSphincsProof.Climb
+
+bind_method climb climbBody :=
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::Climb(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.Int32,System.UInt32,System.UInt32,System.ReadOnlySpan`1<System.Byte>,System.Int32,System.Span`1<System.Byte>)"
+bind_callee th thBody :=
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::Th(System.ReadOnlySpan`1<System.Byte>,System.Int32,System.Span`1<System.Byte>)"
+  from climbBody
+bind_callee writeAddress writeAddressBody :=
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WriteAddress(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.Int32,System.UInt32,System.UInt32,System.UInt32)"
+  from climbBody
+bind_callee writeBigEndian writeBigEndianBody :=
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WriteBigEndian(System.Span`1<System.Byte>,System.UInt64,System.Int32)"
+  from writeAddressBody [0]
+bind_call addressSite := writeAddress from climbBody
+bind_call thSite := th from climbBody
+
+prove_write_big_endian writeBigEndian_holds writeBigEndian writeBigEndianBody
+prove_write_address writeAddress_holds writeAddress writeAddressBody writeBigEndian_holds Extracted.method2
+prove_th th_holds th thBody Extracted.method1
+
+bind_entry entry (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W64) (type keyPair position : W32)
+    (path : SpanView) (height : W32) (node : SpanView)
+    (formed : memory.WellFormed) (valid : buffer.validate memory = .ok ()) (width : buffer.width = 1)
+    (writable : buffer.writable = true) (pValid : path.validate memory = .ok ()) (pWidth : path.width = 1)
+    (readOnly : path.writable = false) (nValid : node.validate memory = .ok ()) (nWidth : node.width = 1)
+    (nWritable : node.writable = true) :=
+  climbBody with [.bufferSpan buffer, .scalar (.i32 layer), .scalar (.i64 tree), .scalar (.i32 type),
+    .scalar (.i32 keyPair), .scalar (.i32 position), .bufferSpan path, .scalar (.i32 height), .bufferSpan node]
+  from memory allocating formed simplifying [valid, width, writable, pValid, pWidth, readOnly, nValid, nWidth,
+    nWritable]
+bind_loop loop := climbBody
+
+
+/-- The frame at the loop test: the count's home, the last sibling and the homes of the three span arguments. -/
+def climbFrame (memory : Memory) (buffer path node : SpanView) (home : Reference) (sibling : SpanView) : Frame :=
+  { activation := memory.nextIdentity,
+    locals := [.bytes .word32 home, .span 1 false (some sibling), .span 1 true (some buffer), .span 1 false (some path),
+      .span 1 true (some node)],
+    owned := [home.allocation] }
+
+private abbrev State (memory : Memory) (buffer path node : SpanView) (base nodeAt home : Reference) :=
+  FrameState [(base.element 1 18, 1 * 58), (nodeAt, 1 * 18)] memory
+    [.word32, .span 1 false, .span 1 true, .span 1 false, .span 1 true] (W32 × SpanView)
+    (fun s => [.bytes .word32 home, .span 1 false (some s.2), .span 1 true (some buffer), .span 1 false (some path),
+      .span 1 true (some node)])
+    fun s => [some (.i32 s.1), none, none, none, none]
+
+bind_cutpoint header (memory : Memory) (buffer path node : SpanView) (base nodeAt home : Reference) (height : W32)
+    (state : State memory buffer path node base nodeAt home) :=
+  climbBody at loop.latch matching (· matches .blt _)
+  with climbFrame memory buffer path node home state.values.2,
+    [.scalar (.i32 height), .scalar (.i32 state.values.1)], state.memory
+
+theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W64) (type keyPair position : W32)
+    (path : SpanView) (height : W32) (node : SpanView) (base nodeAt : Reference)
+    (formed : memory.WellFormed) (valid : buffer.validate memory = .ok ()) (width : buffer.width = 1)
+    (writable : buffer.writable = true) (pValid : path.validate memory = .ok ()) (pWidth : path.width = 1)
+    (readOnly : path.writable = false) (nValid : node.validate memory = .ok ()) (nWidth : node.width = 1)
+    (nWritable : node.writable = true) (rest : CIL.Program)
+    (found : (Extracted.program ++ rest)[climb]? = some climbBody) (P pathBytes start : List (BitVec 8))
+    (pathAt : Reference) (prefixRead : read memory base 18 1 = .ok P)
+    (room : Writable memory (base.element 1 18) 1 0 58)
+    (pRead : read memory pathAt (18 * height.toNat) 1 = .ok pathBytes)
+    (nRead : read memory nodeAt 18 1 = .ok start) (nAccess : access memory nodeAt 18 1 true = .ok ())
+    (nodeApart : Apart nodeAt 18 (base, 76))
+    (stack : stackReservation 32 ≤ memory.stackLimit) (stackMax : memory.stackLimit ≤ maxDynamicStack)
+    (thHolds : thContract.Holds (Extracted.program ++ rest) th)
+    (waHolds : writeAddressContract.Holds (Extracted.program ++ rest) writeAddress)
+    (address : buffer.reference = .address base) (long : 76 ≤ buffer.length)
+    (pAddress : path.reference = .address pathAt) (pLong : 18 * height.toNat ≤ path.length)
+    (nAddress : node.reference = .address nodeAt) (nLong : 18 ≤ node.length) (short : height.toNat ≤ 18)
+    (pathApart : Apart pathAt (18 * height.toNat) (base, 76))
+    (pathNodeApart : Apart pathAt (18 * height.toNat) (nodeAt, 18)) :
+    ∃ fuel final, invoke (Extracted.program ++ rest) fuel climb [.bufferSpan buffer, .scalar (.i32 layer), .scalar (.i64 tree),
+      .scalar (.i32 type), .scalar (.i32 keyPair), .scalar (.i32 position), .bufferSpan path, .scalar (.i32 height),
+      .bufferSpan node] memory = .ok (final, []) ∧
+      (Confined [(base.element 1 18, 1 * 58), (nodeAt, 1 * 18)] memory final ∧
+        read final nodeAt 18 1 = .ok (climbNode P layer tree type keyPair position pathBytes height.toNat start)) := by
+  obtain ⟨home, entered, enter⟩ := entry.checked memory buffer layer tree type keyPair position path height node formed
+    valid width writable pValid pWidth readOnly nValid nWidth nWritable
+  refine invoke_loop_induction found ?_ enter.setup (header memory buffer path node base nodeAt home height)
+      (fun s => s.values.1.toNat ≤ height.toNat ∧ s.memory.stackLimit = memory.stackLimit ∧
+        read s.memory nodeAt 18 1 =
+          .ok (climbNode P layer tree type keyPair position pathBytes s.values.1.toNat start))
+      (fun s => height.toNat - s.values.1.toNat) (fun first => ?_) ?_
+  · sorry
+  · cil_loop_recurse first ((0 : W32), (⟨.null, 0, 1, false⟩ : SpanView))
+    trace_state
+    all_goals sorry
+  · sorry
+
+theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
+    (fun linked => climbContract.Holds linked climb) := by
+  rintro linked ⟨rest, rfl⟩ keccak
+  have thHolds := th_holds _ ⟨rest, rfl⟩ keccak
+  have waHolds := writeAddress_holds.extend (linked := Extracted.program ++ rest) ⟨rest, rfl⟩
+  have found : (Extracted.program ++ rest)[climb]? = some climbBody := by
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp climb.found).1]; exact climb.found
+  rintro ⟨buffer, base, layer, tree, type, keyPair, position, path, pathAt, height, node, nodeAt, P, pathBytes, start⟩
+    memory ⟨formed, valid, width, writable, address, long, prefixRead, room, pValid, pWidth, readOnly, pAddress, pLong,
+      pRead, nValid, nWidth, nWritable, nAddress, nLong, nRead, nAccess, short, nodeApart, pathApart, pathNodeApart,
+      stack, stackMax⟩
+  have loop := loop_runs memory buffer layer tree type keyPair position path height node base nodeAt formed valid width
+    writable pValid pWidth readOnly nValid nWidth nWritable rest found P pathBytes start pathAt prefixRead room pRead nRead
+    nAccess nodeApart stack stackMax thHolds waHolds address long pAddress pLong nAddress nLong short pathApart
+    pathNodeApart
+  obtain ⟨fuel, final, ran, framed, post⟩ := loop
+  exact MethodContract.Holds.intro final () ⟨fuel, ran⟩ framed post
+
+end LeanSphincsProof.Climb

@@ -1,0 +1,37 @@
+name = "dev"
+version = "0.1.0"
+
+[[require]]
+name = "leancil"
+git = "https://github.com/NethermindEth/LeanCIL.git"
+rev = "bf6720a8ae6bf1dec1d21e3ee5e162a87d783801"
+
+[[lean_lib]]
+name = "Specs"
+srcDir = ".."
+globs = ["Specs.LeanSphincs.+"]
+
+[[lean_lib]]
+name = "Nethermind"
+srcDir = ".."
+globs = [
+  "Nethermind.PQ.Ethereum.LeanSphincs.Model",
+  "Nethermind.PQ.Ethereum.LeanSphincs.Contracts",
+  "Nethermind.PQ.Ethereum.LeanSphincs.Refinement",
+  "Nethermind.PQ.Ethereum.LeanSphincs.Hashing",
+]
+
+[[lean_lib]]
+name = "NethermindPQ"
+srcDir = "../interface"
+globs = ["NethermindPQ.Hashing.+"]
+
+[[lean_lib]]
+name = "Ext"
+srcDir = "out"
+roots = ["Extracted", "ExtractedImports"]
+
+[[lean_lib]]
+name = "Proof"
+srcDir = ".."
+roots = ["Nethermind.PQ.Ethereum.LeanSphincs.Gates.Dev"]
