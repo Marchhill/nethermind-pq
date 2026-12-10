@@ -64,9 +64,10 @@ internal static class LeanSphincsN18Tests
         Random random = new(18);
         byte[] hash = new byte[32];
         int[] indices = new int[K];
-        for (int round = 0; round < 1000; round++)
+        for (int round = 0; round < 1002; round++)
         {
-            random.NextBytes(hash);
+            if (round < 2) hash.AsSpan().Fill(round == 0 ? (byte)0x00 : (byte)0xFF);
+            else random.NextBytes(hash);
             uint index = SplitDigest(hash, indices);
             System.Numerics.BigInteger bits = new(hash.AsSpan(0, 20), isUnsigned: true, isBigEndian: true);
             for (int c = 0; c < K; c++)
