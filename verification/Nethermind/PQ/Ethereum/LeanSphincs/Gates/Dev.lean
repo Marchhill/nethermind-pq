@@ -234,6 +234,8 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         nWritable, show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega, bit,
         cut40c, cut58c, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega, copy1, copy2,
         readOnlyStep]
+      have bitN : (position >>> z.toNat) &&& 1#32 = 0#32 := by rwa [and31 z (by omega)] at bit
+      clear bit
       have nv2 := frame2.caller_valid formed nValid
       have room2 : access m2 (base.element 1 18) 58 1 true = .ok () :=
         (frame2.confined.access_write _ baseOld 58 1).trans room
@@ -300,12 +302,11 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       cil_loop_recurse recurse (z + 1, sib)
       case invariant =>
         dsimp only
-        have bitN : (position >>> z.toNat) &&& 1#32 = 0#32 := by rwa [and31 z (by omega)] at bit
         refine ⟨by rw [zs]; omega,
           (storeLocal_stackLimit storing).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
         rw [storedBelow.read nodeAt nodeOld 18 1, returned_1, zs]
         simp only [climbNode, climbStep]
-        rw [if_pos bitN, show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
+        rw [ite_cond_eq_true _ _ (eq_true bitN), show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
           succ_ofNat z (by omega)]
         all_goals simp only [List.append_assoc]
       case measure =>
@@ -351,6 +352,8 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         nWritable, show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega, bit,
         cut40c, cut58c, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega, copy1, copy2,
         readOnlyStep]
+      have bitN : ¬(position >>> z.toNat) &&& 1#32 = 0#32 := by rwa [and31 z (by omega)] at bit
+      clear bit
       have nv2 := frame2.caller_valid formed nValid
       have room2 : access m2 (base.element 1 18) 58 1 true = .ok () :=
         (frame2.confined.access_write _ baseOld 58 1).trans room
@@ -396,6 +399,7 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         first | exact bv2 | simpa [SpanView.validate] using bv2
       have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate m2 = .ok () := by
         rw [← address, ← width]; exact roValid
+      set_option maxHeartbeats 800000 in
       cil_loop_call thHolds ((⟨.address base, buffer.length, 1, false⟩ : SpanView),
         base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
         (position >>> ((z + 1 &&& 31).toNat % 32)) ++ ((pathBytes.drop (18 * z.toNat)).take 18 ++
@@ -415,12 +419,11 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       cil_loop_recurse recurse (z + 1, sib)
       case invariant =>
         dsimp only
-        have bitN : ¬(position >>> z.toNat) &&& 1#32 = 0#32 := by rwa [and31 z (by omega)] at bit
         refine ⟨by rw [zs]; omega,
           (storeLocal_stackLimit storing).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
         rw [storedBelow.read nodeAt nodeOld 18 1, returned_1, zs]
         simp only [climbNode, climbStep]
-        rw [if_neg bitN, show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
+        rw [ite_cond_eq_false _ _ (eq_false bitN), show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
           succ_ofNat z (by omega)]
         all_goals simp only [List.append_assoc]
       case measure =>
