@@ -116,8 +116,13 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     have cutm := frame.caller_slice formed cut
     cil_loop_advance [climbFrame, int_lt small lower, cutm, bv, pv, nv, width, writable, pWidth, readOnly, nWidth, nWritable,
       show 18 ≤ buffer.length by omega]
+    have baseOld : (base.element 1 18).allocation < memory.nextIdentity := by
+      obtain ⟨reference, length, w, mode⟩ := buffer
+      simp only at address
+      subst address
+      simpa [Reference.element] using formed.form_bound (SpanView.validate_reference_valid valid (by simp at long; omega))
     cil_loop_call waHolds (s, base.element 1 18, layer, tree, type, keyPair, z + 1,
-      position >>> (BitVec.toNat (z + 1 &&& 31) % 32)) at addressSite [climbFrame, sw, swr, sa]
+      position >>> (BitVec.toNat (z + 1 &&& 31) % 32)) at addressSite [climbFrame, sw, swr, sa, baseOld]
     all_goals trace_state
     all_goals sorry
 
