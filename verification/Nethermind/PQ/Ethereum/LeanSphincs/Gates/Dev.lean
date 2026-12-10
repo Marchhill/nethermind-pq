@@ -265,7 +265,22 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
         Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, bvW, checkedAt,
         Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
-    cil_loop_advance [forsFrame, tmpCutC, tmpStore, partValidC, bvC, width, writable, oWidth, oReadOnly,
+    have rootAddr := SpanView.slice_reference _ _ _ _ _ roots rfl rootCut
+    simp only [Nat.mul_one] at rootAddr
+    have rootWidth' : root'.width = 1 := by rw [rootWidth]
+    have rootWritable' : root'.writable = true := by rw [rootWritable]
+    have rootsAccessW : access mw roots 288 1 true = .ok () :=
+      write_preserves_access ww ((confined.access_write roots
+        (storedFrame.wellFormed.access_bound rootsAccessS) 288 1).trans rootsAccessS)
+    have rootAccessW : access mw { roots with offset := roots.offset + (c * 18).toNat } 18 1 true = .ok () :=
+      access_slice frameW.wellFormed rootsAccessW _ 18 (by decide) (by rw [rootStart]; omega)
+    have rootValidW : root'.validate mw = .ok () := by
+      have e : root' = ⟨.address { roots with offset := roots.offset + (c * 18).toNat }, root'.length, root'.width,
+          root'.writable⟩ := by rw [← rootAddr]
+      rw [e]
+      exact SpanView.validate_of_access frameW.wellFormed (by rw [rootLength, rootWidth']; exact rootAccessW)
+        (by rw [rootWidth']; decide) (by rw [rootLength]; decide)
+    cil_loop_advance [forsFrame, tmpCutC, tmpStore, rootValidW, partValidC, bvC, width, writable, oWidth, oReadOnly,
       partWidth, partWritable, show 0 ≤ part'.length by omega, show 18 ≤ part'.length - 0 by omega, cut40C,
       show 40 ≤ buffer.length by omega, copy, readOnlyStep]
     trace_state
