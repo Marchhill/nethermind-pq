@@ -87,18 +87,28 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         read s.memory nodeAt 18 1 =
           .ok (climbNode P layer tree type keyPair position pathBytes s.values.1.toNat start))
       (fun s => height.toNat - s.values.1.toNat) (fun first => ?_) ?_
-  · trace_state
-    sorry
+  · cil_checked_side [valid, pValid, nValid]
   · cil_loop_recurse first ((0 : W32), (⟨.null, 0, 1, false⟩ : SpanView))
     case invariant =>
       have old : nodeAt.allocation < memory.nextIdentity := formed.access_bound nAccess
+      have frameSetup := enterFrame_setup _ _ _ _ _ enter.setup
       dsimp only
-      refine ⟨Nat.zero_le _, (storeLocal_stackLimit storing).trans enter.setup.stackLimit, ?_⟩
-      rw [storedBelow.read nodeAt old 18 1, enter.setup.below.read nodeAt old 18 1, nRead]
+      refine ⟨Nat.zero_le _, (storeLocal_stackLimit storing).trans frameSetup.stackLimit, ?_⟩
+      rw [storedBelow.read nodeAt old 18 1, frameSetup.below.read nodeAt old 18 1, nRead]
       rfl
-    all_goals trace_state
+  rintro ⟨⟨z, sibling⟩, m, frame⟩ ⟨bounded, limit, nodeRead⟩ recurse
+  dsimp only at bounded limit nodeRead
+  have small : height.toNat < 2 ^ 31 := by omega
+  by_cases exit : z.toNat = height.toNat
+  · obtain rfl : z = height := BitVec.eq_of_toNat_eq exit
+    have stays : ¬ height.toInt < height.toInt := Int.lt_irrefl _
+    cil_loop_finish [stays]
+    trace_state
     all_goals sorry
-  · trace_state
+  · have lower : z.toNat < height.toNat := by omega
+    obtain ⟨s, cut, sv, sw, swr, sa, sl⟩ := SpanView.slice_bytes_from valid address width writable 18 (by omega)
+    cil_loop_advance [int_lt small lower, cut, valid, width, writable]
+    trace_state
     sorry
 
 theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
