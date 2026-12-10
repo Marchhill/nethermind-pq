@@ -116,8 +116,10 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     have cutm := frame.caller_slice formed cut
     cil_loop_advance [climbFrame, int_lt small lower, cutm, bv, pv, nv, width, writable, pWidth, readOnly, nWidth, nWritable,
       show 18 ≤ buffer.length by omega]
-    trace_state
-    sorry
+    cil_loop_call waHolds (s, base.element 1 18, layer, tree, type, keyPair, z + 1,
+      position >>> (BitVec.toNat (z + 1 &&& 31) % 32)) at addressSite [climbFrame, sw, swr, sa]
+    all_goals trace_state
+    all_goals sorry
 
 theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
     (fun linked => climbContract.Holds linked climb) := by
