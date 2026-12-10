@@ -123,8 +123,19 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       simpa [Reference.element] using formed.form_bound (SpanView.validate_reference_valid valid (by simp at long; omega))
     cil_loop_call waHolds (s, base.element 1 18, layer, tree, type, keyPair, z + 1,
       position >>> (BitVec.toNat (z + 1 &&& 31) % 32)) at addressSite [climbFrame, sw, swr, sa, baseOld]
-    all_goals trace_state
-    all_goals sorry
+    case precondition.writeAddress =>
+      have roomM := room.after_confined frame.confined formed
+      refine ⟨frame.wellFormed, frame.caller_valid formed sv, sw, swr, sa, by omega, ?_⟩
+      simpa [Reference.element] using roomM.sub (index := 0) (length := 22) (by omega) (by omega)
+    obtain ⟨sib, sibCut, sibLength, sibWidth, sibWritable⟩ :=
+      SpanView.slice_succeeds path memory (18 * z.toNat) 18 pValid (by omega)
+    have sibCutM := calledFrame.caller_slice formed sibCut
+    have bvc := calledFrame.caller_valid formed valid
+    have pvc := calledFrame.caller_valid formed pValid
+    have nvc := calledFrame.caller_valid formed nValid
+    cil_loop_advance [climbFrame, sibCutM, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth, nWritable]
+    trace_state
+    sorry
 
 theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
     (fun linked => climbContract.Holds linked climb) := by
