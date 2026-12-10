@@ -55,6 +55,17 @@ bind_cutpoint header (memory : Memory) (buffer path node : SpanView) (base nodeA
   with climbFrame memory buffer path node home state.values.2,
     [.scalar (.i32 height), .scalar (.i32 state.values.1)], state.memory
 
+private theorem apart_inside {r b : Reference} {w s n total : Nat} (apart : Apart r w (b, total))
+    (fits : s + n ≤ total) : Apart r w (b.element 1 s, n) := by
+  rcases apart with h | h | h
+  · exact Or.inl (by simpa [Reference.element] using h)
+  · exact Or.inr (Or.inl (by simp only [Reference.element]; omega))
+  · exact Or.inr (Or.inr (by simp only [Reference.element]; omega))
+
+private theorem apart_at {r b : Reference} {w total : Nat} (apart : Apart r w (b, total)) :
+    Apart r w (b.element 1 0, total) := by
+  simpa [Reference.element] using apart
+
 theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W64) (type keyPair position : W32)
     (path : SpanView) (height : W32) (node : SpanView) (base nodeAt : Reference)
     (formed : memory.WellFormed) (valid : buffer.validate memory = .ok ()) (width : buffer.width = 1)
@@ -149,7 +160,7 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) :=
       confined.read_apart frame.wellFormed nodeRead (fun entry member => by
         simp only [List.mem_singleton] at member; subst member
-        simp only [Apart, Reference.element] at nodeApart ⊢; omega)
+        exact apart_inside nodeApart (by omega))
     have nodeLength := read_length nodeC
     have roomC : access called (base.element 1 18) 58 1 true = .ok () :=
       (confined.access_write _ (Nat.lt_of_lt_of_le baseOld frame.confined.grows) 58 1).trans roomM
@@ -162,7 +173,10 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         Apart { pathAt with offset := pathAt.offset + (z * 18).toNat } 18 entry := by
       intro entry member
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
-      rcases member with rfl | rfl <;> simp only [Apart, Reference.element] at pathApart pathNodeApart ⊢ <;> omega
+      rcases member with rfl | rfl
+      · exact (apart_inside pathApart (s := 18) (n := 1 * 58) (by omega)).sub (start := (z * 18).toNat) (count := 18)
+          (by omega)
+      · exact pathNodeApart.sub (start := (z * 18).toNat) (count := 18) (by omega)
     have sibLength' : ((pathBytes.drop (18 * z.toNat)).take 18).length = 18 := read_length sibRead
     by_cases bit : position >>> (BitVec.toNat (z &&& 31#32) % 32) &&& 1#32 = 0#32
     · have acc40 : access called (base.element 1 40)
@@ -174,7 +188,7 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         (slot := 4) rfl nvc nWidth nWritable nAddress nLong (by decide) (calledFrame.caller_valid formed sv40) sw40
         swr40 sa40 (by omega) nodeC w1
       have frame1 := calledFrame.write w1 ⟨(base.element 1 18, 1 * 58), by simp, by
-        simp [Within, Reference.element, nodeLength]; omega⟩ (by simpa [Reference.element] using baseOld)
+        simp [Within, Reference.element, nodeLength] <;> omega⟩ (by simpa [Reference.element] using baseOld)
       have room1 : access m1 (base.element 1 18) 58 1 true = .ok () :=
         (frame1.confined.access_write _ baseOld 58 1).trans room
       have acc58 : access m1 (base.element 1 58) ((pathBytes.drop (18 * z.toNat)).take 18).length 1 true =
@@ -189,10 +203,11 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         (frame1.caller_valid formed sv58) sw58 swr58 sa58 (by omega)
         (frame1.confined.read_apart formed sibRead sibApart) w2
       have frame2 := frame1.write w2 ⟨(base.element 1 18, 1 * 58), by simp, by
-        simp [Within, Reference.element, sibLength']; omega⟩ (by simpa [Reference.element] using baseOld)
+        simp [Within, Reference.element, sibLength'] <;> omega⟩ (by simpa [Reference.element] using baseOld)
       cil_loop_advance [climbFrame, sibCutM, sibStore, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth,
         nWritable, show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega, bit,
-        cut40c, cut58c, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega, copy1, copy2]
+        cut40c, cut58c, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega, copy1, copy2,
+        frame2.caller_valid formed valid, frame2]
       trace_state
       sorry
     · sorry
