@@ -144,6 +144,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
   have openingOld : openingAt.allocation < memory.nextIdentity := formed.access_bound (read_access oRead)
   have rootsNew : entered.nextIdentity = roots.allocation := fresh.symm
   have enteredGrows : memory.nextIdentity ≤ entered.nextIdentity := Nat.le_of_lt (Nat.lt_of_le_of_lt h1.1 h1.2)
+  have home1Above : memory.nextIdentity ≤ home1.allocation := h1.1
+  have home2Above : memory.nextIdentity ≤ home2.allocation := h2.1
   have rootsNe1 : roots.allocation ≠ home1.allocation := Nat.ne_of_gt (rootsNew ▸ h1.2)
   have rootsNe2 : roots.allocation ≠ home2.allocation := Nat.ne_of_gt (rootsNew ▸ h2.2)
   have rootsOld : roots.allocation < m.nextIdentity := frame.wellFormed.access_bound rootsAccess
@@ -395,7 +397,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
           · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega)))
     have stack1 : called_1.stackLimit = memory.stackLimit :=
       (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stackW
-    have load2 := calledFrame_1.load 2
+    have load2 : loadLocal called_1 (.bytes .word32 home2) = .ok (.scalar (.i32 (c <<< 10 + w))) :=
+      calledFrame_1.load 2
     cil_loop_advance [forsFrame, load2, pathCut1, partValid1, bv1, rootValid1, width, writable, partWidth, partWritable,
       oWidth, oReadOnly, show 18 ≤ part'.length by omega]
     refine CIL.Safety.loop_terminates_call climbHolds (⟨buffer, base, (0 : W32), tree, (3 : W32), leaf,
