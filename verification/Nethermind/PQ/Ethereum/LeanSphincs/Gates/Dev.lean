@@ -207,6 +207,67 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       refine ⟨storedFrame.wellFormed, storedFrame.caller_valid formed sv, sw, swr, sa, by omega, fun i bound => ?_⟩
       simpa [Reference.element, Nat.add_assoc] using access_slice storedFrame.wellFormed roomS i 1 (by omega)
         (by omega)
+    have cf1 := calledFrame.set_local 3 (.span 1 false (some part'))
+    have cf2 := cf1.set_local 4 (.span 1 true (some root'))
+    simp only [List.set] at cf2
+    clear calledFrame cf1
+    have partValidM := SpanView.slice_valid _ _ _ _ _ partCut
+    obtain ⟨tmp', tmpCut, tmpLength, tmpWidth, tmpWritable⟩ :=
+      SpanView.slice_succeeds part' memory 0 18 partValidM (by rw [partLength]; omega)
+    have tmpCutC := cf2.caller_slice formed tmpCut
+    have tmpValidC := cf2.caller_valid formed (SpanView.slice_valid _ _ _ _ _ tmpCut)
+    have tmpStore := storeLocal_span called (some tmp) tmp' 1 false tmpValidC (by rw [tmpWidth, partWidth, oWidth])
+      (by rw [tmpWritable, partWritable, oReadOnly])
+    have partValidC := cf2.caller_valid formed partValidM
+    have bvC := cf2.caller_valid formed valid
+    obtain ⟨s40, cut40, sv40, sw40, swr40, sa40, sl40⟩ :=
+      SpanView.slice_bytes_from valid address width writable 40 (by omega)
+    have cut40C := cf2.caller_slice formed cut40
+    have partAddress : part'.reference = .address { openingAt with offset := openingAt.offset + 198 * c.toNat } := by
+      rw [SpanView.slice_reference _ _ _ _ _ openingAt oAddress partCut, oWidth, partStart, Nat.mul_one]
+    have tmpAddress : tmp'.reference = .address { openingAt with offset := openingAt.offset + 198 * c.toNat } := by
+      rw [SpanView.slice_reference _ _ _ _ _ _ partAddress tmpCut]; simp
+    have partRead : read memory { openingAt with offset := openingAt.offset + 198 * c.toNat } 198 1 =
+        .ok ((openingBytes.drop (198 * c.toNat)).take 198) :=
+      read_slice_bytes formed oRead _ 198 (by decide) (by omega)
+    have secretRead := read_slice_bytes formed partRead 0 18 (by decide) (by decide)
+    simp only [Nat.add_zero, List.drop_zero] at secretRead
+    have openingInside : ∀ (start n : Nat), start + n ≤ 3168 → ∀ entry ∈ [(base.element 1 18, 1 * 310), (keyAt, 1 * 18)],
+        Apart { openingAt with offset := openingAt.offset + start } n entry := by
+      intro start n inside entry member
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
+      rcases member with rfl | rfl
+      · exact (apart_inside openingApart (s := 18) (n := 1 * 310) (by omega)).sub (start := start) (count := n) inside
+      · exact openingKeyApart.sub (start := start) (count := n) inside
+    have secretC : read called { openingAt with offset := openingAt.offset + 198 * c.toNat } 18 1 =
+        .ok (((openingBytes.drop (198 * c.toNat)).take 198).take 18) :=
+      cf2.confined.read_apart formed secretRead (openingInside _ 18 (by omega))
+    have secretLength : (((openingBytes.drop (198 * c.toNat)).take 198).take 18).length = 18 := read_length secretC
+    have roomC : access called (base.element 1 18) 310 1 true = .ok () :=
+      (cf2.confined.access_write _ (by simpa [Reference.element] using baseOld) 310 1).trans room
+    have acc40 : access called (base.element 1 40) (((openingBytes.drop (198 * c.toNat)).take 198).take 18).length 1
+        true = .ok () := by
+      rw [secretLength]
+      simpa [Reference.element, Nat.add_assoc] using access_slice calledFormed roomC 22 18 (by omega) (by omega)
+    obtain ⟨mw, ww⟩ := write_succeeds acc40
+    have frameW := cf2.write ww ⟨(base.element 1 18, 1 * 310), by simp, by
+      simp [Within, Reference.element, secretLength] <;> omega⟩ (by simpa [Reference.element] using baseOld)
+    have copy := copy_step (body := forsBody) (pc := 53)
+      (frame := forsFrame memory buffer indices opening roots home1 home2 part' root' tmp') (slot := 5) rfl tmpValidC
+      (by rw [tmpWidth, partWidth, oWidth]) (by rw [tmpWritable, partWritable, oReadOnly]) tmpAddress tmpLength
+      (by decide) (cf2.caller_valid formed sv40) sw40 swr40 sa40 (by omega) secretC ww
+    have bvW := frameW.caller_valid formed valid
+    have readOnlyStep : modelStep (some (.memory .spanReadOnly)) forsBody 55
+        (forsFrame memory buffer indices opening roots home1 home2 part' root' tmp') [.bufferSpan buffer] mw =
+        .ok (.next 56 [.bufferSpan buffer.asReadOnly] (forsFrame memory buffer indices opening roots home1 home2 part'
+          root' tmp') mw) := by
+      rw [modelStep_memory]
+      simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
+        Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, bvW, checkedAt,
+        Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
+    cil_loop_advance [forsFrame, tmpCutC, tmpStore, partValidC, bvC, width, writable, oWidth, oReadOnly,
+      partWidth, partWritable, show 0 ≤ part'.length by omega, show 18 ≤ part'.length - 0 by omega, cut40C,
+      show 40 ≤ buffer.length by omega, copy, readOnlyStep]
     trace_state
     sorry
   · sorry
