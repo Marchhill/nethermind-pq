@@ -91,6 +91,15 @@
       ],
       "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/WriteAddress.lean",
       "theorem": "LeanSphincsProof.WriteAddress.correctness"
+    },
+    {
+      "name": "WriteDigestInput-scalar",
+      "method": "LeanSphincsN18Core::WriteDigestInput(System.Span`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)",
+      "profiles": [
+        "scalar"
+      ],
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/WriteDigestInput.lean",
+      "theorem": "LeanSphincsProof.WriteDigestInput.correctness"
     }
   ]
 }

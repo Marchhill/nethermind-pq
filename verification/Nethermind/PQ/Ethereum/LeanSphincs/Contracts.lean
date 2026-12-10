@@ -6,6 +6,7 @@ import CIL.Safety.LoopFrames
 import CIL.Safety.SpanWrites
 import CIL.Safety.LoopCallerFacts
 import CIL.Safety.SpanViewLemmas
+import CIL.Safety.IndexedWriteLemmas
 import Nethermind.PQ.Ethereum.LeanSphincs.Model
 
 /-!
@@ -337,5 +338,162 @@ elab_rules : command
         cil_contract_steps [found, writeBigEndianContract]
         refine ⟨a9.framed, (), rfl, ?_⟩
         simpa [writeAddressContract, addressBytes, List.append_assoc] using a9.filled.1))
+
+/-- Bytes are their own one-byte elements. -/
+theorem elementBytes_one (ys : List (BitVec 8)) : elementBytes 1 (ys : List (BitVec (8 * 1))) = ys := by
+  induction ys with
+  | nil => rfl
+  | cons y ys ih =>
+    rw [elementBytes_cons, ih]
+    simp [numberBytes]
+
+/-- A byte buffer of `size` bytes at `base` whose first `xs.length` bytes hold `xs`, the rest writable. -/
+structure BufferAt (size : Nat) (entered m : Memory) (view : SpanView) (base : Reference) (xs : List (BitVec 8)) :
+    Prop where
+  formed : m.WellFormed
+  valid : view.validate m = .ok ()
+  old : base.allocation < m.nextIdentity
+  contents : Contents m base 1 xs
+  room : xs.length < size → access m (base.element 1 xs.length) (size - xs.length) 1 true = .ok ()
+  framed : Confined [(base, 1 * size)] entered m
+  short : xs.length ≤ size
+
+/-- Writing the next bytes of a buffer extends what it holds. -/
+theorem BufferAt.write {size : Nat} {entered m : Memory} {view : SpanView} {base : Reference}
+    {xs : List (BitVec 8)} (buffer : BufferAt size entered m view base xs)
+    (ys : List (BitVec 8)) (nonempty : 0 < ys.length) (fits : xs.length + ys.length ≤ size) :
+    ∃ after, write m (base.element 1 xs.length) ys 1 = .ok after ∧ BufferAt size entered after view base (xs ++ ys) := by
+  have whole := buffer.room (by omega)
+  have ready := access_slice_zero buffer.formed whole ys.length nonempty (by omega)
+  obtain ⟨after, written⟩ := write_succeeds ready
+  have formed := write_preserves_wellFormed _ _ _ _ _ buffer.formed written
+  refine ⟨after, written, formed, ?_, ?_, ?_, ?_, ?_, by simp; omega⟩
+  · rw [SpanView.validate_congr view after m (write_allocations _ _ _ _ _ written)]; exact buffer.valid
+  · rw [(write_views_nextIdentity written).2]; exact buffer.old
+  · refine Contents.append.mpr ⟨buffer.contents.after_write_apart written ?_, ?_⟩
+    · simpa using base.element_run_apart 1 (first := 0) (left := xs.length) (second := xs.length)
+        (right := ys.length) (Or.inl (by omega))
+    · exact Contents.of_read formed (by decide) (by simpa [elementBytes_one] using write_readback _ _ _ _ _ written)
+  · intro more
+    have rest := access_slice buffer.formed whole ys.length (size - xs.length - ys.length) (by simp at more; omega)
+      (by omega)
+    obtain ⟨_, ready'⟩ := access_requirements rest
+    simpa [Reference.element, Nat.add_assoc, Nat.sub_sub] using (ready'.after_write written).access
+  · exact buffer.framed.trans ((Confined.write written (List.mem_singleton_self _)).widen_within (by
+      intro entry found
+      simp only [List.mem_singleton] at found
+      subst found
+      exact ⟨_, List.mem_singleton_self _, by simp [Within, Reference.element]; omega⟩))
+
+/-- `CopyTo` from a span held in a local slot, as the copy of the span the slot holds. -/
+theorem step_copy_home {body : CIL.Method} {pc : Nat} {frame : Frame} {memory : Memory} (width : Nat) (tryCopy : Bool)
+    (dst src : SpanView) (slot : Nat) (writable : Bool) (rest : List Value)
+    (found : frame.locals[slot]? = some (.span width writable (some src)))
+    (load : loadLocal memory (.span width writable (some src)) = .ok (.bufferSpan src)) :
+    modelStep (some (.memory (.spanCopy width tryCopy))) body pc frame (.bufferSpan dst :: .spanHome slot :: rest)
+      memory = (do
+        let (result, values) ← spanCopyInstruction width tryCopy (.bufferSpan dst :: .bufferSpan src :: rest) memory
+        return .next (pc + 1) values frame result) := by
+  rw [modelStep_memory]
+  simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, found, load, CIL.MemoryOp.argumentCount,
+    Value.hasUnspecified, staticInstruction, memoryInstruction, Bind.bind, Except.bind, Pure.pure, Except.pure]
+
+/-- Each byte of a range apart from a footprint lies outside it. -/
+theorem Apart.outside {src base : Reference} {n w : Nat} (apart : Apart src n (base, w)) :
+    ∀ i < n, Outside [(base, w)] src.allocation (src.offset + i) := by
+  intro i bound entry found
+  simp only [List.mem_singleton] at found
+  subst found
+  simp only [Apart] at apart
+  rcases apart with h | h | h
+  · exact Or.inl h
+  · exact Or.inr (Or.inl (by simp; omega))
+  · exact Or.inr (Or.inr (by simp; omega))
+
+/-- A read-only byte span of `length` bytes at `src` holding `bytes`, apart from the `size` output bytes at `out`. -/
+structure Source (memory : Memory) (view : SpanView) (src : Reference) (length : Nat) (bytes : List (BitVec 8))
+    (out : Reference) (size : Nat) : Prop where
+  valid : view.validate memory = .ok ()
+  width : view.width = 1
+  readOnly : view.writable = false
+  address : view.reference = .address src
+  long : view.length = length
+  read : read memory src length 1 = .ok bytes
+  apart : Apart src length (out, 1 * size)
+
+/-- A read returns as many bytes as it reads. -/
+theorem read_length {m : Memory} {r : Reference} {n a : Nat} {bytes : List (BitVec 8)}
+    (h : CIL.Safety.read m r n a = .ok bytes) : bytes.length = n := by
+  unfold CIL.Safety.read at h
+  cases hacc : access m r n a false <;> simp only [hacc, Bind.bind, Except.bind] at h
+  · cases h
+  · split at h
+    · simp only [Pure.pure, Except.pure, Except.ok.injEq] at h; subst h; simp
+    · cases h
+
+/-- A write keeps the static world valid. -/
+theorem world_after_write {descriptors : List CIL.StaticDescriptor} {m result : Memory} {r : Reference}
+    {bytes : List (BitVec 8)} (written : write m r bytes 1 = .ok result) (world : StaticWorldValid descriptors m) :
+    StaticWorldValid descriptors result :=
+  (write_preserves_immutable _ _ _ _ _ written).world descriptors world (write_staticBindings written)
+
+/-- A call that changes no memory older than it keeps the buffer. -/
+theorem BufferAt.across {size : Nat} {entered m after : Memory} {view : SpanView} {base : Reference}
+    {xs : List (BitVec 8)} (buffer : BufferAt size entered m view base xs) (address : view.reference = .address base)
+    (formed : after.WellFormed) (framed : Confined [] m after) : BufferAt size entered after view base xs := by
+  refine ⟨formed, ?_, Nat.lt_of_lt_of_le buffer.old framed.grows,
+    buffer.contents.after_confined framed buffer.formed (by simp), fun more => ?_,
+    buffer.framed.trans (framed.widen (by simp)), buffer.short⟩
+  · have valid := buffer.valid
+    simpa only [SpanView.validate, liveAllocation, address, framed.allocations _ buffer.old] using valid
+  · rw [framed.access_write _ (by simpa [Reference.element] using buffer.old)]; exact buffer.room more
+
+/-- `CopyTo` of a read-only byte span held in a local slot into a writable byte span writes the source bytes. -/
+theorem copy_step {body : CIL.Method} {pc : Nat} {frame : Frame} {m after : Memory} {dst src : SpanView} {slot : Nat}
+    {target s : Reference} {n : Nat} {bytes : List (BitVec 8)}
+    (found : frame.locals[slot]? = some (.span 1 false (some src)))
+    (srcValid : src.validate m = .ok ()) (srcWidth : src.width = 1) (srcReadOnly : src.writable = false)
+    (srcAddress : src.reference = .address s) (length : src.length = n) (positive : 0 < n)
+    (dstValid : dst.validate m = .ok ()) (dstWidth : dst.width = 1) (dstWritable : dst.writable = true)
+    (dstAddress : dst.reference = .address target) (room : n ≤ dst.length)
+    (loaded : read m s n 1 = .ok bytes) (written : write m target bytes 1 = .ok after) :
+    modelStep (some (.memory (.spanCopy 1 false))) body pc frame [.bufferSpan dst, .spanHome slot] m =
+      .ok (.next (pc + 1) [] frame after) := by
+  rw [step_copy_home 1 false dst src slot false [] found (by
+    simp [loadLocal, srcValid, srcWidth, srcReadOnly, checkedAt, Except.mapError, Bind.bind, Except.bind, Pure.pure,
+      Except.pure])]
+  simp [spanCopyInstruction, srcValid, srcWidth, srcAddress, length, dstValid, dstWidth, dstWritable,
+    dstAddress, loaded, writeIndexed_eq, written, show ¬ dst.length < n by omega, show n ≠ 0 by omega,
+    checkedAt, Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
+
+/-- A source is still valid and holds its bytes after writes confined to the output. -/
+theorem Source.at {entered m : Memory} {view : SpanView} {src base : Reference} {n size : Nat}
+    {bytes : List (BitVec 8)} (source : Source entered view src n bytes base size) (positive : 0 < n)
+    (formed : entered.WellFormed) (framed : Confined [(base, 1 * size)] entered m) :
+    view.validate m = .ok () ∧ CIL.Safety.read m src n 1 = .ok bytes := by
+  have old : src.allocation < entered.nextIdentity := by
+    have valid := source.valid
+    obtain ⟨reference, length, w, mode⟩ := view
+    have address := source.address
+    have long := source.long
+    simp only at address long
+    subst address
+    exact formed.form_bound (SpanView.validate_reference_valid valid (by omega))
+  constructor
+  · have valid := source.valid
+    simpa only [SpanView.validate, liveAllocation, source.address, framed.allocations _ old] using valid
+  · rw [framed.read_eq src old n 1 (Apart.outside source.apart)]; exact source.read
+
+/-- A prefix of a valid read-only byte span is valid. -/
+theorem prefix_valid {m : Memory} {ref : Reference} {n k : Nat}
+    (valid : (⟨.address ref, n, 1, false⟩ : SpanView).validate m = .ok ()) (le : k ≤ n) :
+    (⟨.address ref, k, 1, false⟩ : SpanView).validate m = .ok () := by
+  obtain ⟨result, cut, len, w, wr⟩ := SpanView.slice_succeeds _ m 0 k valid (by simp; omega)
+  have v := SpanView.slice_valid _ _ _ _ _ cut
+  have reference := SpanView.slice_reference _ _ _ _ _ ref rfl cut
+  obtain ⟨r, l, w', wr'⟩ := result
+  simp only at len w wr reference
+  subst len w wr reference
+  simpa using v
 
 end LeanSphincsProof

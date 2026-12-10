@@ -62,4 +62,12 @@ def addressBytes (layer : BitVec 32) (tree : BitVec 64) (type keyPair word2 word
   [layer.setWidth 8] ++ bigEndian tree 8 8 ++ [type.setWidth 8] ++ bigEndian (keyPair.setWidth 64) 4 4 ++
     bigEndian (word2.setWidth 64) 4 4 ++ bigEndian (word3.setWidth 64) 4 4
 
+/-- `Context`: the 40-byte domain string of the parameter set, UTF-8. -/
+def contextBytes : List (BitVec 8) :=
+  "leanSPHINCS:n18:h5.5.18:k16a10w16v36T340".toUTF8.toList.map (BitVec.ofNat 8 ·.toNat)
+
+/-- `WriteDigestInput`: `r ‖ P ‖ root ‖ 0x00 ‖ 0x28 ‖ Context ‖ message`, the 132 bytes the digest hashes. -/
+def digestInputBytes (rs ps os ms : List (BitVec 8)) : List (BitVec 8) :=
+  rs ++ ps ++ os ++ [0#8, 40#8] ++ contextBytes ++ ms
+
 end LeanSphincsProof

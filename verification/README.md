@@ -31,20 +31,20 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 | `WriteBigEndian(Span<byte>, ulong, int)` | `WriteBigEndian-scalar`: `writeBigEndianContract`, writes `bigEndian` to the first `width ≤ 8` bytes, nothing else | `bigEndian_eq`: the bytes are `be` |
 | `WriteAddress(Span<byte>, int, ulong, int, uint, uint, uint)` | `WriteAddress-scalar`: `writeAddressContract`, writes `addressBytes` to the first 22 bytes, nothing else, through four calls to `WriteBigEndian` | `addressBytes_eq`: the bytes are `adrs` |
 | `Digits(ReadOnlySpan<byte>, Span<int>)` | `Digits-scalar`: writes `digitList` to the first 36 ints of a span apart from the hash, returns their sum | `digit_eq`: of a 32-byte hash, the digits `digits` takes |
+| `WriteDigestInput(Span<byte>, ReadOnlySpan<byte> ×4)` | `WriteDigestInput-scalar`: writes `digestInputBytes` (`r ‖ P ‖ root ‖ 0x00 ‖ 0x28 ‖ Context ‖ message`) to the first 132 bytes of a span apart from its inputs, nothing else | `digestInputBytes_eq`: the bytes are what `digest` hashes |
 | `SplitDigest(ReadOnlySpan<byte>, Span<int>)` | `SplitDigest-scalar`: writes `forsIndices` to the first 16 ints of a span apart from the hash, returns `leafIndex` | `forsIndex_eq`, `leafIndex_eq`: of a 32-byte hash, the indices `digest` takes |
 
-Each gate takes about 10 to 40 seconds once LeanCIL's library is built. Its axioms are `propext` and `Quot.sound`,
+Each gate takes about 10 to 60 seconds once LeanCIL's library is built. Its axioms are `propext` and `Quot.sound`,
 with `Classical.choice` for the gates over spans. The refinement theorems use at most `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Not yet proved
 
-`leancil blockers` over the rest of `LeanSphincsN18Core` admits `WriteDigestInput`, whose proof is next. `Verify` takes the tree and the leaf from
-`PositionTree` and `PositionLeaf`; `Position`, which the signer calls, returns the same pair through out parameters. Every method that hashes (`Th`, `Climb`,
-`ForsPublicKey`, `WotsPublicKey`, `Verify`) is blocked by its call to `Nethermind.PQ.Hashing.Keccak.Keccak256` in the
-other assembly. The plan is to import `Keccak256` as an assumed contract, that it computes the specification's
-`keccak256` (`Specs/LeanSphincs/Keccak.lean`), which needs assumed contracts of managed methods
-(NethermindEth/LeanCIL#799). `Verify` also compares the root with `MemoryExtensions.SequenceEqual`, which needs
-LeanCIL's model of it.
+The methods that hash: `Th`, `Climb`, `ForsPublicKey`, `WotsPublicKey` and `Verify`. They call
+`Nethermind.PQ.Hashing.Keccak.Keccak256` in the other assembly, which their gates will import as an assumed contract that
+it computes the specification's `keccak256` (`Specs/LeanSphincs/Keccak.lean`), through LeanCIL's assumed contracts of
+managed methods (NethermindEth/LeanCIL#799). `Verify` also compares the root with `MemoryExtensions.SequenceEqual`,
+modelled by NethermindEth/LeanCIL#800. `Position`, which the signer calls, returns the pair of `PositionTree` and
+`PositionLeaf` through out parameters and is not proved.
 
 ## Pins
 

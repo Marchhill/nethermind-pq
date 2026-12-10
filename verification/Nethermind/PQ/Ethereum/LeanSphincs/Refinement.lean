@@ -221,8 +221,18 @@ theorem addressBytes_eq (layer : BitVec 32) (tree : BitVec 64) (type keyPair wor
   erw [bigEndian_eq, bigEndian_eq, bigEndian_eq, bigEndian_eq]
   simp only [word]
 
+/-- The bytes `WriteDigestInput` writes are the input `digest` hashes. -/
+theorem digestInputBytes_eq (rs ps os ms : List (BitVec 8)) :
+    (digestInputBytes rs ps os ms).map (·.toNat.toUInt8) =
+      rs.map (·.toNat.toUInt8) ++ ps.map (·.toNat.toUInt8) ++ os.map (·.toNat.toUInt8) ++ FRAME ++
+        ms.map (·.toNat.toUInt8) := by
+  have context : contextBytes.map (·.toNat.toUInt8) = CONTEXT := by decide +kernel
+  simp only [digestInputBytes, List.map_append, context, FRAME, List.append_assoc]
+  rfl
+
 #print axioms forsIndex_eq
 #print axioms leafIndex_eq
 #print axioms addressBytes_eq
+#print axioms digestInputBytes_eq
 
 end LeanSphincsProof
