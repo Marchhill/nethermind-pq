@@ -645,7 +645,7 @@ def forsContract : MethodContract ForsCall Unit where
 
 /-- A call confined to the frame's footprint and to storage the loop's frame allocated, above the caller's watermark
     and in no byte home of the frame, keeps the frame facts. -/
-theorem LoopFrame.after_owned {footprint called fresh : List (Reference × Nat)} {caller current after : Memory}
+theorem _root_.CIL.Safety.LoopFrame.after_owned {footprint called fresh : List (Reference × Nat)} {caller current after : Memory}
     {kinds : List CIL.LocalKind} {slots : List LocalSlot} {known : Nat → Option CIL.Value}
     (frame : LoopFrame footprint caller current kinds slots known)
     (framed : Confined called current after) (formed : after.WellFormed)
