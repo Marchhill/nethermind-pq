@@ -293,7 +293,9 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         · rw [bytesLength]; decide
         · rw [bytesLength]; omega
         · rw [bytesLength]; exact whole
-      all_goals trace_state
+      have sibFrame := calledFrame_1.set_local 1 (.span 1 false (some sib))
+      simp only [List.set] at sibFrame
+      clear calledFrame_1
       cil_loop_recurse recurse (z + 1, sib)
       all_goals trace_state
       all_goals sorry
