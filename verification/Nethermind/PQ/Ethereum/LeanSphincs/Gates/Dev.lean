@@ -281,16 +281,20 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         first | exact bv2 | simpa [SpanView.validate] using bv2
       have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate m2 = .ok () := by
         rw [← address, ← width]; exact roValid
-      refine CIL.Safety.loop_terminates_call thHolds ((⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView),
+      cil_loop_call thHolds ((⟨.address base, buffer.length, 1, false⟩ : SpanView),
         base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
         (position >>> ((z + 1 &&& 31).toNat % 32)) ++ (climbNode P layer tree type keyPair position pathBytes z.toNat
-          start ++ (pathBytes.drop (18 * z.toNat)).take 18)), node, nodeAt)
-        (by cil_lookup [climbFrame]) thSite.call
-        (by
-          trace_state
-          cil_checked_step_normalized [CIL.truth, climbFrame, roValid', nv2, width, writable, nWidth, nWritable, address,
-            nAddress])
-        (by trace_state; rfl) ?permitted ?continuation
+          start ++ (pathBytes.drop (18 * z.toNat)).take 18)), node, nodeAt) at thSite
+        [climbFrame, roValid', nv2, width, writable, nWidth, nWritable, address, nAddress]
+      case precondition.th =>
+        have bytesLength := read_length whole
+        refine ⟨frame2.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, nv2, nWidth, nWritable, nAddress,
+          by omega, nodeAcc2, by rw [stack2]; exact stack, by rw [stack2]; exact stackMax⟩
+        · rw [bytesLength]; decide
+        · rw [bytesLength]; omega
+        · rw [bytesLength]; exact whole
+      all_goals trace_state
+      cil_loop_recurse recurse (z + 1, sib)
       all_goals trace_state
       all_goals sorry
     · sorry
