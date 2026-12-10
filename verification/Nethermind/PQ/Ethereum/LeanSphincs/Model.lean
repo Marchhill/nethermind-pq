@@ -33,4 +33,12 @@ def bigEndianByte (value : BitVec 64) (width i : Nat) : BitVec 8 := (value >>> (
 def bigEndian (value : BitVec 64) (width count : Nat) : List (BitVec 8) :=
   (List.range count).map (bigEndianByte value width)
 
+/-- `Digits(ReadOnlySpan<byte>, Span<int>)`'s digit `i`: four bits of the hash, most significant first. -/
+def digit (hash : List (BitVec 8)) (i : Nat) : BitVec 32 :=
+  BitVec.ofNat 32 ((hash.getD (i / 2) 0).toNat >>> (4 - 4 * (i % 2)) % 16)
+
+/-- The first `count` digits that `Digits(ReadOnlySpan<byte>, Span<int>)` writes. -/
+def digitList (hash : List (BitVec 8)) (count : Nat) : List (BitVec (8 * 4)) :=
+  (List.range count).map (digit hash)
+
 end LeanSphincsProof

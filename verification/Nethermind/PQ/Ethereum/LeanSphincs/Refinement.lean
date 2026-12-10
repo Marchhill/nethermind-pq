@@ -6,7 +6,8 @@ import Nethermind.PQ.Ethereum.LeanSphincs.Model
 
 For each of the three layers, the functions of `Model.lean` agree with `formal/Scheme/Spec.lean` of
 ethereum/lean-sphincs: the heights are `LAYERS`, the layer offsets are where `verify` takes each layer's part of the
-signature, `Position` is `position`, and `WriteBigEndian` writes `be`.
+signature, `Position` is `position`, `WriteBigEndian` writes `be`, and
+`Digits` writes the digits `digits` takes from the hash.
 -/
 
 namespace LeanSphincsProof
@@ -57,5 +58,85 @@ theorem bigEndian_eq (value : BitVec 64) (width : Nat) :
   simp
 
 #print axioms bigEndian_eq
+
+private theorem foldl_digits (bs : Bytes) (a : Nat) :
+    bs.foldl (fun n byte ↦ 256 * n + byte.toNat) a = a * 256 ^ bs.length + toNat bs := by
+  induction bs generalizing a with
+  | nil => simp [toNat]
+  | cons b bs ih =>
+    simp only [List.foldl_cons, toNat, List.length_cons] at ih ⊢
+    rw [ih, ih (0 * 256 + b.toNat), Nat.pow_succ]
+    simp only [Nat.zero_mul, Nat.zero_add]
+    rw [Nat.add_mul, Nat.mul_comm 256 a, Nat.mul_assoc, Nat.mul_comm 256 (256 ^ bs.length), Nat.add_assoc]
+
+private theorem toNat_cons (b : UInt8) (bs : Bytes) : toNat (b :: bs) = b.toNat * 256 ^ bs.length + toNat bs := by
+  have := foldl_digits bs b.toNat
+  simp only [toNat, List.foldl_cons, Nat.mul_zero, Nat.zero_add] at this ⊢
+  exact this
+
+private theorem toNat_lt (bs : Bytes) : toNat bs < 256 ^ bs.length := by
+  induction bs with
+  | nil => simp [toNat]
+  | cons b bs ih =>
+    rw [toNat_cons, List.length_cons, Nat.pow_succ]
+    have small : b.toNat < 256 := b.toNat_lt
+    have := Nat.mul_le_mul_right (256 ^ bs.length) (show b.toNat + 1 ≤ 256 by omega)
+    rw [Nat.add_mul, Nat.one_mul] at this
+    rw [Nat.mul_comm (256 ^ bs.length) 256]
+    omega
+
+/-- Byte `j` of a big-endian string is its number's base-256 digit at `length - 1 - j`. -/
+private theorem toNat_byte (bs : Bytes) (j : Nat) (inside : j < bs.length) :
+    toNat bs / 256 ^ (bs.length - 1 - j) % 256 = (bs[j]'inside).toNat := by
+  induction bs generalizing j with
+  | nil => simp at inside
+  | cons b bs ih =>
+    rw [toNat_cons]
+    have small : b.toNat < 256 := b.toNat_lt
+    have rest := toNat_lt bs
+    cases j with
+    | zero =>
+      simp only [List.length_cons, Nat.add_sub_cancel, Nat.sub_zero, List.getElem_cons_zero]
+      rw [Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.pow_pos (by decide)),
+        Nat.div_eq_of_lt rest, Nat.zero_add, Nat.mod_eq_of_lt small]
+    | succ j =>
+      simp only [List.length_cons, List.getElem_cons_succ] at inside ⊢
+      have lower : j < bs.length := by omega
+      rw [show bs.length + 1 - 1 - (j + 1) = bs.length - 1 - j by omega]
+      have split : 256 ^ bs.length = 256 ^ (bs.length - 1 - j) * 256 ^ (j + 1) := by
+        rw [← Nat.pow_add]; congr 1; omega
+      rw [split, ← Nat.mul_assoc, Nat.mul_right_comm, Nat.add_comm,
+        Nat.add_mul_div_right _ _ (Nat.pow_pos (by decide) : 0 < 256 ^ (bs.length - 1 - j)),
+        Nat.pow_succ, ← Nat.mul_assoc, Nat.add_mul_mod_self_right]
+      exact ih j lower
+
+/-- The digits `Digits` writes from a 32-byte hash are those `digits` takes from its number. -/
+theorem digit_eq (bytes : List (BitVec 8)) (long : bytes.length = 32) (i : Nat) (inside : i < 64) :
+    (digit bytes i).toNat = toNat (bytes.map (·.toNat.toUInt8)) / 2 ^ (256 - 4 * (i + 1)) % 16 := by
+  have lower : i / 2 < (bytes.map (·.toNat.toUInt8)).length := by simp; omega
+  have byte := toNat_byte _ (i / 2) lower
+  simp only [List.length_map, long, List.getElem_map] at byte
+  have exact : ((bytes[i / 2]'(by omega)).toNat.toUInt8).toNat = (bytes[i / 2]'(by omega)).toNat := by
+    have := (bytes[i / 2]'(by omega)).isLt
+    simp
+  rw [exact] at byte
+  have fetched : bytes.getD (i / 2) 0 = bytes[i / 2]'(by omega) := by
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i / 2 < bytes.length by omega)]
+  have small := (bytes[i / 2]'(by omega)).isLt
+  simp only [digit, fetched, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
+  rw [Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide))]
+  have shift : 256 - 4 * (i + 1) = 8 * (32 - 1 - i / 2) + 4 * (1 - i % 2) := by omega
+  rw [shift, Nat.pow_add, Nat.pow_mul, show (2 : Nat) ^ 8 = 256 by rfl, ← Nat.div_div_eq_div_mul, ← byte]
+  rcases Nat.mod_two_eq_zero_or_one i with even | odd
+  · rw [even]
+    simp only [Nat.mul_zero, Nat.sub_zero, Nat.mul_one, show (2 : Nat) ^ 4 = 16 by rfl]
+    rw [← Nat.mod_mul_right_div_self]
+    simp
+    exact Nat.mod_mul_right_div_self _ 16 16
+  · rw [odd]
+    simp only [Nat.sub_self, Nat.mul_zero, Nat.pow_zero, Nat.div_one]
+    exact Nat.mod_mod_of_dvd _ (by decide)
+
+#print axioms digit_eq
 
 end LeanSphincsProof

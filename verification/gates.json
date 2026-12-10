@@ -64,6 +64,15 @@
       ],
       "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/WriteBigEndian.lean",
       "theorem": "LeanSphincsProof.WriteBigEndian.correctness"
+    },
+    {
+      "name": "Digits-scalar",
+      "method": "LeanSphincsN18Core::Digits(System.ReadOnlySpan`1<System.Byte>,System.Span`1<int>)",
+      "profiles": [
+        "scalar"
+      ],
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/Digits.lean",
+      "theorem": "LeanSphincsProof.Digits.correctness"
     }
   ]
 }
