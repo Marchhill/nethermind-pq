@@ -151,6 +151,10 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
   have home2Above : memory.nextIdentity ≤ home2.allocation := h2.1
   have rootsNe1 : roots.allocation ≠ home1.allocation := Nat.ne_of_gt (rootsNew ▸ h1.2)
   have rootsNe2 : roots.allocation ≠ home2.allocation := Nat.ne_of_gt (rootsNew ▸ h2.2)
+  have home1Base : home1.allocation ≠ (base.element 1 18).allocation := by
+    simpa [Reference.element] using Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld home1Above)
+  have home2Base : home2.allocation ≠ (base.element 1 18).allocation := by
+    simpa [Reference.element] using Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld home2Above)
   have rootsOld : roots.allocation < m.nextIdentity := frame.wellFormed.access_bound rootsAccess
   have rootsValidM : SpanView.validate ⟨.address roots, 288, 1, true⟩ m = .ok () :=
     SpanView.validate_of_access frame.wellFormed (by simpa using rootsAccess) (by decide) (by decide)
@@ -414,7 +418,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       (by cil_checked_step_normalized [CIL.truth, forsFrame, bv1, pathValid1, rootValid1, width, writable,
         pathWidth', pathReadOnly', rootWidth', rootWritable', address, pathAddress, rootAddr])
       (by rfl) ?_ ?_
-    · try dsimp only
+    · try dsimp only [climbContract]
       refine ⟨calledFormed_1, bv1, width, writable, address, by omega, rP1,
         access_slice_zero calledFormed_1 room1 58 (by decide) (by decide), pathValid1, pathWidth', pathReadOnly',
         pathAddress, by rw [pathLength, partLength]; decide, pRead1, rootValid1, rootWidth', rootWritable', rootAddr,
@@ -445,9 +449,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp at slot
         all_goals (obtain ⟨-, rfl⟩ := slot; rcases member with rfl | rfl <;> simp only [Reference.element] <;>
-          first | exact rootsNe1.symm | exact rootsNe2.symm
-            | exact (by simpa [Reference.element] using Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld home1Above))
-            | exact (by simpa [Reference.element] using Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld home2Above))))
+          first | exact rootsNe1.symm | exact rootsNe2.symm | exact home1Base | exact home2Base))
     have rootsAccess2 : access called_2 roots 288 1 true = .ok () :=
       (confined_2.access_write roots (calledFormed_1.access_bound rootsAccess1) 288 1).trans rootsAccess1
     have stack2 : called_2.stackLimit = memory.stackLimit :=
