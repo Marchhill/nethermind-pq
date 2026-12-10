@@ -104,13 +104,13 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     (nAddress : node.reference = .address nodeAt) (nLong : node.length = 18) (short : height.toNat ≤ 18)
     (pathApart : Apart pathAt (18 * height.toNat) (base, 76))
     (pathNodeApart : Apart pathAt (18 * height.toNat) (nodeAt, 18)) :
-    ∃ fuel final, invoke (Extracted.program ++ rest) fuel climb [.bufferSpan buffer, .scalar (.i32 layer), .scalar (.i64 tree),
-      .scalar (.i32 type), .scalar (.i32 keyPair), .scalar (.i32 position), .bufferSpan path, .scalar (.i32 height),
-      .bufferSpan node] memory = .ok (final, []) ∧
+    ∃ fuel final, invoke (Extracted.program ++ rest) fuel climb
+      [.bufferSpan buffer, .scalar (.i32 layer), .scalar (.i64 tree), .scalar (.i32 type), .scalar (.i32 keyPair),
+        .scalar (.i32 position), .bufferSpan path, .scalar (.i32 height), .bufferSpan node] memory = .ok (final, []) ∧
       (Confined [(base.element 1 18, 1 * 58), (nodeAt, 1 * 18)] memory final ∧
         read final nodeAt 18 1 = .ok (climbNode P layer tree type keyPair position pathBytes height.toNat start)) := by
-  obtain ⟨home, entered, enter⟩ := entry.checked memory buffer layer tree type keyPair position path height node formed
-    valid width writable pValid pWidth readOnly nValid nWidth nWritable
+  obtain ⟨home, entered, enter⟩ := entry.checked memory buffer layer tree type keyPair position path height node
+    formed valid width writable pValid pWidth readOnly nValid nWidth nWritable
   refine invoke_loop_induction found ?_ enter.setup (header memory buffer path node base nodeAt home height)
       (fun s => s.values.1.toNat ≤ height.toNat ∧ s.memory.stackLimit = memory.stackLimit ∧
         read s.memory nodeAt 18 1 =
@@ -143,13 +143,14 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     have pv := frame.caller_valid formed pValid
     have nv := frame.caller_valid formed nValid
     have cutm := frame.caller_slice formed cut
-    cil_loop_advance [climbFrame, int_lt small lower, cutm, bv, pv, nv, width, writable, pWidth, readOnly, nWidth, nWritable,
-      show 18 ≤ buffer.length by omega]
+    cil_loop_advance [climbFrame, int_lt small lower, cutm, bv, pv, nv, width, writable, pWidth, readOnly, nWidth,
+      nWritable, show 18 ≤ buffer.length by omega]
     have baseOld : (base.element 1 18).allocation < memory.nextIdentity := by
       obtain ⟨reference, length, w, mode⟩ := buffer
       simp only at address
       subst address
-      simpa [Reference.element] using formed.form_bound (SpanView.validate_reference_valid valid (by simp at long; omega))
+      simpa [Reference.element] using
+        formed.form_bound (SpanView.validate_reference_valid valid (by simp at long; omega))
     have roomM : access m (base.element 1 18) 58 1 true = .ok () :=
       (frame.confined.access_write _ baseOld 58 1).trans room
     cil_loop_call waHolds (s, base.element 1 18, layer, tree, type, keyPair, z + 1,
@@ -198,7 +199,8 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     have sibLength' : ((pathBytes.drop (18 * z.toNat)).take 18).length = 18 := read_length sibRead
     by_cases bit : position >>> (BitVec.toNat (z &&& 31#32) % 32) &&& 1#32 = 0#32
     · have acc40 : access called (base.element 1 40)
-          (climbNode P layer tree type keyPair position pathBytes z.toNat start).length 1 true = .ok () := by
+          (climbNode P layer tree type keyPair position pathBytes z.toNat start).length 1
+          true = .ok () := by
         rw [nodeLength]
         simpa [Reference.element, Nat.add_assoc] using access_slice calledFormed roomC 22 18 (by omega) (by omega)
       obtain ⟨m1, w1⟩ := write_succeeds acc40
@@ -303,17 +305,20 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       case invariant =>
         dsimp only
         refine ⟨by rw [zs]; omega,
-          (storeLocal_stackLimit storing).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
+          (storeLocal_stackLimit storing).trans
+            ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
         rw [storedBelow.read nodeAt nodeOld 18 1, returned_1, zs]
         simp only [climbNode, climbStep]
-        rw [ite_eq_left_of_eq_true _ _ (eq_true bitN), show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
+        rw [ite_eq_left_of_eq_true _ _ (eq_true bitN),
+          show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
           succ_ofNat z (by omega)]
         all_goals simp only [List.append_assoc]
       case measure =>
         dsimp only
         rw [zs]
         omega
-    · have acc40 : access called (base.element 1 40) ((pathBytes.drop (18 * z.toNat)).take 18).length 1 true = .ok () := by
+    · have acc40 : access called (base.element 1 40) ((pathBytes.drop (18 * z.toNat)).take 18).length 1 true =
+          .ok () := by
         rw [sibLength']
         simpa [Reference.element, Nat.add_assoc] using access_slice calledFormed roomC 22 18 (by omega) (by omega)
       obtain ⟨m1, w1⟩ := write_succeeds acc40
@@ -326,12 +331,14 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         simp [Within, Reference.element, sibLength'] <;> omega⟩ (by simpa [Reference.element] using baseOld)
       have room1 : access m1 (base.element 1 18) 58 1 true = .ok () :=
         (frame1.confined.access_write _ baseOld 58 1).trans room
-      have acc58 : access m1 (base.element 1 58) (climbNode P layer tree type keyPair position pathBytes z.toNat start).length 1 true = .ok () := by
+      have acc58 : access m1 (base.element 1 58)
+          (climbNode P layer tree type keyPair position pathBytes z.toNat start).length 1 true = .ok () := by
         rw [nodeLength]
         simpa [Reference.element, Nat.add_assoc] using access_slice frame1.wellFormed room1 40 18 (by omega)
           (by omega)
       obtain ⟨m2, w2⟩ := write_succeeds acc58
-      have nodeM1 : read m1 nodeAt 18 1 = .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) := by
+      have nodeM1 : read m1 nodeAt 18 1 =
+          .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) := by
         refine write_preserves_disjoint_read w1 nodeC ?_
         rw [sibLength']
         exact apart_inside nodeApart (s := 40) (n := 18) (by omega)
@@ -382,12 +389,14 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
             (by rw [addressBytes_length]; decide))
         rw [addressBytes_length] at r
         simpa [elementBytes_one, Reference.element] using r
-      have rSib : read m2 { base with offset := base.offset + (18 + 22) } 18 1 = .ok ((pathBytes.drop (18 * z.toNat)).take 18) := by
+      have rSib : read m2 { base with offset := base.offset + (18 + 22) } 18 1 =
+          .ok ((pathBytes.drop (18 * z.toNat)).take 18) := by
         have r1 := write_readback _ _ _ _ _ w1
         rw [sibLength'] at r1
         simpa [Reference.element] using
           write_preserves_disjoint_read w2 r1 (Or.inr (Or.inl (by simp only [Reference.element]; omega)))
-      have rCur : read m2 { base with offset := base.offset + (18 + 22 + 18) } 18 1 = .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) := by
+      have rCur : read m2 { base with offset := base.offset + (18 + 22 + 18) } 18 1 =
+          .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) := by
         have r2 := write_readback _ _ _ _ _ w2
         rw [nodeLength] at r2
         simpa [Reference.element] using r2
@@ -435,10 +444,12 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       case invariant =>
         dsimp only
         refine ⟨by rw [zs]; omega,
-          (storeLocal_stackLimit storing).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
+          (storeLocal_stackLimit storing).trans
+            ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
         rw [storedBelow.read nodeAt nodeOld 18 1, returned_1, zs]
         simp only [climbNode, climbStep]
-        rw [ite_cond_eq_false _ _ (eq_false bitN.down), show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
+        rw [ite_eq_right_of_eq_false _ _ (eq_false bitN.down),
+          show (z + 1 &&& 31).toNat % 32 = (z + 1).toNat from and31 (z + 1) (by rw [zs]; omega), zs,
           succ_ofNat z (by omega)]
         all_goals simp only [List.append_assoc]
       case measure =>
@@ -458,8 +469,8 @@ theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
       pRead, nValid, nWidth, nWritable, nAddress, nLong, nRead, nAccess, short, nodeApart, pathApart, pathNodeApart,
       stack, stackMax⟩
   have loop := loop_runs memory buffer layer tree type keyPair position path height node base nodeAt formed valid width
-    writable pValid pWidth readOnly nValid nWidth nWritable rest found P pathBytes start pathAt prefixRead room pRead nRead
-    nAccess nodeApart stack stackMax thHolds waHolds address long pAddress pLong nAddress nLong short pathApart
+    writable pValid pWidth readOnly nValid nWidth nWritable rest found P pathBytes start pathAt prefixRead room pRead
+    nRead nAccess nodeApart stack stackMax thHolds waHolds address long pAddress pLong nAddress nLong short pathApart
     pathNodeApart
   obtain ⟨fuel, final, ran, framed, post⟩ := loop
   exact MethodContract.Holds.intro final () ⟨fuel, ran⟩ framed post
