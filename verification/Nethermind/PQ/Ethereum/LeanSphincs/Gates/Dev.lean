@@ -172,7 +172,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     clear loaded
     obtain ⟨stored, storing, storedFrame, storedBelow⟩ := frame.store 2 (.i32 (c <<< 10 + w)) rfl
     have rootsAccessS := storeLocal_bytes_access storing rootsAccess
-    dsimp only [forsHeader]
+    dsimp only [forsHeader] at recurse ⊢
     clear frame
     have rootsValidS : SpanView.validate ⟨.address roots, 288, 1, true⟩ stored = .ok () :=
       SpanView.validate_of_access storedFrame.wellFormed (by simpa using rootsAccessS) (by decide) (by decide)
