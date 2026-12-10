@@ -92,4 +92,24 @@ def climbNode (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type
   | 0, node => node
   | z + 1, node => climbStep P layer tree type keyPair position path z (climbNode P layer tree type keyPair position path z node)
 
+/-- The leaf position `ForsPublicKey` gives tree `c` opening its secret `index`: `(c << 10) + index`. -/
+def forsPosition (c : Nat) (index : BitVec 32) : BitVec 32 := (BitVec.ofNat 32 c <<< 10) + index
+
+/-- The root `ForsPublicKey` computes for tree `c` from its 198-byte part of the opening: `Th` of the secret at the
+    leaf, then `Climb` through the ten siblings that follow it. -/
+def forsRoot (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (c : Nat) (index : BitVec 32)
+    (part : List (BitVec 8)) : List (BitVec 8) :=
+  climbNode P 0#32 tree 3#32 leaf (forsPosition c index) (part.drop 18) 10
+    ((keccakBytes (P ++ addressBytes 0#32 tree 3#32 leaf 0#32 (forsPosition c index) ++ part.take 18)).take 18)
+
+/-- The roots of the first `count` FORS trees, 18 bytes each, in order. -/
+def forsRoots (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
+    (opening : List (BitVec 8)) (count : Nat) : List (BitVec 8) :=
+  ((List.range count).map fun c => forsRoot P tree leaf c (indices.getD c 0) ((opening.drop (198 * c)).take 198)).flatten
+
+/-- The FORS key `ForsPublicKey` writes: `Th` of the 16 roots. -/
+def forsKey (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
+    (opening : List (BitVec 8)) : List (BitVec 8) :=
+  (keccakBytes (P ++ addressBytes 0#32 tree 4#32 leaf 0#32 0#32 ++ forsRoots P tree leaf indices opening 16)).take 18
+
 end LeanSphincsProof

@@ -604,4 +604,60 @@ def climbContract : MethodContract ClimbCall Unit where
   post c _ final _ := read final c.nodeAt 18 1 =
     .ok (climbNode c.P c.layer c.tree c.type c.keyPair c.position c.pathBytes c.height.toNat c.start)
 
+/-- The arguments of a `ForsPublicKey` call and the bytes and ints its spans hold. -/
+structure ForsCall where
+  buffer : SpanView
+  base : Reference
+  tree : CIL.W64
+  leaf : CIL.W32
+  indices : SpanView
+  opening : SpanView
+  openingAt : Reference
+  key : SpanView
+  keyAt : Reference
+  P : List (BitVec 8)
+  idx : List (BitVec 32)
+  openingBytes : List (BitVec 8)
+
+/-- `ForsPublicKey(buffer, tree, leaf, indices, opening, key)`: for a buffer of at least 328 bytes whose first 18
+    are `P`, 16 indices, a 3168-byte opening and an 18-byte key, apart from each other, writes `forsKey` to the key,
+    writing nothing but the key and bytes 18 to 327 of the buffer. -/
+def forsContract : MethodContract ForsCall Unit where
+  args c := [.bufferSpan c.buffer, .scalar (.i64 c.tree), .scalar (.i32 c.leaf), .bufferSpan c.indices,
+    .bufferSpan c.opening, .bufferSpan c.key]
+  results _ := []
+  pre c memory := memory.WellFormed ∧
+    c.buffer.validate memory = .ok () ∧ c.buffer.width = 1 ∧ c.buffer.writable = true ∧
+    c.buffer.reference = .address c.base ∧ 328 ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
+    access memory (c.base.element 1 18) 310 1 true = .ok () ∧
+    c.indices.validate memory = .ok () ∧ c.indices.writable = false ∧ SpanContents memory c.indices 4 c.idx ∧
+    c.idx.length = 16 ∧
+    c.opening.validate memory = .ok () ∧ c.opening.width = 1 ∧ c.opening.writable = false ∧
+    c.opening.reference = .address c.openingAt ∧ 3168 ≤ c.opening.length ∧
+    read memory c.openingAt 3168 1 = .ok c.openingBytes ∧
+    c.key.validate memory = .ok () ∧ c.key.width = 1 ∧ c.key.writable = true ∧
+    c.key.reference = .address c.keyAt ∧ c.key.length = 18 ∧ access memory c.keyAt 18 1 true = .ok () ∧
+    Apart c.keyAt 18 (c.base, 328) ∧ Apart c.openingAt 3168 (c.base, 328) ∧ Apart c.openingAt 3168 (c.keyAt, 18) ∧
+    (∀ entry ∈ [(c.base, 328), (c.keyAt, 18)], SpanApart c.indices entry) ∧
+    stackReservation 288 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
+  footprint c := [(c.base.element 1 18, 1 * 310), (c.keyAt, 1 * 18)]
+  post c _ final _ := read final c.keyAt 18 1 = .ok (forsKey c.P c.tree c.leaf c.idx c.openingBytes)
+
+/-- A call confined to storage the loop's frame allocated, above the caller's watermark and in no byte home of the
+    frame, keeps the frame facts. -/
+theorem LoopFrame.after_owned {footprint called : List (Reference × Nat)} {caller current after : Memory}
+    {kinds : List CIL.LocalKind} {slots : List LocalSlot} {known : Nat → Option CIL.Value}
+    (frame : LoopFrame footprint caller current kinds slots known)
+    (framed : Confined called current after) (formed : after.WellFormed)
+    (fresh : ∀ entry ∈ called, caller.nextIdentity ≤ entry.1.allocation)
+    (apart : ∀ index kind home, slots[index]? = some (.bytes kind home) →
+      ∀ entry ∈ called, home.allocation ≠ entry.1.allocation) :
+    LoopFrame footprint caller after kinds slots known :=
+  ⟨((frame.confined.widen (large := called ++ footprint) fun _ member => List.mem_append_right _ member).trans
+      (framed.widen_within fun entry member =>
+        ⟨entry, List.mem_append_left _ member, rfl, Nat.le_refl _, Nat.le_refl _⟩)).forget_fresh fresh,
+    formed, frame.homes.after_confined framed frame.wellFormed,
+    frame.snapshots.after_confined framed frame.wellFormed fun index _ kind home _ slot entry member =>
+      Or.inl (apart index kind home slot entry member)⟩
+
 end LeanSphincsProof
