@@ -25,7 +25,8 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 | --- | --- | --- |
 | `Height(int)` | `Height-scalar`: returns `height` | `height_eq`: `LAYERS` of each layer |
 | `LayerOffset(int)` | `LayerOffset-scalar`: returns `layerOffset` | `layerOffset_eq`: where `verify` takes each layer's part |
-| `Position(uint, int, out ulong, out uint)` | none yet | `position_eq`: the model is `position` at each layer |
+| `PositionTree(uint, int)` | `PositionTree-scalar`: returns `positionTree` | `position_eq`: the pair is `position` at each layer |
+| `PositionLeaf(uint, int)` | `PositionLeaf-scalar`: returns `positionLeaf` | `position_eq` |
 
 Each gate takes about 10 to 20 seconds once LeanCIL's library is built, and its axioms are `propext` and
 `Quot.sound`. The refinement theorems use at most `propext`, `Classical.choice` and `Quot.sound`.
@@ -33,12 +34,13 @@ Each gate takes about 10 to 20 seconds once LeanCIL's library is built, and its 
 ## Not yet proved
 
 `leancil blockers` over the rest of `LeanSphincsN18Core` admits `WriteBigEndian`, `WriteAddress`, `Digits`,
-`SplitDigest`, `Position` and `WriteDigestInput`, whose proofs are next. Every method that hashes (`Th`, `Climb`,
+`SplitDigest` and `WriteDigestInput`, whose proofs are next. `Verify` takes the tree and the leaf from
+`PositionTree` and `PositionLeaf`; `Position`, which the signer calls, returns the same pair through out parameters. Every method that hashes (`Th`, `Climb`,
 `ForsPublicKey`, `WotsPublicKey`, `Verify`) is blocked by its call to `Nethermind.PQ.Hashing.Keccak.Keccak256` in the
-other assembly, whose Keccak-f[1600] reads static round constants LeanCIL does not load. The plan is to import
-`Keccak256` as an assumed contract, that it computes the specification's `keccak256` (`Specs/LeanSphincs/Keccak.lean`);
-LeanCIL's assumed contracts cover only methods that reach a P/Invoke for now. `Verify` also compares the root with
-`MemoryExtensions.SequenceEqual`, which LeanCIL does not model.
+other assembly. The plan is to import `Keccak256` as an assumed contract, that it computes the specification's
+`keccak256` (`Specs/LeanSphincs/Keccak.lean`), which needs assumed contracts of managed methods
+(NethermindEth/LeanCIL#799). `Verify` also compares the root with `MemoryExtensions.SequenceEqual`, which needs
+LeanCIL's model of it.
 
 ## Pins
 

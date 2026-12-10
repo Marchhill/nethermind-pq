@@ -37,6 +37,24 @@
       ],
       "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/LayerOffset.lean",
       "theorem": "LeanSphincsProof.LayerOffset.correctness"
+    },
+    {
+      "name": "PositionTree-scalar",
+      "method": "LeanSphincsN18Core::PositionTree(uint,int)",
+      "profiles": [
+        "scalar"
+      ],
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/PositionTree.lean",
+      "theorem": "LeanSphincsProof.PositionTree.correctness"
+    },
+    {
+      "name": "PositionLeaf-scalar",
+      "method": "LeanSphincsN18Core::PositionLeaf(uint,int)",
+      "profiles": [
+        "scalar"
+      ],
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/PositionLeaf.lean",
+      "theorem": "LeanSphincsProof.PositionLeaf.correctness"
     }
   ]
 }
