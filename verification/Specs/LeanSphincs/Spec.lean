@@ -1,9 +1,5 @@
-module
-
-public import Scheme.Shake
-public import Model.SignatureScheme
-
-@[expose] public section
+-- Vendored from ethereum/lean-sphincs formal/Scheme/Spec.lean by scripts/vendor-lean-sphincs-spec.py.
+import Specs.LeanSphincs.Shake
 
 /-!
 # leanSPHINCS
@@ -13,16 +9,18 @@ the sponges of `Scheme/Keccak.lean` and `Scheme/Shake.lean` over `π`. Keys, mes
 are byte strings.
 -/
 
-open OracleComp OracleSpec
-
 namespace leanSphincs.Spec
 
 open Model
 
 abbrev Bytes := List UInt8
 
-/-- A computation that calls the permutation. -/
-abbrev Perm := OracleComp RandomPermutationOracles
+/-- A computation that calls the permutation, here Keccak-f[1600] itself. -/
+abbrev Perm := Id
+
+/-- The permutation: Keccak-f[1600]. -/
+def queryPermutation (x : Model.KeccakState) : Perm Model.KeccakState :=
+  Keccak.keccakF1600 x
 
 /-! ### Parameters -/
 
@@ -291,16 +289,5 @@ def verify (pk m sig : Bytes) : Perm Bool := do
     let s2 := s1.drop (4 + V * N + 5 * N)
     let some M ← verifyLayer P index 2 M s2 | pure false
     pure (M == root)
-
-/-! ### The scheme in the model -/
-
-/-- leanSPHINCS with a pruning profile: a uniform 32-byte seed, messages of `MSG_LEN` bytes, and
-signatures as bytes. -/
-noncomputable def scheme (profile : Profile) :
-    SignatureScheme (Vector UInt8 32) Bytes SecretKey (Vector UInt8 MSG_LEN) Bytes where
-  sampleSeed := $ᵗ Vector UInt8 32
-  generateKeys seed := keygen seed.toList profile.b
-  sign secretKey message := sign secretKey message.toList
-  verify publicKey message signature := verify publicKey message.toList signature
 
 end leanSphincs.Spec

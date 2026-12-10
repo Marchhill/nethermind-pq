@@ -1,0 +1,19 @@
+name = "verification"
+version = "0.1.0"
+defaultTargets = ["Specs", "SpecTests"]
+
+[[require]]
+name = "leancil"
+git = "https://github.com/NethermindEth/LeanCIL.git"
+rev = "b3e1a935a6339c974c0f3b318547d1da210486dd"
+
+# ethereum/lean-sphincs's specification, vendored by scripts/vendor-lean-sphincs-spec.py (see Specs/LeanSphincs/).
+[[lean_lib]]
+name = "Specs"
+globs = ["Specs.LeanSphincs.+"]
+
+# Known answers of the vendored specification, checked by `#guard` when the library builds.
+[[lean_lib]]
+name = "SpecTests"
+globs = ["SpecTests.+"]
+leanOptions = { warningAsError = true }

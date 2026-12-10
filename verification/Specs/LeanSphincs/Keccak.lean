@@ -1,7 +1,5 @@
-module
-
-public import Mathlib.Data.Nat.Notation
-public import Model.RandomPermutationModel
+-- Vendored from ethereum/lean-sphincs formal/Scheme/Keccak.lean by scripts/vendor-lean-sphincs-spec.py.
+import Specs.LeanSphincs.Prelude
 
 /-!
 # Keccak
@@ -10,8 +8,6 @@ Keccak-f[1600], and Keccak-256 over any permutation of the Keccak state (`keccak
 over Keccak-f[1600]). The hash is Keccak-256 as Ethereum computes it: rate 136 bytes, the message
 padded with `0x01 ‖ 0^* ‖ 0x80`.
 -/
-
-@[expose] public section
 
 namespace leanSphincs.Keccak
 

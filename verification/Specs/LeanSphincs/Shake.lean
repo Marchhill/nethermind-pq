@@ -1,6 +1,5 @@
-module
-
-public import Scheme.Keccak
+-- Vendored from ethereum/lean-sphincs formal/Scheme/Shake.lean by scripts/vendor-lean-sphincs-spec.py.
+import Specs.LeanSphincs.Keccak
 
 /-!
 # SHAKE256, read to any length
@@ -10,8 +9,6 @@ Keccak-f[1600]): the sponge of Keccak-256 with the padding `0x1F ‖ 0^* ‖ 0x8
 length. Reading `L ≥ 1` bytes of an `n`-byte message applies the permutation
 `⌊n / 136⌋ + 1 + ⌊(L - 1) / 136⌋` times.
 -/
-
-@[expose] public section
 
 namespace leanSphincs.Keccak
 
