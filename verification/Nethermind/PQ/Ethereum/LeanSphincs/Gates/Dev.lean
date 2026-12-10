@@ -63,7 +63,7 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     (nWritable : node.writable = true) (rest : CIL.Program)
     (found : (Extracted.program ++ rest)[climb]? = some climbBody) (P pathBytes start : List (BitVec 8))
     (pathAt : Reference) (prefixRead : read memory base 18 1 = .ok P)
-    (room : Writable memory (base.element 1 18) 1 0 58)
+    (room : access memory (base.element 1 18) 58 1 true = .ok ())
     (pRead : read memory pathAt (18 * height.toNat) 1 = .ok pathBytes)
     (nRead : read memory nodeAt 18 1 = .ok start) (nAccess : access memory nodeAt 18 1 true = .ok ())
     (nodeApart : Apart nodeAt 18 (base, 76))
@@ -124,9 +124,10 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     cil_loop_call waHolds (s, base.element 1 18, layer, tree, type, keyPair, z + 1,
       position >>> (BitVec.toNat (z + 1 &&& 31) % 32)) at addressSite [climbFrame, sw, swr, sa, baseOld]
     case precondition.writeAddress =>
-      have roomM := room.after_confined frame.confined formed
-      refine ⟨frame.wellFormed, frame.caller_valid formed sv, sw, swr, sa, by omega, ?_⟩
-      simpa [Reference.element] using roomM.sub (index := 0) (length := 22) (by omega) (by omega)
+      have roomM : access m (base.element 1 18) 58 1 true = .ok () :=
+        (frame.confined.access_write _ baseOld 58 1).trans room
+      refine ⟨frame.wellFormed, frame.caller_valid formed sv, sw, swr, sa, by omega, fun i bound => ?_⟩
+      simpa [Reference.element, Nat.add_assoc] using access_slice frame.wellFormed roomM i 1 (by omega) (by omega)
     have zz : (z * 18).toNat = 18 * z.toNat := by
       rw [BitVec.toNat_mul]; simp; omega
     obtain ⟨sib, sibCut, sibLength, sibWidth, sibWritable⟩ :=
@@ -138,10 +139,23 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     have bvc := calledFrame.caller_valid formed valid
     have pvc := calledFrame.caller_valid formed pValid
     have nvc := calledFrame.caller_valid formed nValid
-    cil_loop_advance [climbFrame, sibCutM, sibStore, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth, nWritable,
-      show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega]
-    trace_state
-    sorry
+    obtain ⟨s40, cut40, sv40, sw40, swr40, sa40, sl40⟩ :=
+      SpanView.slice_bytes_from valid address width writable 40 (by omega)
+    obtain ⟨s58, cut58, sv58, sw58, swr58, sa58, sl58⟩ :=
+      SpanView.slice_bytes_from valid address width writable 58 (by omega)
+    have cut40c := calledFrame.caller_slice formed cut40
+    have cut58c := calledFrame.caller_slice formed cut58
+    by_cases bit : position >>> (BitVec.toNat (z &&& 31#32) % 32) &&& 1#32 = 0#32
+    · cil_loop_advance [climbFrame, sibCutM, sibStore, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth,
+        nWritable, show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega, bit,
+        cut40c, show 40 ≤ buffer.length by omega]
+      trace_state
+      sorry
+    · cil_loop_advance [climbFrame, sibCutM, sibStore, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth,
+        nWritable, show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega, bit,
+        cut40c, show 40 ≤ buffer.length by omega]
+      trace_state
+      sorry
 
 theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
     (fun linked => climbContract.Holds linked climb) := by
