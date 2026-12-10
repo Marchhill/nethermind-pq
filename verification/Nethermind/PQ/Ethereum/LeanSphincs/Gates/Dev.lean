@@ -132,10 +132,13 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     obtain ⟨sib, sibCut, sibLength, sibWidth, sibWritable⟩ :=
       SpanView.slice_succeeds path memory (z * 18).toNat 18 pValid (by omega)
     have sibCutM := calledFrame.caller_slice formed sibCut
+    have sibValid := calledFrame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ sibCut)
+    have sibStore := storeLocal_span called (some sibling) sib 1 false sibValid (by rw [sibWidth, pWidth])
+      (by rw [sibWritable, readOnly])
     have bvc := calledFrame.caller_valid formed valid
     have pvc := calledFrame.caller_valid formed pValid
     have nvc := calledFrame.caller_valid formed nValid
-    cil_loop_advance [climbFrame, sibCutM, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth, nWritable,
+    cil_loop_advance [climbFrame, sibCutM, sibStore, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth, nWritable,
       show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega]
     trace_state
     sorry
