@@ -650,7 +650,7 @@ theorem LoopFrame.after_owned {footprint called : List (Reference × Nat)} {call
     (frame : LoopFrame footprint caller current kinds slots known)
     (framed : Confined called current after) (formed : after.WellFormed)
     (fresh : ∀ entry ∈ called, caller.nextIdentity ≤ entry.1.allocation)
-    (apart : ∀ index kind home, slots[index]? = some (.bytes kind home) →
+    (apart : ∀ (index : Nat) (kind : CIL.LocalKind) (home : Reference), slots[index]? = some (.bytes kind home) →
       ∀ entry ∈ called, home.allocation ≠ entry.1.allocation) :
     LoopFrame footprint caller after kinds slots known :=
   ⟨((frame.confined.widen (large := called ++ footprint) fun _ member => List.mem_append_right _ member).trans
