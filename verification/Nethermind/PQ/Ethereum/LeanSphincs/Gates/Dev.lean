@@ -172,6 +172,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     clear loaded
     obtain ⟨stored, storing, storedFrame, storedBelow⟩ := frame.store 2 (.i32 (c <<< 10 + w)) rfl
     have rootsAccessS := storeLocal_bytes_access storing rootsAccess
+    have load1 := frame.load 1
+    have load1S := storedFrame.load 1
     dsimp only [forsHeader] at recurse ⊢
     clear frame
     have rootsValidS : SpanView.validate ⟨.address roots, 288, 1, true⟩ stored = .ok () :=
@@ -190,7 +192,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     have cutS := storedFrame.caller_slice formed cut
     have bvS := storedFrame.caller_valid formed valid
     have ovS := storedFrame.caller_valid formed oValid
-    cil_loop_advance [forsFrame, int_lt (index := c) small (by simpa using go), elementAt, loadedW, storing,
+    cil_loop_advance [forsFrame, int_lt (index := c) small (by simpa using go), elementAt, loadedW, storing, load1, load1S,
       partCutS, partStore, rootCut, rootStore, rootsValidS, cutS, bv, iv, bvS, ovS, width, writable, iWidth,
       iReadOnly, oWidth, oReadOnly, show 18 ≤ buffer.length by omega,
       show c.toNat < indices.length by rw [iContents.length, iLength]; exact go,
