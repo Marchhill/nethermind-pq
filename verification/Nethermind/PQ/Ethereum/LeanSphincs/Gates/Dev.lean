@@ -1,5 +1,6 @@
 import ExtractedImports
 import Nethermind.PQ.Ethereum.LeanSphincs.Hashing
+import CIL.Safety.StackLimitPreservation
 open CIL.Safety
 open CIL (W32 W64)
 namespace LeanSphincsProof.Climb
@@ -54,6 +55,10 @@ bind_cutpoint header (memory : Memory) (buffer path node : SpanView) (base nodeA
   climbBody at loop.latch matching (· matches .blt _)
   with climbFrame memory buffer path node home state.values.2,
     [.scalar (.i32 height), .scalar (.i32 state.values.1)], state.memory
+
+private theorem addressBytes_length (layer : W32) (tree : W64) (type keyPair word2 word3 : W32) :
+    (addressBytes layer tree type keyPair word2 word3).length = 22 := by
+  simp [addressBytes, bigEndian]
 
 private theorem apart_inside {r b : Reference} {w s n total : Nat} (apart : Apart r w (b, total))
     (fits : s + n ≤ total) : Apart r w (b.element 1 s, n) := by
@@ -217,8 +222,6 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         cut40c, cut58c, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega, copy1, copy2,
         readOnlyStep]
       have nv2 := frame2.caller_valid formed nValid
-      have addrLength : (addressBytes layer tree type keyPair (z + 1)
-          (position >>> ((z + 1 &&& 31).toNat % 32))).length = 22 := by simp [addressBytes, bigEndian]
       have room2 : access m2 (base.element 1 18) 58 1 true = .ok () :=
         (frame2.confined.access_write _ baseOld 58 1).trans room
       have nodeOld : nodeAt.allocation < memory.nextIdentity := formed.access_bound nAccess
@@ -237,13 +240,14 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
             · exact Or.inr (Or.inr (by dsimp only at h ⊢; omega))
             · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega)))
       have addrC := (returned.after_write_apart w1 (Or.inr (Or.inl (by
-          dsimp only; simp only [Reference.element, addrLength]; omega)))).after_write_apart w2
-        (Or.inr (Or.inl (by dsimp only; simp only [Reference.element, addrLength]; omega)))
+          dsimp only; simp only [Reference.element, addressBytes_length]; omega)))).after_write_apart w2
+        (Or.inr (Or.inl (by dsimp only; simp only [Reference.element, addressBytes_length]; omega)))
       have rAddr : read m2 { base with offset := base.offset + 18 } 22 1 = .ok (addressBytes layer tree type keyPair
           (z + 1) (position >>> ((z + 1 &&& 31).toNat % 32))) := by
         have r := addrC.read frame2.wellFormed (by decide)
-          (access_slice_zero frame2.wellFormed room2 _ (by simp [addrLength]) (by simp [addrLength]))
-        simpa [elementBytes_one, addrLength, Reference.element] using r
+          (access_slice_zero frame2.wellFormed room2 _ (by simp [addressBytes_length])
+            (by simp [addressBytes_length]))
+        simpa [elementBytes_one, addressBytes_length, Reference.element] using r
       have rCur : read m2 { base with offset := base.offset + (18 + 22) } 18 1 =
           .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) := by
         have r1 := write_readback _ _ _ _ _ w1
@@ -258,7 +262,8 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       have whole := read_append_of_wellFormed frame2.wellFormed
         (read_append_of_wellFormed frame2.wellFormed (read_append_of_wellFormed frame2.wellFormed rP rAddr) rCur) rSib
       simp only [List.append_assoc] at whole
-      cil_loop_call thHolds (buffer.asReadOnly, base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
+      rw [show buffer.asReadOnly = (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView) from rfl]
+      cil_loop_call thHolds (⟨buffer.reference, buffer.length, buffer.width, false⟩, base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
         (position >>> ((z + 1 &&& 31).toNat % 32)) ++ (climbNode P layer tree type keyPair position pathBytes z.toNat
           start ++ (pathBytes.drop (18 * z.toNat)).take 18)), node, nodeAt) at thSite [climbFrame]
       all_goals trace_state
