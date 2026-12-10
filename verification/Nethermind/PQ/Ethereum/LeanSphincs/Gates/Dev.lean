@@ -87,11 +87,19 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         read s.memory nodeAt 18 1 =
           .ok (climbNode P layer tree type keyPair position pathBytes s.values.1.toNat start))
       (fun s => height.toNat - s.values.1.toNat) (fun first => ?_) ?_
-  · sorry
+  · trace_state
+    sorry
   · cil_loop_recurse first ((0 : W32), (⟨.null, 0, 1, false⟩ : SpanView))
-    trace_state
+    case invariant =>
+      have old : nodeAt.allocation < memory.nextIdentity := formed.access_bound nAccess
+      dsimp only
+      refine ⟨Nat.zero_le _, (storeLocal_stackLimit storing).trans enter.setup.stackLimit, ?_⟩
+      rw [storedBelow.read nodeAt old 18 1, enter.setup.below.read nodeAt old 18 1, nRead]
+      rfl
+    all_goals trace_state
     all_goals sorry
-  · sorry
+  · trace_state
+    sorry
 
 theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
     (fun linked => climbContract.Holds linked climb) := by
