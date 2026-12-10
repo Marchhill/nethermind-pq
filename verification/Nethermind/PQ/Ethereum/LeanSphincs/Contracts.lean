@@ -590,12 +590,12 @@ def climbContract : MethodContract ClimbCall Unit where
   pre c memory := memory.WellFormed ∧
     c.buffer.validate memory = .ok () ∧ c.buffer.width = 1 ∧ c.buffer.writable = true ∧
     c.buffer.reference = .address c.base ∧ 76 ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
-    Writable memory (c.base.element 1 18) 1 0 58 ∧
+    access memory (c.base.element 1 18) 58 1 true = .ok () ∧
     c.path.validate memory = .ok () ∧ c.path.width = 1 ∧ c.path.writable = false ∧
     c.path.reference = .address c.pathAt ∧ 18 * c.height.toNat ≤ c.path.length ∧
     read memory c.pathAt (18 * c.height.toNat) 1 = .ok c.pathBytes ∧
     c.node.validate memory = .ok () ∧ c.node.width = 1 ∧ c.node.writable = true ∧
-    c.node.reference = .address c.nodeAt ∧ 18 ≤ c.node.length ∧ read memory c.nodeAt 18 1 = .ok c.start ∧
+    c.node.reference = .address c.nodeAt ∧ c.node.length = 18 ∧ read memory c.nodeAt 18 1 = .ok c.start ∧
     access memory c.nodeAt 18 1 true = .ok () ∧
     c.height.toNat ≤ 18 ∧ Apart c.nodeAt 18 (c.base, 76) ∧ Apart c.pathAt (18 * c.height.toNat) (c.base, 76) ∧
     Apart c.pathAt (18 * c.height.toNat) (c.nodeAt, 18) ∧
