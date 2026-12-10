@@ -107,6 +107,12 @@ def forsRoots (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indic
     (opening : List (BitVec 8)) (count : Nat) : List (BitVec 8) :=
   ((List.range count).map fun c => forsRoot P tree leaf c (indices.getD c 0) ((opening.drop (198 * c)).take 198)).flatten
 
+theorem forsRoots_succ (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
+    (opening : List (BitVec 8)) (count : Nat) :
+    forsRoots P tree leaf indices opening (count + 1) = forsRoots P tree leaf indices opening count ++
+      forsRoot P tree leaf count (indices.getD count 0) ((opening.drop (198 * count)).take 198) := by
+  simp [forsRoots, List.range_succ]
+
 /-- The FORS key `ForsPublicKey` writes: `Th` of the 16 roots. -/
 def forsKey (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
     (opening : List (BitVec 8)) : List (BitVec 8) :=

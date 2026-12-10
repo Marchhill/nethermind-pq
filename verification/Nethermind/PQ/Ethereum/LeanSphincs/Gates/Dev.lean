@@ -144,6 +144,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
   have openingOld : openingAt.allocation < memory.nextIdentity := formed.access_bound (read_access oRead)
   have rootsNew : entered.nextIdentity = roots.allocation := fresh.symm
   have enteredGrows : memory.nextIdentity ≤ entered.nextIdentity := Nat.le_of_lt (Nat.lt_of_le_of_lt h1.1 h1.2)
+  have rootsNe1 : roots.allocation ≠ home1.allocation := Nat.ne_of_gt (rootsNew ▸ h1.2)
+  have rootsNe2 : roots.allocation ≠ home2.allocation := Nat.ne_of_gt (rootsNew ▸ h2.2)
   have rootsOld : roots.allocation < m.nextIdentity := frame.wellFormed.access_bound rootsAccess
   have rootsValidM : SpanView.validate ⟨.address roots, 288, 1, true⟩ m = .ok () :=
     SpanView.validate_of_access frame.wellFormed (by simpa using rootsAccess) (by decide) (by decide)
@@ -349,7 +351,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       (fun index kind home slot entry member => by
         simp only [List.mem_singleton] at member; subst member
         rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp at slot
-        all_goals (obtain ⟨-, rfl⟩ := slot; dsimp only; omega))
+        all_goals (obtain ⟨-, rfl⟩ := slot; dsimp only; first | exact rootsNe1.symm | exact rootsNe2.symm))
     have rootsOldW : roots.allocation < mw.nextIdentity := frameW.wellFormed.access_bound rootsAccessW
     have rootsAccess1 : access called_1 roots 288 1 true = .ok () :=
       (confined_1.access_write roots rootsOldW 288 1).trans rootsAccessW
@@ -393,7 +395,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
           · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega)))
     have stack1 : called_1.stackLimit = memory.stackLimit :=
       (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stackW
-    cil_loop_advance [forsFrame, pathCut1, partValid1, bv1, rootValid1, width, writable, partWidth, partWritable,
+    have load2 := calledFrame_1.load 2
+    cil_loop_advance [forsFrame, load2, pathCut1, partValid1, bv1, rootValid1, width, writable, partWidth, partWritable,
       oWidth, oReadOnly, show 18 ≤ part'.length by omega]
     refine CIL.Safety.loop_terminates_call climbHolds (⟨buffer, base, (0 : W32), tree, (3 : W32), leaf,
         c <<< 10 + w, path, { openingAt with offset := openingAt.offset + (198 * c.toNat + 18) }, (10 : W32), root',
@@ -434,7 +437,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       (fun index kind home slot entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp at slot
-        all_goals (obtain ⟨-, rfl⟩ := slot; rcases member with rfl | rfl <;> simp [Reference.element] <;> omega))
+        all_goals (obtain ⟨-, rfl⟩ := slot; rcases member with rfl | rfl <;> simp only [Reference.element] <;>
+          first | exact rootsNe1.symm | exact rootsNe2.symm | (dsimp only; omega)))
     have tmpFrame := calledFrame_2.set_local 5 (.span 1 false (some tmp'))
     simp only [List.set] at tmpFrame
     clear calledFrame_2 calledFrame_1
