@@ -72,7 +72,7 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     (waHolds : writeAddressContract.Holds (Extracted.program ++ rest) writeAddress)
     (address : buffer.reference = .address base) (long : 76 ≤ buffer.length)
     (pAddress : path.reference = .address pathAt) (pLong : 18 * height.toNat ≤ path.length)
-    (nAddress : node.reference = .address nodeAt) (nLong : 18 ≤ node.length) (short : height.toNat ≤ 18)
+    (nAddress : node.reference = .address nodeAt) (nLong : node.length = 18) (short : height.toNat ≤ 18)
     (pathApart : Apart pathAt (18 * height.toNat) (base, 76))
     (pathNodeApart : Apart pathAt (18 * height.toNat) (nodeAt, 18)) :
     ∃ fuel final, invoke (Extracted.program ++ rest) fuel climb [.bufferSpan buffer, .scalar (.i32 layer), .scalar (.i64 tree),
@@ -121,11 +121,11 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       simp only at address
       subst address
       simpa [Reference.element] using formed.form_bound (SpanView.validate_reference_valid valid (by simp at long; omega))
+    have roomM : access m (base.element 1 18) 58 1 true = .ok () :=
+      (frame.confined.access_write _ baseOld 58 1).trans room
     cil_loop_call waHolds (s, base.element 1 18, layer, tree, type, keyPair, z + 1,
       position >>> (BitVec.toNat (z + 1 &&& 31) % 32)) at addressSite [climbFrame, sw, swr, sa, baseOld]
     case precondition.writeAddress =>
-      have roomM : access m (base.element 1 18) 58 1 true = .ok () :=
-        (frame.confined.access_write _ baseOld 58 1).trans room
       refine ⟨frame.wellFormed, frame.caller_valid formed sv, sw, swr, sa, by omega, fun i bound => ?_⟩
       simpa [Reference.element, Nat.add_assoc] using access_slice frame.wellFormed roomM i 1 (by omega) (by omega)
     have zz : (z * 18).toNat = 18 * z.toNat := by
@@ -149,6 +149,24 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
     · cil_loop_advance [climbFrame, sibCutM, sibStore, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth,
         nWritable, show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega, bit,
         cut40c, show 40 ≤ buffer.length by omega]
+      have nodeC : read called nodeAt 18 1 =
+          .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) :=
+        confined.read_apart frame.wellFormed nodeRead (fun entry member => by
+          simp only [List.mem_singleton] at member; subst member
+          simp only [Apart, Reference.element] at nodeApart ⊢; omega)
+      have roomC : access called (base.element 1 18) 58 1 true = .ok () :=
+        (confined.access_write _ (Nat.lt_of_lt_of_le baseOld frame.confined.grows) 58 1).trans roomM
+      have acc40 : access called (base.element 1 40) (climbNode P layer tree type keyPair position pathBytes z.toNat
+          start).length 1 true = .ok () := by
+        rw [read_length nodeC]
+        simpa [Reference.element, Nat.add_assoc] using access_slice calledFormed roomC 22 18 (by omega) (by omega)
+      obtain ⟨m1, w1⟩ := write_succeeds acc40
+      have copy1 := copy_step (body := climbBody) (pc := 40) (frame := climbFrame memory buffer path node home sib)
+        (slot := 4) rfl nvc nWidth nWritable nAddress nLong (by decide) (calledFrame.caller_valid formed sv40) sw40
+        swr40 sa40 (by omega) nodeC w1
+      have frame1 := calledFrame.write w1 ⟨(base.element 1 18, 1 * 58), by simp, by
+        simp [Within, Reference.element, read_length nodeC]; omega⟩ (by simpa [Reference.element] using baseOld)
+      cil_loop_advance [climbFrame, copy1, cut58c]
       trace_state
       sorry
     · cil_loop_advance [climbFrame, sibCutM, sibStore, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth,
