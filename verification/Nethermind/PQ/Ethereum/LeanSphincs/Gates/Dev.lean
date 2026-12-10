@@ -16,13 +16,12 @@ private theorem go_eq {α : Type} (n : Nat) : ∀ (xs : List α) (acc₁ : Array
     List.toChunks.go (n + 1) xs acc₁ acc₂ =
       acc₂.toList ++ (acc₁.toList ++ xs.take (n + 1 - acc₁.size)) :: blocks n (xs.drop (n + 1 - acc₁.size))
   | [], acc₁, acc₂, _, _ => by
-    simp [List.toChunks.go, blocks]
+    simp [List.toChunks.go]
   | x :: xs, acc₁, acc₂, pos, le => by
     rw [List.toChunks.go]
     by_cases full : acc₁.size = n + 1
     · simp only [full, beq_self_eq_true, ite_true]
       rw [go_eq n xs _ _ (by simp) (by simp)]
-      simp [full, blocks]
     · have notFull : (acc₁.size == n + 1) = false := by simpa using full
       simp only [notFull, Bool.false_eq_true, ite_false]
       rw [go_eq n xs _ _ (by simp) (by simp; omega)]
@@ -35,7 +34,7 @@ private theorem toChunks_eq_blocks {α : Type} (n : Nat) (xs : List α) : xs.toC
   | nil => simp [List.toChunks, blocks]
   | cons x xs =>
     simp only [List.toChunks]
-    rw [go_eq n xs _ _ (by simp) (by simp; omega)]
+    rw [go_eq n xs _ _ (by simp) (by simp)]
     simp [blocks]
 
 private theorem blocks_range {α : Type} (n : Nat) :
@@ -51,8 +50,12 @@ private theorem blocks_range {α : Type} (n : Nat) :
     simp only [List.map_cons, List.map_map, Nat.mul_zero, List.drop_zero, List.cons.injEq, true_and]
     apply List.map_congr_left
     intro i _
-    simp only [Function.comp_apply, Nat.mul_succ, Nat.add_comm _ (n + 1), List.drop_add, List.drop_succ_cons]
-    rw [List.drop_drop, Nat.add_comm]
+    simp only [Function.comp_apply, List.drop_drop, Nat.succ_eq_add_one]
+    have e : (n + 1) * (i + 1) = (n + (n + 1) * i) + 1 := by rw [Nat.mul_succ]; ac_rfl
+    have e' : (n + 1) * (i + 1) = ((n + 1) * i + n) + 1 := by rw [Nat.mul_succ]; ac_rfl
+    first
+      | rw [e, List.drop_succ_cons]
+      | rw [e', List.drop_succ_cons]
 
 private theorem bit_iff (position : BitVec 32) (z : Nat) :
     ((position >>> z) &&& 1#32 = 0#32) ↔ position.toNat / 2 ^ z % 2 = 0 := by
@@ -89,7 +92,6 @@ theorem climbNode_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64
       Nat.zero_add, List.foldlM_cons, List.foldlM_nil]
     show _ = th _ _ _
     rw [climbNode, climbStep]
-    simp only
     apply thBytes_eq
     have word2 : (BitVec.ofNat 32 (h + 1)).toNat = h + 1 := by
       rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
