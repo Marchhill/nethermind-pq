@@ -16,7 +16,9 @@
       "lake-manifest.json",
       "lean-toolchain",
       "Nethermind",
-      "Specs"
+      "Specs",
+      "interface",
+      "contracts"
     ]
   },
   "gates": [
@@ -100,6 +102,27 @@
       ],
       "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/WriteDigestInput.lean",
       "theorem": "LeanSphincsProof.WriteDigestInput.correctness"
+    },
+    {
+      "name": "Th-scalar",
+      "method": "LeanSphincsN18Core::Th(System.ReadOnlySpan`1<System.Byte>,int,System.Span`1<System.Byte>)",
+      "profiles": [
+        "scalar"
+      ],
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/Th.lean",
+      "theorem": "LeanSphincsProof.Th.correctness",
+      "imports": [
+        "contracts/Nethermind.PQ.leancil.contracts"
+      ],
+      "importImplementations": {
+        "Nethermind.PQ": "../src/Nethermind.PQ.Ethereum/bin/Release/net11.0/Nethermind.PQ.dll"
+      },
+      "importSha256": {
+        "Nethermind.PQ": "89047ab19d4387d261eee833cf047fb4d05c8d016e056dc9660041eeb3213d77"
+      },
+      "importInterfaceSha256": {
+        "Nethermind.PQ": "c841acc1ec70973e1dbec806b1b70c91a3a79a1238d4d9f747fabac47f27bd34"
+      }
     }
   ]
 }

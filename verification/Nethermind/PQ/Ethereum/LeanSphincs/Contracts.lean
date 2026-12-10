@@ -7,6 +7,7 @@ import CIL.Safety.SpanWrites
 import CIL.Safety.LoopCallerFacts
 import CIL.Safety.SpanViewLemmas
 import CIL.Safety.IndexedWriteLemmas
+import CIL.Safety.StackAllocationLemmas
 import Nethermind.PQ.Ethereum.LeanSphincs.Model
 
 /-!
@@ -247,15 +248,17 @@ def writeAddressContract : MethodContract (SpanView × Reference × CIL.W32 × C
   post := fun (_, base, layer, tree, type, keyPair, word2, word3) _ final _ =>
     Contents final base 1 (addressBytes layer tree type keyPair word2 word3)
 
-/-- `prove_write_address holds callee body wbeHolds` proves `holds : writeAddressContract.Holds Extracted.program callee`
-    for the gate's extraction, where `callee` and `body` are bound to `WriteAddress` and `wbeHolds` proves
-    `writeBigEndianContract` for the `WriteBigEndian` it calls. -/
-syntax "prove_write_address " ident ident ident ident : command
+/-- `prove_write_address holds callee body wbeHolds method` proves
+    `holds : writeAddressContract.Holds Extracted.program callee` for the gate's extraction, where `callee` and `body`
+    are bound to `WriteAddress`, `method` is its `Extracted` method and `wbeHolds` proves `writeBigEndianContract`
+    for the `WriteBigEndian` it calls. -/
+syntax "prove_write_address " ident ident ident ident ident : command
 
 open Lean Elab Command in
 set_option hygiene false in
 elab_rules : command
-  | `(prove_write_address $holds $callee $body $wbeHolds) => do
+  | `(prove_write_address $holds $callee $body $wbeHolds $method) => do
+    let methodLemma ← `(Lean.Parser.Tactic.simpLemma| $method:ident)
     elabCommand (← `(
       bind_entry waEntry (memory : Memory) (view : SpanView) (layer : CIL.W32) (tree : CIL.W64) (type keyPair word2 word3 : CIL.W32)
           (formed : memory.WellFormed) (valid : view.validate memory = .ok ())
@@ -275,10 +278,10 @@ elab_rules : command
           exact formed.form_bound (SpanView.validate_reference_valid valid (by simp at fits; omega))
         have setup := enter.setup
         obtain rfl : entered = memory := by
-          simp [enterFrame, writeAddressBody, Extracted.method0, makeLocals, makeParameterHomes, makeLocal, storeLocal,
+          simp [enterFrame, $methodLemma, makeLocals, makeParameterHomes, makeLocal, storeLocal,
             valid, width, writable, Value.hasUnspecified, checkedAt, Except.mapError, Bind.bind, Except.bind, Pure.pure,
             Except.pure, waEntry.frame] at setup
-          first | exact setup.2.symm | exact setup.symm | (trace_state; sorry)
+          first | exact setup.2.symm | exact setup.symm
         refine WP.enter (by rfl) (by
           simp [writeAddressContract, checkedValue, numericValue, valid, checkedAt, Except.mapError,
             Bind.bind, Except.bind, Pure.pure, Except.pure]) setup ?_
@@ -448,18 +451,18 @@ theorem BufferAt.across {size : Nat} {entered m after : Memory} {view : SpanView
     simpa only [SpanView.validate, liveAllocation, address, framed.allocations _ buffer.old] using valid
   · rw [framed.access_write _ (by simpa [Reference.element] using buffer.old)]; exact buffer.room more
 
-/-- `CopyTo` of a read-only byte span held in a local slot into a writable byte span writes the source bytes. -/
+/-- `CopyTo` of a byte span held in a local slot into a writable byte span writes the source bytes. -/
 theorem copy_step {body : CIL.Method} {pc : Nat} {frame : Frame} {m after : Memory} {dst src : SpanView} {slot : Nat}
-    {target s : Reference} {n : Nat} {bytes : List (BitVec 8)}
-    (found : frame.locals[slot]? = some (.span 1 false (some src)))
-    (srcValid : src.validate m = .ok ()) (srcWidth : src.width = 1) (srcReadOnly : src.writable = false)
+    {target s : Reference} {n : Nat} {bytes : List (BitVec 8)} {mode : Bool}
+    (found : frame.locals[slot]? = some (.span 1 mode (some src)))
+    (srcValid : src.validate m = .ok ()) (srcWidth : src.width = 1) (srcReadOnly : src.writable = mode)
     (srcAddress : src.reference = .address s) (length : src.length = n) (positive : 0 < n)
     (dstValid : dst.validate m = .ok ()) (dstWidth : dst.width = 1) (dstWritable : dst.writable = true)
     (dstAddress : dst.reference = .address target) (room : n ≤ dst.length)
     (loaded : read m s n 1 = .ok bytes) (written : write m target bytes 1 = .ok after) :
     modelStep (some (.memory (.spanCopy 1 false))) body pc frame [.bufferSpan dst, .spanHome slot] m =
       .ok (.next (pc + 1) [] frame after) := by
-  rw [step_copy_home 1 false dst src slot false [] found (by
+  rw [step_copy_home 1 false dst src slot mode [] found (by
     simp [loadLocal, srcValid, srcWidth, srcReadOnly, checkedAt, Except.mapError, Bind.bind, Except.bind, Pure.pure,
       Except.pure])]
   simp [spanCopyInstruction, srcValid, srcWidth, srcAddress, length, dstValid, dstWidth, dstWritable,
@@ -495,5 +498,110 @@ theorem prefix_valid {m : Memory} {ref : Reference} {n k : Nat}
   simp only at len w wr reference
   subst len w wr reference
   simpa using v
+
+/-- A Keccak-256 digest is 32 bytes. -/
+theorem keccak_length (bytes : List (BitVec 8)) : (keccakBytes bytes).length = 32 := by
+  simp [keccakBytes, leanSphincs.Keccak.digestBytes, leanSphincs.Keccak.wordBytes,
+    List.length_flatMap]
+  generalize leanSphincs.Keccak.keccak256 _ = d
+  rcases d with ⟨⟨l⟩, h⟩
+  simp only [List.size_toArray] at h
+  match l, h with
+  | [_, _, _, _], _ => rfl
+
+/-- `localloc` of `size` bytes succeeds within the stack limit, giving a fresh zeroed allocation the method may
+    write. -/
+theorem allocate_stack {m : Memory} {frame : Frame} {size : Nat} (formed : m.WellFormed) (positive : 0 < size)
+    (small : size ≤ 4096) (stack : frame.stackBytes + stackReservation size ≤ m.stackLimit)
+    (max : m.stackLimit ≤ maxDynamicStack) :
+    ∃ r result, allocateStack m frame size true = .ok (.address r,
+      { frame with owned := r.allocation :: frame.owned, stackBytes := frame.stackBytes + stackReservation size },
+      result) ∧ result.WellFormed ∧ r.allocation = m.nextIdentity ∧ r.offset = 0 ∧
+      MemoryBelow m.nextIdentity m result ∧ r.allocation < result.nextIdentity ∧
+      access result r size 1 true = .ok () := by
+  obtain ⟨r, a, home⟩ := allocateHome_succeeds m frame.activation size formed
+    (by simp [nativeLimit]; omega) (by decide : 0 < stackAlignment)
+  have ready := allocateHome_write_access _ _ _ _ _ home
+  have offset : r.offset = 0 := by
+    unfold allocateHome at home
+    cases ha : allocate m ⟨.frame frame.activation, ⟨size, stackAlignment, []⟩, true, [size]⟩ <;>
+      simp only [ha, checkedAt, Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure] at home
+    · cases home
+    · cases home; rfl
+  have aligned : AccessRequirements a r (List.replicate size (0 : BitVec 8)).length stackAlignment true
+      ⟨.frame frame.activation, ⟨size, stackAlignment, []⟩, true, [size]⟩ := by
+    simpa using { ready with aligned := ⟨by decide, by simp, by simp [offset]⟩ }
+  obtain ⟨result, written⟩ := write_succeeds aligned.access
+  have fresh := allocateHome_fresh _ _ _ _ _ home
+  refine ⟨r, result, ?_, write_preserves_wellFormed _ _ _ _ _ (allocateHome_preserves_wellFormed _ _ _ _ _ formed home)
+    written, fresh.2.1, offset, (allocateHome_preserves_caller_memory _ _ _ _ _ home).trans
+    (write_preserves_memory_below _ _ _ _ _ _ (Nat.le_of_eq fresh.2.1.symm) written), ?_, write_preserves_access written ready.access⟩
+  · unfold allocateStack
+    simp [home, checkedAt, Except.mapError, show ¬ size ≥ nativeLimit by simp [nativeLimit]; omega,
+      show ¬ m.stackLimit > maxDynamicStack by omega, show size ≠ 0 by omega, Bind.bind, Except.bind, Pure.pure,
+      Except.pure]
+    simp only [show ¬ (m.stackLimit < frame.stackBytes ∨ m.stackLimit - frame.stackBytes < stackReservation size)
+      by omega, ↓reduceIte, show List.replicate size 0#8 = List.replicate size (0 : BitVec 8) from rfl, written]
+  · rw [(write_views_nextIdentity written).2]; exact fresh.2.2
+
+/-- `Th(buffer, payload, output)`: for a read-only byte span whose first `40 + payload` bytes are `bytes` and a
+    writable byte span of at least 18 bytes, with room for its 32-byte `stackalloc`, writes the first 18 bytes of
+    `keccak256Bytes bytes` to `output` and no other caller memory. -/
+def thContract : MethodContract (SpanView × Reference × CIL.W32 × List (BitVec 8) × SpanView × Reference) Unit where
+  args := fun (buffer, _, payload, _, output, _) => [.bufferSpan buffer, .scalar (.i32 payload), .bufferSpan output]
+  results _ := []
+  pre := fun (buffer, source, payload, bytes, output, target) memory => memory.WellFormed ∧
+    buffer.validate memory = .ok () ∧ buffer.width = 1 ∧ buffer.writable = false ∧
+    buffer.reference = .address source ∧ bytes.length = 40 + payload.toNat ∧ bytes.length ≤ buffer.length ∧
+    read memory source bytes.length 1 = .ok bytes ∧
+    output.validate memory = .ok () ∧ output.width = 1 ∧ output.writable = true ∧
+    output.reference = .address target ∧ 18 ≤ output.length ∧ access memory target 18 1 true = .ok () ∧
+    stackReservation 32 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
+  footprint := fun (_, _, _, _, _, target) => [(target, 1 * 18)]
+  post := fun (_, _, _, bytes, _, target) _ final _ =>
+    read final target 18 1 = .ok ((keccakBytes bytes).take 18)
+
+/-- The arguments of a `Climb` call and the bytes its spans hold. -/
+structure ClimbCall where
+  buffer : SpanView
+  base : Reference
+  layer : CIL.W32
+  tree : CIL.W64
+  type : CIL.W32
+  keyPair : CIL.W32
+  position : CIL.W32
+  path : SpanView
+  pathAt : Reference
+  height : CIL.W32
+  node : SpanView
+  nodeAt : Reference
+  P : List (BitVec 8)
+  pathBytes : List (BitVec 8)
+  start : List (BitVec 8)
+
+/-- `Climb(buffer, layer, tree, type, keyPair, position, path, height, node)`: for a 76-byte buffer whose first 18
+    bytes are `P`, a path of `height ≤ 18` siblings and an 18-byte node apart from both, replaces the node by
+    `climbNode` of it, writing nothing but the node and bytes 18 to 75 of the buffer. -/
+def climbContract : MethodContract ClimbCall Unit where
+  args c := [.bufferSpan c.buffer, .scalar (.i32 c.layer), .scalar (.i64 c.tree), .scalar (.i32 c.type),
+    .scalar (.i32 c.keyPair), .scalar (.i32 c.position), .bufferSpan c.path, .scalar (.i32 c.height),
+    .bufferSpan c.node]
+  results _ := []
+  pre c memory := memory.WellFormed ∧
+    c.buffer.validate memory = .ok () ∧ c.buffer.width = 1 ∧ c.buffer.writable = true ∧
+    c.buffer.reference = .address c.base ∧ 76 ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
+    Writable memory (c.base.element 1 18) 1 0 58 ∧
+    c.path.validate memory = .ok () ∧ c.path.width = 1 ∧ c.path.writable = false ∧
+    c.path.reference = .address c.pathAt ∧ 18 * c.height.toNat ≤ c.path.length ∧
+    read memory c.pathAt (18 * c.height.toNat) 1 = .ok c.pathBytes ∧
+    c.node.validate memory = .ok () ∧ c.node.width = 1 ∧ c.node.writable = true ∧
+    c.node.reference = .address c.nodeAt ∧ 18 ≤ c.node.length ∧ read memory c.nodeAt 18 1 = .ok c.start ∧
+    access memory c.nodeAt 18 1 true = .ok () ∧
+    c.height.toNat ≤ 18 ∧ Apart c.nodeAt 18 (c.base, 76) ∧ Apart c.pathAt (18 * c.height.toNat) (c.base, 76) ∧
+    Apart c.pathAt (18 * c.height.toNat) (c.nodeAt, 18) ∧
+    stackReservation 32 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
+  footprint c := [(c.base.element 1 18, 1 * 58), (c.nodeAt, 1 * 18)]
+  post c _ final _ := read final c.nodeAt 18 1 =
+    .ok (climbNode c.P c.layer c.tree c.type c.keyPair c.position c.pathBytes c.height.toNat c.start)
 
 end LeanSphincsProof

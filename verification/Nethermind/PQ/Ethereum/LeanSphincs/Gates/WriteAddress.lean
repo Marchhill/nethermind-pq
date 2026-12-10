@@ -12,7 +12,7 @@ bind_callee writeBigEndian writeBigEndianBody :=
 prove_write_big_endian writeBigEndian_holds writeBigEndian writeBigEndianBody
 
 -- `WriteAddress` meets `writeAddressContract`, composing its four calls through `writeBigEndianContract`.
-prove_write_address correctness writeAddress writeAddressBody writeBigEndian_holds
+prove_write_address correctness writeAddress writeAddressBody writeBigEndian_holds Extracted.method0
 
 #print axioms correctness
 

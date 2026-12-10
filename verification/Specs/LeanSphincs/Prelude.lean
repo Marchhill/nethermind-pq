@@ -6,7 +6,7 @@ on Mathlib and VCVio (Lean 4.36). This project builds on LeanCIL's Lean 4.35 wit
 the three things the vendored files use from them, each defined as upstream defines it:
 
 * `ℕ`, Mathlib's notation for `Nat` (`Mathlib/Data/Nat/Notation.lean`);
-* `List.toChunks`, Mathlib's (`Mathlib/Data/List/Defs.lean`, Apache-2.0);
+* `List.toChunks`, Batteries' at b4b25a3, which this pin's Mathlib uses (`Batteries/Data/List/Basic.lean`, Apache-2.0);
 * `leanSphincs.Model.KeccakState`, the state of the permutation (`formal/Model/RandomPermutationModel.lean`).
 -/
 
@@ -14,25 +14,32 @@ notation "ℕ" => Nat
 
 namespace List
 
-/-- Auxiliary of `toChunks`: `toChunksAux n xs i` is the first chunk of `xs` of length `i` and the chunks of length
-`n + 1` after it. -/
-def toChunksAux {α : Type _} (n : Nat) : List α → Nat → List α × List (List α)
-  | [], _ => ([], [])
-  | x :: xs, 0 =>
-    let (l, L) := toChunksAux n xs n
-    ([], (x :: l) :: L)
-  | x :: xs, i + 1 =>
-    let (l, L) := toChunksAux n xs i
-    (x :: l, L)
-
-/-- `xs.toChunks n` splits `xs` into chunks of length `n`, the last one shorter if need be; `toChunks 0` gives the
-whole list as one chunk. -/
-def toChunks {α : Type _} : Nat → List α → List (List α)
+/--
+`xs.toChunks n` splits the list into sublists of size at most `n`,
+such that `(xs.toChunks n).join = xs`.
+```
+[1, 2, 3, 4, 5, 6, 7, 8].toChunks 10 = [[1, 2, 3, 4, 5, 6, 7, 8]]
+[1, 2, 3, 4, 5, 6, 7, 8].toChunks 3 = [[1, 2, 3], [4, 5, 6], [7, 8]]
+[1, 2, 3, 4, 5, 6, 7, 8].toChunks 2 = [[1, 2], [3, 4], [5, 6], [7, 8]]
+[1, 2, 3, 4, 5, 6, 7, 8].toChunks 0 = [[1, 2, 3, 4, 5, 6, 7, 8]]
+```
+-/
+def toChunks {α} : Nat → List α → List (List α)
   | _, [] => []
   | 0, xs => [xs]
-  | n + 1, x :: xs =>
-    let (l, L) := toChunksAux n xs n
-    (x :: l) :: L
+  | n, x :: xs =>
+    let rec
+    /-- Auxliary definition used to define `toChunks`.
+    `toChunks.go xs acc₁ acc₂` pushes elements into `acc₁` until it reaches size `n`,
+    then it pushes the resulting list to `acc₂` and continues until `xs` is exhausted. -/
+    go : List α → Array α → Array (List α) → List (List α)
+    | [], acc₁, acc₂ => acc₂.push acc₁.toList |>.toList
+    | x :: xs, acc₁, acc₂ =>
+      if acc₁.size == n then
+        go xs ((Array.mkEmpty n).push x) (acc₂.push acc₁.toList)
+      else
+        go xs (acc₁.push x) acc₂
+    go xs #[x] #[]
 
 end List
 

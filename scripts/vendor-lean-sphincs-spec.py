@@ -32,12 +32,22 @@ def edit(text, old, new):
     return text.replace(old, new, 1)
 
 
-def vendor(source, target, edits):
-    text = open(os.path.join(UPSTREAM, "formal", source)).read()
+def read(path):
+    with open(path, encoding="utf-8") as file:
+        return file.read()
+
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+
+
+def vendor(source, target, edits, directory=TARGET):
+    text = read(os.path.join(UPSTREAM, "formal", source))
     for old, new in edits:
         text = edit(text, old, new)
     header = f"-- Vendored from ethereum/lean-sphincs formal/{source} by scripts/vendor-lean-sphincs-spec.py.\n"
-    open(os.path.join(TARGET, target), "w").write(header + text)
+    write(os.path.join(directory, target), header + text)
 
 
 SECTION = ("@[expose] public section\n\n", "")
@@ -63,26 +73,18 @@ vendor("Scheme/Spec.lean", "Spec.lean", [
 ])
 # `scheme` and its section header are the end of Spec.lean; drop them.
 path = os.path.join(TARGET, "Spec.lean")
-text = open(path).read()
+text = read(path)
 cut = text.index("/-! ### The scheme in the model -/")
-open(path, "w").write(text[:cut] + "end leanSphincs.Spec\n")
+write(path, text[:cut] + "end leanSphincs.Spec\n")
 
 TESTS = os.path.join(HERE, "..", "verification", "SpecTests")
 os.makedirs(TESTS, exist_ok=True)
 
 
-def vendor_test(source, target, edits):
-    text = open(os.path.join(UPSTREAM, "formal", source)).read()
-    for old, new in edits:
-        text = edit(text, old, new)
-    header = f"-- Vendored from ethereum/lean-sphincs formal/{source} by scripts/vendor-lean-sphincs-spec.py.\n"
-    open(os.path.join(TESTS, target), "w").write(header + text)
-
-
-vendor_test("Tests/Vectors.lean", "Vectors.lean", [
+vendor("Tests/Vectors.lean", "Vectors.lean", [
     ("import Scheme.Keccak\nimport Scheme.Shake\n", "import Specs.LeanSphincs.Shake\n"),
-])
-vendor_test("Tests/Spec.lean", "Spec.lean", [
+], TESTS)
+vendor("Tests/Spec.lean", "Spec.lean", [
     ("import Tests.Vectors\nimport Scheme.Spec\n", "import SpecTests.Vectors\nimport Specs.LeanSphincs.Spec\n"),
     ("open leanSphincs leanSphincs.Spec leanSphincs.Model OracleComp OracleSpec\n",
      "open leanSphincs leanSphincs.Spec leanSphincs.Model\n"),
@@ -97,4 +99,4 @@ def run {α : Type} (x : Perm α) : α := Id.run (simulateQ keccakF x)
 """, """/-- A computation of the scheme, run over Keccak-f[1600]: `Perm` is `Id` here. -/
 def run {α : Type} (x : Perm α) : α := Id.run x
 """),
-])
+], TESTS)

@@ -17,7 +17,10 @@ One Lake project, one LeanCIL pin and one `gates.json`.
   function of words it computes, `Refinement.lean` proves those functions equal to the specification's, and
   `Gates/` proves each compiled method computes its function. A gate extracts its method with the methods it calls,
   so `Contracts.lean` states each callee's contract once, with a command that proves it in every gate that needs it. Gate proofs import the extracted program, so
-  `leancil gates` checks them and `lake build` does not.
+  `leancil gates` checks them and `lake build` does not; so is `Hashing.lean`, which imports the `Keccak256` interface.
+- `interface/` is the interface of the assumed `Keccak256` contract, a Lake project of its own, and `contracts/` the
+  contract it exports.
+- `Audit.lean` checks the axioms of everything `lake build` builds.
 - `artifacts/gates/<gate>` is LeanCIL's output.
 
 ## What is proved
@@ -30,27 +33,37 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 | `PositionLeaf(uint, int)` | `PositionLeaf-scalar`: returns `positionLeaf` | `position_eq` |
 | `WriteBigEndian(Span<byte>, ulong, int)` | `WriteBigEndian-scalar`: `writeBigEndianContract`, writes `bigEndian` to the first `width ≤ 8` bytes, nothing else | `bigEndian_eq`: the bytes are `be` |
 | `WriteAddress(Span<byte>, int, ulong, int, uint, uint, uint)` | `WriteAddress-scalar`: `writeAddressContract`, writes `addressBytes` to the first 22 bytes, nothing else, through four calls to `WriteBigEndian` | `addressBytes_eq`: the bytes are `adrs` |
-| `Digits(ReadOnlySpan<byte>, Span<int>)` | `Digits-scalar`: writes `digitList` to the first 36 ints of a span apart from the hash, returns their sum | `digit_eq`: of a 32-byte hash, the digits `digits` takes |
-| `WriteDigestInput(Span<byte>, ReadOnlySpan<byte> ×4)` | `WriteDigestInput-scalar`: writes `digestInputBytes` (`r ‖ P ‖ root ‖ 0x00 ‖ 0x28 ‖ Context ‖ message`) to the first 132 bytes of a span apart from its inputs, nothing else | `digestInputBytes_eq`: the bytes are what `digest` hashes |
-| `SplitDigest(ReadOnlySpan<byte>, Span<int>)` | `SplitDigest-scalar`: writes `forsIndices` to the first 16 ints of a span apart from the hash, returns `leafIndex` | `forsIndex_eq`, `leafIndex_eq`: of a 32-byte hash, the indices `digest` takes |
+| `Digits(ReadOnlySpan<byte>, Span<int>)` | `Digits-scalar`: writes `digitList` to the first 36 ints of a span apart from the hash, returns their sum | `digit_eq`: of a 32-byte hash, the digits `digits` takes; `digitList_eq_digits`: the 36 digits are `digits` |
+| `WriteDigestInput(Span<byte>, ReadOnlySpan<byte> ×4)` | `WriteDigestInput-scalar`: writes `digestInputBytes` (`r ‖ P ‖ root ‖ 0x00 ‖ 0x28 ‖ Context ‖ message`) to the first 132 bytes of a span apart from its inputs, nothing else | `digestInputBytes_eq`: the bytes are what `digest` hashes; `digest_eq_split`: with `SplitDigest`, the pair is `digest`'s |
+| `SplitDigest(ReadOnlySpan<byte>, Span<int>)` | `SplitDigest-scalar`: writes `forsIndices` to the first 16 ints of a span apart from the hash, returns `leafIndex` | `forsIndex_eq`, `leafIndex_eq`: of a 32-byte hash, the indices `digest` takes; `digest_eq_split` |
+| `Th(ReadOnlySpan<byte>, int, Span<byte>)` | `Th-scalar`: `thContract`, writes the first 18 bytes of `keccakBytes` of the span's first `40 + payload` bytes to a span apart from it, nothing else, given `Keccak256`'s assumed contract | `thBytes_eq`: of `P ‖ address ‖ x`, the bytes are `th` |
+
+`Th` and the methods above it hash with `Nethermind.PQ.Hashing.Keccak.Keccak256`, which is not proved.
+`interface/exports.json` exports its contract (`interface/NethermindPQ/Hashing/Contracts.lean`) as an assumption,
+that it computes Keccak-256, to `contracts/Nethermind.PQ.leancil.contracts`, and their gates import it. Those gates
+hold given that assumption. An interface cannot share a module with the proofs that import it, so the interface states
+Keccak-256 with its own copy of the specification's definitions, and `keccak256Bytes_eq` (`Hashing.lean`) proves the
+two equal. Its modules are under `NethermindPQ`, not `Nethermind`, because a gate's workspace puts them first on Lean's
+search path, where a `Nethermind` directory would hide the proof modules. To re-export after the assembly or the interface changes, run `leancil export-contracts exports.json --output
+../contracts/Nethermind.PQ.leancil.contracts` in `interface/` and update the interface digest in `gates.json`.
 
 Each gate takes about 10 to 60 seconds once LeanCIL's library is built. Its axioms are `propext` and `Quot.sound`,
-with `Classical.choice` for the gates over spans. The refinement theorems use at most `propext`, `Classical.choice` and `Quot.sound`.
+with `Classical.choice` for the gates over spans. `Audit.lean` fails `lake build` if any declaration of the
+specification, `Model`, `Contracts` or `Refinement` depends on an axiom other than `propext`, `Classical.choice` and
+`Quot.sound`, `sorryAx` included.
 
 ## Not yet proved
 
-The methods that hash: `Th`, `Climb`, `ForsPublicKey`, `WotsPublicKey` and `Verify`. They call
-`Nethermind.PQ.Hashing.Keccak.Keccak256` in the other assembly, which their gates will import as an assumed contract that
-it computes the specification's `keccak256` (`Specs/LeanSphincs/Keccak.lean`), through LeanCIL's assumed contracts of
-managed methods (NethermindEth/LeanCIL#799). `Verify` also compares the root with `MemoryExtensions.SequenceEqual`,
+`Climb`, `ForsPublicKey`, `WotsPublicKey` and `Verify`. `Verify` also compares the root with `MemoryExtensions.SequenceEqual`,
 modelled by NethermindEth/LeanCIL#800. `Position`, which the signer calls, returns the pair of `PositionTree` and
 `PositionLeaf` through out parameters and is not proved.
 
 ## Pins
 
-- LeanCIL `d6bbbe7558e5858954e0eada72e917c3c9048f3b` (Lean 4.35.0, .NET SDK 11), the head of the branch
-  `integration/nethermind-pq-leansphincs`: LeanCIL `main` with the open NethermindEth/LeanCIL#763, #764 and #799
-  (contract imports and assumed contracts, for `Keccak256`) and #800 (`SequenceEqual`) merged in. The pin moves to
+- LeanCIL `bf6720a8ae6bf1dec1d21e3ee5e162a87d783801` (Lean 4.35.0, .NET SDK 11), the head of the branch
+  `integration/nethermind-pq-leansphincs`: LeanCIL `main` with the open NethermindEth/LeanCIL#763, #764, #799, #809 and
+  #810 (contract imports and assumed contracts, for `Keccak256`), #800 (`SequenceEqual`) and #811 (calls preserve the
+  stack limit) merged in. The pin moves to
   `main` once those merge.
 - ethereum/lean-sphincs `164608f`.
 
@@ -59,7 +72,8 @@ modelled by NethermindEth/LeanCIL#800. `Position`, which the signer calls, retur
 Install elan, the .NET SDK of `global.json` and the `leancil` tool built from the pinned revision.
 
 ```bash
-dotnet build src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj -c Release -f net11.0
+dotnet build src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj -c Release -f net11.0 \
+  -p:ContinuousIntegrationBuild=true -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=none
 
 cd verification
 lake build

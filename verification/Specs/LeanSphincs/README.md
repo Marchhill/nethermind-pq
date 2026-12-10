@@ -13,8 +13,9 @@ Lean 4.35 without either, so `scripts/vendor-lean-sphincs-spec.py` makes these e
 - `Prelude.lean` supplies what the files use from Mathlib and the model: the notation `ℕ`, `List.toChunks` and
   `KeccakState`, each defined as upstream defines it.
 
-The known answers of `formal/Tests/` are vendored the same way into `../../SpecTests/`, so the build checks that the
-adapted specification still signs and verifies the official vectors.
+The known answers of `formal/Tests/` are vendored the same way into `../../SpecTests/`, so the build checks the adapted
+specification against the official vectors: it accepts the published signatures, rejects altered ones and reproduces
+single signing and key-generation steps. No vector signs a message or generates a key end to end.
 
 To move to another commit, run `scripts/vendor-lean-sphincs-spec.py <lean-sphincs checkout>` and update the pin here
 and in `../../README.md`.

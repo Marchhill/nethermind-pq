@@ -230,9 +230,63 @@ theorem digestInputBytes_eq (rs ps os ms : List (BitVec 8)) :
   simp only [digestInputBytes, List.map_append, context, FRAME, List.append_assoc]
   rfl
 
+/-- The 18 bytes `Th` writes for the bytes `P ‖ address ‖ x` are `th P address x`. -/
+theorem thBytes_eq (bytes : List (BitVec 8)) (P address x : Bytes)
+    (input : bytes.map (·.toNat.toUInt8) = P ++ address ++ x) :
+    ((keccakBytes bytes).take 18).map (·.toNat.toUInt8) = th P address x := by
+  have byte (b : UInt8) : (BitVec.ofNat 8 b.toNat).toNat.toUInt8 = b := by
+    apply UInt8.toNat.inj
+    simp [Nat.mod_eq_of_lt b.toNat_lt]
+  simp only [keccakBytes, List.map_take, List.map_map, Function.comp_def, byte,
+    List.map_id', input, th, keccak256, N]
+  rfl
+
+/-- The digits `Digits` writes for the hash `bytes` of a WOTS chain input are `digits` of that input.
+    Corollary of `digit_eq` contributed by flcl42 in review. -/
+theorem digitList_eq_digits (P M counter : Bytes) (layer tree leaf : Nat)
+    (bytes : List (BitVec 8)) (long : bytes.length = 32)
+    (hashed : keccak256 (P ++ adrs layer tree ENCODING leaf ++ M ++ counter) =
+      bytes.map (·.toNat.toUInt8)) :
+    (digitList bytes V).map (·.toNat) = digits P layer tree leaf M counter := by
+  change _ = (List.range V).map (fun i =>
+    toNat (keccak256 (P ++ adrs layer tree ENCODING leaf ++ M ++ counter)) /
+      2 ^ (256 - 4 * (i + 1)) % 16)
+  rw [hashed, digitList, List.map_map]
+  apply List.map_congr_left
+  intro i inside
+  have bound : i < 64 := by simp only [List.mem_range, V] at inside; omega
+  exact digit_eq bytes long i bound
+
+/-- The leaf index and FORS indices `SplitDigest` takes from the hash `bytes` of the input `WriteDigestInput` writes
+    are the pair `digest` returns. Corollary of `leafIndex_eq`, `forsIndex_eq` and `digestInputBytes_eq` contributed
+    by flcl42 in review. -/
+theorem digest_eq_split (rs ps os ms bytes : List (BitVec 8)) (long : bytes.length = 32)
+    (hashed : keccak256 ((digestInputBytes rs ps os ms).map (·.toNat.toUInt8)) =
+      bytes.map (·.toNat.toUInt8)) :
+    ((leafIndex bytes).toNat, (forsIndices bytes K).map (·.toNat)) =
+      digest (rs.map (·.toNat.toUInt8)) (ps.map (·.toNat.toUInt8))
+        (os.map (·.toNat.toUInt8)) (ms.map (·.toNat.toUInt8)) := by
+  rw [digestInputBytes_eq] at hashed
+  unfold digest
+  change _ = (let d := keccak256 (rs.map (·.toNat.toUInt8) ++ ps.map (·.toNat.toUInt8) ++
+    os.map (·.toNat.toUInt8) ++ FRAME ++ ms.map (·.toNat.toUInt8));
+    (toNat ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5,
+      (List.range K).map (fun c => toNat (d.take 20) / 2 ^ (160 - A * (c + 1)) % 2 ^ A)))
+  rw [hashed]
+  apply Prod.ext
+  · exact leafIndex_eq bytes long
+  · dsimp only
+    rw [forsIndices, List.map_map]
+    apply List.map_congr_left
+    intro c inside
+    exact forsIndex_eq bytes long c (by simpa [K] using inside)
+
 #print axioms forsIndex_eq
 #print axioms leafIndex_eq
 #print axioms addressBytes_eq
 #print axioms digestInputBytes_eq
+#print axioms thBytes_eq
+#print axioms digitList_eq_digits
+#print axioms digest_eq_split
 
 end LeanSphincsProof

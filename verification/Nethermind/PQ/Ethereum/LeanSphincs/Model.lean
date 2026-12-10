@@ -1,3 +1,5 @@
+import Specs.LeanSphincs.Keccak
+
 /-!
 # `LeanSphincsN18Core`, as words
 
@@ -69,5 +71,25 @@ def contextBytes : List (BitVec 8) :=
 /-- `WriteDigestInput`: `r ‖ P ‖ root ‖ 0x00 ‖ 0x28 ‖ Context ‖ message`, the 132 bytes the digest hashes. -/
 def digestInputBytes (rs ps os ms : List (BitVec 8)) : List (BitVec 8) :=
   rs ++ ps ++ os ++ [0#8, 40#8] ++ contextBytes ++ ms
+
+/-- The 32 bytes of the Keccak-256 digest of `bytes`, as the specification computes it. -/
+def keccakBytes (bytes : List (BitVec 8)) : List (BitVec 8) :=
+  (leanSphincs.Keccak.digestBytes (leanSphincs.Keccak.keccak256 (bytes.map (·.toNat.toUInt8)))).map
+    (BitVec.ofNat 8 ·.toNat)
+
+/-- The node `Climb` computes at height `z + 1` from `node` at height `z`: `Th` of the address of height `z + 1`
+    and the two children, `node` on the left when bit `z` of `position` is clear. -/
+def climbStep (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type keyPair position : BitVec 32)
+    (path : List (BitVec 8)) (z : Nat) (node : List (BitVec 8)) : List (BitVec 8) :=
+  let sibling := (path.drop (18 * z)).take 18
+  let children := if (position >>> z) &&& 1#32 = 0#32 then node ++ sibling else sibling ++ node
+  (keccakBytes
+    (P ++ addressBytes layer tree type keyPair (BitVec.ofNat 32 (z + 1)) (position >>> (z + 1)) ++ children)).take 18
+
+/-- The node `Climb` holds after `height` steps from `node`. -/
+def climbNode (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type keyPair position : BitVec 32)
+    (path : List (BitVec 8)) : Nat → List (BitVec 8) → List (BitVec 8)
+  | 0, node => node
+  | z + 1, node => climbStep P layer tree type keyPair position path z (climbNode P layer tree type keyPair position path z node)
 
 end LeanSphincsProof

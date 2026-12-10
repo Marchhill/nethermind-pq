@@ -1,11 +1,11 @@
 name = "verification"
 version = "0.1.0"
-defaultTargets = ["Specs", "SpecTests", "Nethermind"]
+defaultTargets = ["Specs", "SpecTests", "Nethermind", "Audit"]
 
 [[require]]
 name = "leancil"
 git = "https://github.com/NethermindEth/LeanCIL.git"
-rev = "d6bbbe7558e5858954e0eada72e917c3c9048f3b"
+rev = "bf6720a8ae6bf1dec1d21e3ee5e162a87d783801"
 
 # ethereum/lean-sphincs's specification, vendored by scripts/vendor-lean-sphincs-spec.py (see Specs/LeanSphincs/).
 [[lean_lib]]
@@ -27,3 +27,15 @@ globs = [
   "Nethermind.PQ.Ethereum.LeanSphincs.Contracts",
   "Nethermind.PQ.Ethereum.LeanSphincs.Refinement",
 ]
+
+# Gate support that imports the `Keccak256` interface, which only a gate's workspace holds: not a default target.
+[[lean_lib]]
+name = "GateSupport"
+globs = ["Nethermind.PQ.Ethereum.LeanSphincs.Hashing"]
+
+# Fails the build if a declaration of the specification or of the library above depends on `sorryAx` or on an axiom
+# other than `propext`, `Classical.choice` and `Quot.sound`.
+[[lean_lib]]
+name = "Audit"
+globs = ["Audit", "Audit.+"]
+leanOptions = { warningAsError = true }
