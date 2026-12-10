@@ -59,8 +59,8 @@ private theorem apart_inside {r b : Reference} {w s n total : Nat} (apart : Apar
     (fits : s + n ≤ total) : Apart r w (b.element 1 s, n) := by
   rcases apart with h | h | h
   · exact Or.inl (by simpa [Reference.element] using h)
-  · exact Or.inr (Or.inl (by simp only [Reference.element]; omega))
-  · exact Or.inr (Or.inr (by simp only [Reference.element]; omega))
+  · exact Or.inr (Or.inl (by dsimp only at h ⊢; simp only [Reference.element]; omega))
+  · exact Or.inr (Or.inr (by dsimp only at h ⊢; simp only [Reference.element]; omega))
 
 private theorem apart_at {r b : Reference} {w total : Nat} (apart : Apart r w (b, total)) :
     Apart r w (b.element 1 0, total) := by
@@ -204,10 +204,18 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         (frame1.confined.read_apart formed sibRead sibApart) w2
       have frame2 := frame1.write w2 ⟨(base.element 1 18, 1 * 58), by simp, by
         simp [Within, Reference.element, sibLength'] <;> omega⟩ (by simpa [Reference.element] using baseOld)
+      have bv2 := frame2.caller_valid formed valid
+      have readOnlyStep : modelStep (some (.memory .spanReadOnly)) climbBody 58
+          (climbFrame memory buffer path node home sib) [.bufferSpan buffer] m2 =
+          .ok (.next 59 [.bufferSpan buffer.asReadOnly] (climbFrame memory buffer path node home sib) m2) := by
+        rw [modelStep_memory]
+        simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
+          Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, bv2, checkedAt,
+          Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
       cil_loop_advance [climbFrame, sibCutM, sibStore, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth,
         nWritable, show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega, bit,
         cut40c, cut58c, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega, copy1, copy2,
-        frame2.caller_valid formed valid, frame2]
+        readOnlyStep]
       trace_state
       sorry
     · sorry
