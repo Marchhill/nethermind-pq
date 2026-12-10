@@ -672,6 +672,8 @@ theorem storeLocal_bytes_keeps {m result : Memory} {kind : CIL.LocalKind} {home 
     | solve | exact ⟨write_preserves_disjoint_read (checkedAt_ok (by assumption)) readable (Or.inl apart),
         write_preserves_access (checkedAt_ok (by assumption)) ready⟩
     | contradiction
+    | cases ‹LocalSlot.bytes kind home = LocalSlot.bytes _ _›
+    | cases ‹Value.scalar (CIL.Value.i32 v) = Value.scalar _›
     | cases stored
     | split at stored
     | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at stored
