@@ -638,26 +638,42 @@ def forsContract : MethodContract ForsCall Unit where
     c.key.validate memory = .ok () ∧ c.key.width = 1 ∧ c.key.writable = true ∧
     c.key.reference = .address c.keyAt ∧ c.key.length = 18 ∧ access memory c.keyAt 18 1 true = .ok () ∧
     Apart c.keyAt 18 (c.base, 328) ∧ Apart c.openingAt 3168 (c.base, 328) ∧ Apart c.openingAt 3168 (c.keyAt, 18) ∧
-    (∀ entry ∈ [(c.base, 328), (c.keyAt, 18)], SpanApart c.indices entry) ∧
+    (∀ entry ∈ [(c.base.element 1 18, 1 * 310), (c.keyAt, 1 * 18)], SpanApart c.indices entry) ∧
     stackReservation 288 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
   footprint c := [(c.base.element 1 18, 1 * 310), (c.keyAt, 1 * 18)]
   post c _ final _ := read final c.keyAt 18 1 = .ok (forsKey c.P c.tree c.leaf c.idx c.openingBytes)
 
-/-- A call confined to storage the loop's frame allocated, above the caller's watermark and in no byte home of the
-    frame, keeps the frame facts. -/
-theorem LoopFrame.after_owned {footprint called : List (Reference × Nat)} {caller current after : Memory}
+/-- A call confined to the frame's footprint and to storage the loop's frame allocated, above the caller's watermark
+    and in no byte home of the frame, keeps the frame facts. -/
+theorem LoopFrame.after_owned {footprint called fresh : List (Reference × Nat)} {caller current after : Memory}
     {kinds : List CIL.LocalKind} {slots : List LocalSlot} {known : Nat → Option CIL.Value}
     (frame : LoopFrame footprint caller current kinds slots known)
     (framed : Confined called current after) (formed : after.WellFormed)
-    (fresh : ∀ entry ∈ called, caller.nextIdentity ≤ entry.1.allocation)
+    (covered : ∀ entry ∈ called, ∃ outer ∈ fresh ++ footprint, Within entry outer)
+    (young : ∀ entry ∈ fresh, caller.nextIdentity ≤ entry.1.allocation)
     (apart : ∀ (index : Nat) (kind : CIL.LocalKind) (home : Reference), slots[index]? = some (.bytes kind home) →
       ∀ entry ∈ called, home.allocation ≠ entry.1.allocation) :
     LoopFrame footprint caller after kinds slots known :=
-  ⟨((frame.confined.widen (large := called ++ footprint) fun _ member => List.mem_append_right _ member).trans
-      (framed.widen_within fun entry member =>
-        ⟨entry, List.mem_append_left _ member, rfl, Nat.le_refl _, Nat.le_refl _⟩)).forget_fresh fresh,
+  ⟨((frame.confined.widen (large := fresh ++ footprint) fun _ member => List.mem_append_right _ member).trans
+      (framed.widen_within covered)).forget_fresh young,
     formed, frame.homes.after_confined framed frame.wellFormed,
     frame.snapshots.after_confined framed frame.wellFormed fun index _ kind home _ slot entry member =>
       Or.inl (apart index kind home slot entry member)⟩
+
+/-- Storing a 32-bit number to a byte home keeps the reads and the access of storage in another allocation. -/
+theorem storeLocal_bytes_keeps {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.W32}
+    {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar (.i32 v)) = .ok (final, result))
+    {r : Reference} (apart : r.allocation ≠ home.allocation) {n w : Nat} {bytes : List (BitVec 8)}
+    (readable : read m r n 1 = .ok bytes) (ready : access m r w 1 true = .ok ()) :
+    read result r n 1 = .ok bytes ∧ access result r w 1 true = .ok () := by
+  unfold storeLocal at stored
+  repeat' first
+    | exact ⟨readable, ready⟩
+    | solve | exact ⟨write_preserves_disjoint_read (checkedAt_ok (by assumption)) readable (Or.inl apart),
+        write_preserves_access (checkedAt_ok (by assumption)) ready⟩
+    | contradiction
+    | cases stored
+    | split at stored
+    | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at stored
 
 end LeanSphincsProof
