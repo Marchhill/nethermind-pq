@@ -107,7 +107,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
   refine invoke_loop_induction found ?_ enter.setup
       (forsHeader memory buffer indices opening base keyAt roots home1 home2)
       (fun s => s.values.1.toNat ≤ 16 ∧ s.memory.stackLimit = memory.stackLimit ∧
-        read s.memory roots (18 * s.values.1.toNat) 1 = .ok (forsRoots P tree leaf idx openingBytes s.values.1.toNat) ∧
+        (s.values.1.toNat = 0 ∨
+          read s.memory roots (18 * s.values.1.toNat) 1 = .ok (forsRoots P tree leaf idx openingBytes s.values.1.toNat)) ∧
         access s.memory roots 288 1 true = .ok ())
       (fun s => 16 - s.values.1.toNat) (fun first => ?_) ?_
   · cil_checked_side [valid, iValid, oValid, kValid]
@@ -124,8 +125,55 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
         (⟨.null, 0, 1, true⟩ : SpanView), (⟨.null, 0, 1, false⟩ : SpanView))
       [initTrue, allocated, rootsValid, rootsStore, forsFrame]
     case invariant =>
-      sorry
+      dsimp only
+      exact ⟨by decide, (storeLocal_stackLimit storing).trans ((allocateStack_stackLimit allocated).trans
+        frameSetup.stackLimit), Or.inl rfl, storeLocal_bytes_access storing rootsRoom⟩
   rintro ⟨⟨c, position, part, root, tmp⟩, m, frame⟩ ⟨bounded, limit, rootsRead, rootsAccess⟩ recurse
-  sorry
+  dsimp only at bounded limit rootsRead rootsAccess
+  have homeBounds : ∀ id ∈ [home1.allocation, home2.allocation],
+      memory.nextIdentity ≤ id ∧ id < entered.nextIdentity := fun id member =>
+    frameSetup.fresh.2 id (by simpa [forsEntry.frame] using member)
+  have h1 := homeBounds _ (by simp)
+  have h2 := homeBounds home2.allocation (by simp)
+  have baseOld : base.allocation < memory.nextIdentity := by
+    obtain ⟨reference, length, w, mode⟩ := buffer
+    simp only at address
+    subst address
+    exact formed.form_bound (SpanView.validate_reference_valid valid (by simp at long; omega))
+  have keyOld : keyAt.allocation < memory.nextIdentity := formed.access_bound kAccess
+  have openingOld : openingAt.allocation < memory.nextIdentity := formed.access_bound (read_access oRead)
+  have rootsNew : entered.nextIdentity = roots.allocation := fresh.symm
+  have enteredGrows : memory.nextIdentity ≤ entered.nextIdentity := by omega
+  have rootsOld : roots.allocation < m.nextIdentity := frame.wellFormed.access_bound rootsAccess
+  have rootsValidM : SpanView.validate ⟨.address roots, 288, 1, true⟩ m = .ok () :=
+    SpanView.validate_of_access frame.wellFormed (by simpa using rootsAccess) (by decide) (by decide)
+  have small : (16 : W32).toNat < 2 ^ 31 := by decide
+  by_cases go : c.toNat < 16
+  · have bv := frame.caller_valid formed valid
+    have iv := frame.caller_valid formed iValid
+    have ov := frame.caller_valid formed oValid
+    have iChecked := CheckedSpan.within ⟨iValid, iReadOnly, iContents⟩ formed frame indicesApart
+    obtain ⟨v, found⟩ : ∃ v, idx[c.toNat]? = some v := ⟨idx[c.toNat], List.getElem?_eq_getElem (by omega)⟩
+    obtain ⟨element, elementAt, loaded⟩ := iChecked.contents.load iv (by decide) found
+    obtain ⟨part', partCut, partLength, partWidth, partWritable⟩ :=
+      SpanView.slice_succeeds opening memory (c * 11 * 18).toNat 198 oValid (by
+        rw [BitVec.toNat_mul, BitVec.toNat_mul]; simp; omega)
+    have partCutM := frame.caller_slice formed partCut
+    have partValid := frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ partCut)
+    have partStore := storeLocal_span m (some part) part' 1 false partValid (by rw [partWidth, oWidth])
+      (by rw [partWritable, oReadOnly])
+    obtain ⟨root', rootCut, rootLength, rootWidth, rootWritable⟩ :=
+      SpanView.slice_succeeds ⟨.address roots, 288, 1, true⟩ m (c * 18).toNat 18 rootsValidM (by
+        rw [BitVec.toNat_mul]; simp; omega)
+    have rootValid := SpanView.slice_valid _ _ _ _ _ rootCut
+    have rootStore := storeLocal_span m (some root) root' 1 true rootValid (by rw [rootWidth])
+      (by rw [rootWritable])
+    obtain ⟨s, cut, sv, sw, swr, sa, sl⟩ := SpanView.slice_bytes_from valid address width writable 18 (by omega)
+    have cutm := frame.caller_slice formed cut
+    cil_loop_advance [forsFrame, int_lt (index := c) small (by simpa using go), elementAt, loaded, partCutM, partStore, rootCut, rootStore,
+      rootsValidM, cutm, bv, iv, ov, width, writable, iWidth, iReadOnly, oWidth, oReadOnly,
+      show 18 ≤ buffer.length by omega]
+    sorry
+  · sorry
 
 end LeanSphincsProof.Fors

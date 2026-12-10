@@ -660,22 +660,49 @@ theorem LoopFrame.after_owned {footprint called fresh : List (Reference × Nat)}
     frame.snapshots.after_confined framed frame.wellFormed fun index _ kind home _ slot entry member =>
       Or.inl (apart index kind home slot entry member)⟩
 
-/-- Storing a 32-bit number to a byte home keeps the reads and the access of storage in another allocation. -/
-theorem storeLocal_bytes_keeps {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.W32}
+/-- Storing a 32-bit number to a byte home keeps the reads of storage in another allocation. -/
+theorem storeLocal_bytes_read {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.W32}
     {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar (.i32 v)) = .ok (final, result))
-    {r : Reference} (apart : r.allocation ≠ home.allocation) {n w : Nat} {bytes : List (BitVec 8)}
-    (readable : read m r n 1 = .ok bytes) (ready : access m r w 1 true = .ok ()) :
-    read result r n 1 = .ok bytes ∧ access result r w 1 true = .ok () := by
+    {r : Reference} (apart : r.allocation ≠ home.allocation) {n : Nat} {bytes : List (BitVec 8)}
+    (readable : read m r n 1 = .ok bytes) : read result r n 1 = .ok bytes := by
   unfold storeLocal at stored
   repeat' first
-    | exact ⟨readable, ready⟩
-    | solve | exact ⟨write_preserves_disjoint_read (checkedAt_ok (by assumption)) readable (Or.inl apart),
-        write_preserves_access (checkedAt_ok (by assumption)) ready⟩
+    | exact readable
+    | solve | exact write_preserves_disjoint_read (checkedAt_ok (by assumption)) readable (Or.inl apart)
     | contradiction
     | cases ‹LocalSlot.bytes kind home = LocalSlot.bytes _ _›
     | cases ‹Value.scalar (CIL.Value.i32 v) = Value.scalar _›
     | cases stored
     | split at stored
     | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at stored
+
+/-- Storing a 32-bit number to a byte home keeps every write access. -/
+theorem storeLocal_bytes_access {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.W32}
+    {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar (.i32 v)) = .ok (final, result))
+    {r : Reference} {w : Nat} (ready : access m r w 1 true = .ok ()) : access result r w 1 true = .ok () := by
+  unfold storeLocal at stored
+  repeat' first
+    | exact ready
+    | solve | exact write_preserves_access (checkedAt_ok (by assumption)) ready
+    | contradiction
+    | cases ‹LocalSlot.bytes kind home = LocalSlot.bytes _ _›
+    | cases ‹Value.scalar (CIL.Value.i32 v) = Value.scalar _›
+    | cases stored
+    | split at stored
+    | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at stored
+
+/-- `localloc` keeps the stack limit. -/
+theorem allocateStack_stackLimit {m result : Memory} {frame after : Frame} {size : Nat} {initLocals : Bool}
+    {r : ManagedReference} (h : allocateStack m frame size initLocals = .ok (r, after, result)) :
+    result.stackLimit = m.stackLimit := by
+  unfold allocateStack at h
+  repeat' first
+    | rfl
+    | solve | exact (write_stackLimit (checkedAt_ok (by assumption))).trans (allocateHome_stackLimit (by assumption))
+    | solve | exact allocateHome_stackLimit (by assumption)
+    | contradiction
+    | cases h
+    | split at h
+    | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at h
 
 end LeanSphincsProof
