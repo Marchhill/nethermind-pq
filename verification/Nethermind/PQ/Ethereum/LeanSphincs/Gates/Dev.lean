@@ -414,7 +414,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       (by cil_checked_step_normalized [CIL.truth, forsFrame, bv1, pathValid1, rootValid1, width, writable,
         pathWidth', pathReadOnly', rootWidth', rootWritable', address, pathAddress, rootAddr])
       (by rfl) ?_ ?_
-    · dsimp only
+    · try dsimp only
       refine ⟨calledFormed_1, bv1, width, writable, address, by omega, rP1,
         access_slice_zero calledFormed_1 room1 58 (by decide) (by decide), pathValid1, pathWidth', pathReadOnly',
         pathAddress, by rw [pathLength, partLength]; decide, pRead1, rootValid1, rootWidth', rootWritable', rootAddr,
@@ -445,7 +445,9 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp at slot
         all_goals (obtain ⟨-, rfl⟩ := slot; rcases member with rfl | rfl <;> simp only [Reference.element] <;>
-          first | exact rootsNe1.symm | exact rootsNe2.symm | omega))
+          first | exact rootsNe1.symm | exact rootsNe2.symm
+            | exact (by simpa [Reference.element] using Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld home1Above))
+            | exact (by simpa [Reference.element] using Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld home2Above))))
     have rootsAccess2 : access called_2 roots 288 1 true = .ok () :=
       (confined_2.access_write roots (calledFormed_1.access_bound rootsAccess1) 288 1).trans rootsAccess1
     have stack2 : called_2.stackLimit = memory.stackLimit :=
@@ -453,7 +455,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     have rootStart' : c.toNat * 18 % 4294967296 = 18 * c.toNat := by rw [Nat.mod_eq_of_lt (by omega)]; omega
     first | rw [rootStart] at returned_2 | rw [rootStart'] at returned_2 | skip
     have wv : w = v := by
-      rw [hw]; apply BitVec.eq_of_toNat_eq; have := v.isLt; simp at this ⊢; omega
+      rw [hw]; apply BitVec.eq_of_toNat_eq; have := v.isLt; simp at this ⊢ <;> omega
     have getV : idx.getD c.toNat 0 = v := by simp [List.getD_eq_getElem?_getD, found]
     have cc : BitVec.ofNat 32 c.toNat = c := BitVec.eq_of_toNat_eq (by simp)
     have rootModel : climbNode P 0 tree 3 leaf (c <<< 10 + w) (((openingBytes.drop (198 * c.toNat)).take 198).drop 18) 10
@@ -499,10 +501,11 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     cil_loop_recurse recurse (c + 1, c <<< 10 + w, part', root', tmp')
     case invariant =>
       dsimp only
-      refine ⟨by rw [cs]; omega, (storeLocal_stackLimit storing).trans stack2, Or.inr ?_,
-        storeLocal_bytes_access storing rootsAccess2⟩
+      have st := ‹storeLocal called_2 (.bytes CIL.LocalKind.word32 home1) _ = _›
+      refine ⟨by rw [cs]; omega, (storeLocal_stackLimit st).trans stack2, Or.inr ?_,
+        storeLocal_bytes_access st rootsAccess2⟩
       rw [cs, show 18 * (c.toNat + 1) = 18 * c.toNat + 18 by omega]
-      exact storeLocal_bytes_read storing rootsNe1 whole2
+      exact storeLocal_bytes_read st rootsNe1 whole2
     case measure =>
       dsimp only
       rw [cs]
@@ -553,7 +556,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       simp [Within, Reference.element, rootsLength] <;> omega⟩ (by simpa [Reference.element] using baseOld)
     have copy := copy_step (body := forsBody) (pc := 92)
       (frame := forsFrame memory buffer indices opening roots home1 home2 part root tmp) (slot := 0) rfl rootsValidC
-      rfl rfl rfl rfl (by decide) (calledFrame.caller_valid formed sv40) sw40 swr40 sa40 (by omega) rootsC ww
+      rfl rfl rfl rfl (by show 0 < 288; decide) (calledFrame.caller_valid formed sv40) sw40 swr40 sa40
+      (by show 288 ≤ s40.length; omega) rootsC ww
     have bvW := frameW.caller_valid formed valid
     have kvW := frameW.caller_valid formed kValid
     have readOnlyStep : modelStep (some (.memory .spanReadOnly)) forsBody 94
