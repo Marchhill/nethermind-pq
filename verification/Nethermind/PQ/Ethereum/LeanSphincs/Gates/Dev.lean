@@ -127,13 +127,16 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
       have roomM := room.after_confined frame.confined formed
       refine ⟨frame.wellFormed, frame.caller_valid formed sv, sw, swr, sa, by omega, ?_⟩
       simpa [Reference.element] using roomM.sub (index := 0) (length := 22) (by omega) (by omega)
+    have zz : (z * 18).toNat = 18 * z.toNat := by
+      rw [BitVec.toNat_mul]; simp; omega
     obtain ⟨sib, sibCut, sibLength, sibWidth, sibWritable⟩ :=
-      SpanView.slice_succeeds path memory (18 * z.toNat) 18 pValid (by omega)
+      SpanView.slice_succeeds path memory (z * 18).toNat 18 pValid (by omega)
     have sibCutM := calledFrame.caller_slice formed sibCut
     have bvc := calledFrame.caller_valid formed valid
     have pvc := calledFrame.caller_valid formed pValid
     have nvc := calledFrame.caller_valid formed nValid
-    cil_loop_advance [climbFrame, sibCutM, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth, nWritable]
+    cil_loop_advance [climbFrame, sibCutM, bvc, pvc, nvc, width, writable, pWidth, readOnly, nWidth, nWritable,
+      show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega]
     trace_state
     sorry
 
