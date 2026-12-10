@@ -69,6 +69,7 @@ bind_cutpoint forsHeader (memory : Memory) (buffer indices opening : SpanView) (
       state.values.2.2.2.2,
     [.scalar (.i32 16), .scalar (.i32 state.values.1)], state.memory
 
+set_option maxHeartbeats 1600000 in
 theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf : W32) (indices opening key : SpanView)
     (base openingAt keyAt : Reference) (P openingBytes : List (BitVec 8)) (idx : List (BitVec 32))
     (formed : memory.WellFormed) (valid : buffer.validate memory = .ok ()) (width : buffer.width = 1)
