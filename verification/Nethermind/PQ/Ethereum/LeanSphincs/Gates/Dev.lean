@@ -102,15 +102,19 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
   by_cases exit : z.toNat = height.toNat
   · have stays : ¬ z.toInt < height.toInt := by rw [BitVec.eq_of_toNat_eq exit]; exact Int.lt_irrefl _
     cil_loop_finish [stays]
-    trace_state
-    all_goals sorry
+    have frameSetup := enterFrame_setup _ _ _ _ _ enter.setup
+    have old : nodeAt.allocation < memory.nextIdentity := formed.access_bound nAccess
+    have owned : ∀ id ∈ (climbFrame memory buffer path node home sibling).owned, memory.nextIdentity ≤ id := by
+      intro id member
+      exact (frameSetup.fresh.2 id (by simpa [climbFrame, entry.frame] using member)).1
+    rw [(leaveFrame_preserves_memory_below _ m _ owned).read nodeAt old 18 1, nodeRead, exit]
   · have lower : z.toNat < height.toNat := by omega
     obtain ⟨s, cut, sv, sw, swr, sa, sl⟩ := SpanView.slice_bytes_from valid address width writable 18 (by omega)
     have bv := frame.caller_valid formed valid
     have pv := frame.caller_valid formed pValid
     have nv := frame.caller_valid formed nValid
     have cutm := frame.caller_slice formed cut
-    cil_loop_advance [int_lt small lower, cutm, bv, pv, nv, width, writable, pWidth, readOnly, nWidth, nWritable,
+    cil_loop_advance [climbFrame, int_lt small lower, cutm, bv, pv, nv, width, writable, pWidth, readOnly, nWidth, nWritable,
       show 18 ≤ buffer.length by omega]
     trace_state
     sorry
