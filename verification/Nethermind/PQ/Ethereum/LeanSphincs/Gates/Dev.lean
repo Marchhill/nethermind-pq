@@ -216,8 +216,53 @@ theorem loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W6
         nWritable, show (z * 18).toNat ≤ path.length by omega, show 18 ≤ path.length - (z * 18).toNat by omega, bit,
         cut40c, cut58c, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega, copy1, copy2,
         readOnlyStep]
-      trace_state
-      sorry
+      have nv2 := frame2.caller_valid formed nValid
+      have addrLength : (addressBytes layer tree type keyPair (z + 1)
+          (position >>> ((z + 1 &&& 31).toNat % 32))).length = 22 := by simp [addressBytes, bigEndian]
+      have room2 : access m2 (base.element 1 18) 58 1 true = .ok () :=
+        (frame2.confined.access_write _ baseOld 58 1).trans room
+      have nodeOld : nodeAt.allocation < memory.nextIdentity := formed.access_bound nAccess
+      have nodeAcc2 : access m2 nodeAt 18 1 true = .ok () :=
+        (frame2.confined.access_write nodeAt nodeOld 18 1).trans nAccess
+      have stack2 : m2.stackLimit = memory.stackLimit :=
+        (write_stackLimit w2).trans ((write_stackLimit w1).trans
+          ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked).trans limit))
+      have rP : read m2 base 18 1 = .ok P :=
+        frame2.confined.read_apart formed prefixRead (fun entry member => by
+          simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
+          rcases member with rfl | rfl
+          · exact Or.inr (Or.inl (by simp [Reference.element]))
+          · rcases nodeApart with h | h | h
+            · exact Or.inl (Ne.symm h)
+            · exact Or.inr (Or.inr (by dsimp only at h ⊢; omega))
+            · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega)))
+      have addrC := (returned.after_write_apart w1 (Or.inr (Or.inl (by
+          dsimp only; simp only [Reference.element, addrLength]; omega)))).after_write_apart w2
+        (Or.inr (Or.inl (by dsimp only; simp only [Reference.element, addrLength]; omega)))
+      have rAddr : read m2 { base with offset := base.offset + 18 } 22 1 = .ok (addressBytes layer tree type keyPair
+          (z + 1) (position >>> ((z + 1 &&& 31).toNat % 32))) := by
+        have r := addrC.read frame2.wellFormed (by decide)
+          (access_slice_zero frame2.wellFormed room2 _ (by simp [addrLength]) (by simp [addrLength]))
+        simpa [elementBytes_one, addrLength, Reference.element] using r
+      have rCur : read m2 { base with offset := base.offset + (18 + 22) } 18 1 =
+          .ok (climbNode P layer tree type keyPair position pathBytes z.toNat start) := by
+        have r1 := write_readback _ _ _ _ _ w1
+        rw [nodeLength] at r1
+        simpa [Reference.element] using
+          write_preserves_disjoint_read w2 r1 (Or.inr (Or.inl (by simp only [Reference.element]; omega)))
+      have rSib : read m2 { base with offset := base.offset + (18 + 22 + 18) } 18 1 =
+          .ok ((pathBytes.drop (18 * z.toNat)).take 18) := by
+        have r2 := write_readback _ _ _ _ _ w2
+        rw [sibLength'] at r2
+        simpa [Reference.element] using r2
+      have whole := read_append_of_wellFormed frame2.wellFormed
+        (read_append_of_wellFormed frame2.wellFormed (read_append_of_wellFormed frame2.wellFormed rP rAddr) rCur) rSib
+      simp only [List.append_assoc] at whole
+      cil_loop_call thHolds (buffer.asReadOnly, base, (36 : W32), P ++ (addressBytes layer tree type keyPair (z + 1)
+        (position >>> ((z + 1 &&& 31).toNat % 32)) ++ (climbNode P layer tree type keyPair position pathBytes z.toNat
+          start ++ (pathBytes.drop (18 * z.toNat)).take 18)), node, nodeAt) at thSite [climbFrame]
+      all_goals trace_state
+      all_goals sorry
     · sorry
 
 theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
