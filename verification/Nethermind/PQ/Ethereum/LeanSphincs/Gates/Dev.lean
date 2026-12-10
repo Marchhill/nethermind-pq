@@ -17,10 +17,9 @@ bind_callee climb climbBody :=
   from forsBody
 bind_callee writeBigEndian writeBigEndianBody :=
   "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WriteBigEndian(System.Span`1<System.Byte>,System.UInt64,System.Int32)"
-  from writeAddressBody
+  from writeAddressBody [0]
 
 #eval (fors, th, writeAddress, climb, writeBigEndian)
-#eval (forsBody.code.zipIdx.filter (fun (_, n) => n < 18)).map (fun (i, n) => s!"{n}: {(repr i).pretty.take 70}")
 
 prove_write_big_endian writeBigEndian_holds writeBigEndian writeBigEndianBody
 prove_write_address writeAddress_holds writeAddress writeAddressBody writeBigEndian_holds Extracted.method3
@@ -112,17 +111,8 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
         access s.memory roots 288 1 true = .ok ())
       (fun s => 16 - s.values.1.toNat) (fun first => ?_) ?_
   · cil_checked_side [valid, iValid, oValid, kValid]
-  · have allocStep : step forsBody .localloc 2
-        [.bufferSpan buffer, .scalar (.i64 tree), .scalar (.i32 leaf), .bufferSpan indices, .bufferSpan opening,
-          .bufferSpan key] (forsEntry.frame memory buffer indices opening home1 home2)
-        [.scalar (.i64 288#64)] entered = .ok (.next 3 [.reference (.address roots)]
-          ({ forsEntry.frame memory buffer indices opening home1 home2 with
-            owned := roots.allocation :: (forsEntry.frame memory buffer indices opening home1 home2).owned,
-            stackBytes := (forsEntry.frame memory buffer indices opening home1 home2).stackBytes +
-              stackReservation 288 } : Frame) m1) := by
-      rw [step_localloc_eq]
-      simp [unspecifiedOperands, Value.hasUnspecified, CIL.Value.hasUnspecified, localAllocation, allocated,
-        Extracted.method0, Bind.bind, Except.bind, Pure.pure, Except.pure]
+  · have initTrue : forsBody.declared.initLocals = true := by first | rfl | decide
+    simp only [forsEntry.frame] at allocated
     have rootsValid : SpanView.validate ⟨.address roots, 288, 1, true⟩ m1 = .ok () :=
       SpanView.validate_of_access formed1 (by simpa using rootsRoom) (by decide) (by decide)
     have rootsStore := storeLocal_span m1 (some ⟨.null, 0, 1, true⟩) ⟨.address roots, 288, 1, true⟩ 1 true rootsValid
@@ -132,7 +122,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       formed1 (by simp) (by simp)
     cil_loop_recurse first ((0 : W32), (0 : W32), (⟨.null, 0, 1, false⟩ : SpanView),
         (⟨.null, 0, 1, true⟩ : SpanView), (⟨.null, 0, 1, false⟩ : SpanView))
-      [allocStep, rootsValid, rootsStore, forsFrame]
+      [initTrue, allocated, rootsValid, rootsStore, forsFrame]
     case invariant =>
       sorry
   rintro ⟨⟨c, position, part, root, tmp⟩, m, frame⟩ ⟨bounded, limit, rootsRead, rootsAccess⟩ recurse
