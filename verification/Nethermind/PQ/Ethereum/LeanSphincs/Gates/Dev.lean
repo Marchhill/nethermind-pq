@@ -557,9 +557,9 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
     obtain ⟨mw, ww⟩ := write_succeeds acc40
     have frameW := calledFrame.write ww ⟨(base.element 1 18, 1 * 310), by simp, by
       simp [Within, Reference.element, rootsLength] <;> omega⟩ (by simpa [Reference.element] using baseOld)
-    have copy := copy_view_step (body := forsBody) (pc := 92)
-      (frame := forsFrame memory buffer indices opening roots home1 home2 part root tmp) rootsValidC
-      rfl rfl rfl (by show 0 < 288; decide) (calledFrame.caller_valid formed sv40) sw40 swr40 sa40
+    have copy := copy_step (body := forsBody) (pc := 92)
+      (frame := forsFrame memory buffer indices opening roots home1 home2 part root tmp) (slot := 0) rfl rootsValidC
+      rfl rfl rfl rfl (by show 0 < 288; decide) (calledFrame.caller_valid formed sv40) sw40 swr40 sa40
       (by show 288 ≤ s40.length; omega) rootsC ww
     have bvW := frameW.caller_valid formed valid
     have kvW := frameW.caller_valid formed kValid
