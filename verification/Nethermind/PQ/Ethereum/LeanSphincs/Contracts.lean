@@ -709,6 +709,27 @@ theorem _root_.CIL.Safety.LoopFrame.after_owned {footprint called fresh : List (
     frame.snapshots.after_confined framed frame.wellFormed fun index _ kind home _ slot entry member =>
       Or.inl (apart index kind home slot entry member)⟩
 
+/-- A write inside storage the loop's frame allocated, above the caller's watermark and in no byte home of the frame,
+    keeps the frame facts. -/
+theorem _root_.CIL.Safety.LoopFrame.write_owned {footprint : List (Reference × Nat)} {caller current after : Memory}
+    {kinds : List CIL.LocalKind} {slots : List LocalSlot} {known : Nat → Option CIL.Value}
+    {target owner : Reference} {size : Nat} {bytes : List (BitVec 8)}
+    (frame : LoopFrame footprint caller current kinds slots known)
+    (written : write current target bytes 1 = .ok after)
+    (within : Within (target, bytes.length) (owner, size))
+    (young : caller.nextIdentity ≤ owner.allocation)
+    (apart : ∀ (index : Nat) (kind : CIL.LocalKind) (home : Reference), slots[index]? = some (.bytes kind home) →
+      home.allocation ≠ owner.allocation) :
+    LoopFrame footprint caller after kinds slots known :=
+  frame.after_owned (called := [(owner, size)]) (fresh := [(owner, size)])
+    (Confined.write_within written ⟨(owner, size), List.mem_singleton_self _, within⟩)
+    (write_preserves_wellFormed _ _ _ _ _ frame.wellFormed written)
+    (fun entry member => ⟨entry, List.mem_append_left _ member, by
+      simp only [List.mem_singleton] at member; subst member; exact ⟨rfl, Nat.le_refl _, Nat.le_refl _⟩⟩)
+    (fun entry member => by simp only [List.mem_singleton] at member; subst member; exact young)
+    (fun index kind home slot entry member => by
+      simp only [List.mem_singleton] at member; subst member; exact apart index kind home slot)
+
 /-- Storing a 32-bit number to a byte home keeps the reads of storage in another allocation. -/
 theorem storeLocal_bytes_read {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.W32}
     {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar (.i32 v)) = .ok (final, result))
