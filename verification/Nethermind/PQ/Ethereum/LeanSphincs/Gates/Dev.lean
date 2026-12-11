@@ -603,8 +603,12 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         · exact Or.inr (Or.inl (by simp [Reference.element]))
         · exact Or.inl (Nat.ne_of_lt nodeAfter))
     have limit6 : m6.stackLimit = memory.stackLimit := (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked6).trans limit5
+    have load9 := frame6.load 9
+    obtain ⟨m7, storing9, frame7, -⟩ := frame6.store 9 (.i32 (layer + 1)) rfl
+    have load9' := frame7.load 9
+    clear frame6
     cil_loop_recurse recurse (positionTree (leafIndex hash) layer, positionLeaf (leafIndex hash) layer, layer + 1,
-      height layer, part') [verifyFrame, frame6.load 9]
+      height layer, part') [verifyFrame, load9, storing9, load9']
     case invariant =>
       dsimp only [layerInvariant]
       have st := ‹storeLocal m6 (.bytes CIL.LocalKind.word32 home9) _ = _›
