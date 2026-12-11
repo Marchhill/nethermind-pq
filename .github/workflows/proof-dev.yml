@@ -111,3 +111,9 @@ jobs:
         run: |
           set -o pipefail
           lake build Proof 2>&1 | grep -vE 'PROGRESS|^. \[[0-9]+/[0-9]+\] (Built|Replayed)' | cut -c1-2000
+      - name: Build refinement
+        if: always()
+        working-directory: verification/dev
+        run: |
+          set -o pipefail
+          lake build Nethermind.PQ.Ethereum.LeanSphincs.Refinement 2>&1 | grep -vE 'PROGRESS|^. \[[0-9]+/[0-9]+\] (Built|Replayed)' | cut -c1-2000

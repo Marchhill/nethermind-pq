@@ -3,7 +3,6 @@ import Nethermind.PQ.Ethereum.LeanSphincs.Wots
 import Nethermind.PQ.Ethereum.LeanSphincs.Fors
 import Nethermind.PQ.Ethereum.LeanSphincs.Digest
 import Nethermind.PQ.Ethereum.LeanSphincs.Positions
-import Nethermind.PQ.Ethereum.LeanSphincs.Refinement
 open CIL.Safety
 open CIL (W32 W64)
 namespace LeanSphincsProof.Verify
