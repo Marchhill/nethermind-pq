@@ -190,4 +190,16 @@ def verifyBytes (publicKey message signature : List (BitVec 8)) : Bool :=
     | some node => node == root
     | none => false
 
+theorem verifyLayers_add_none (P : List (BitVec 8)) (index : BitVec 32) (signature node : List (BitVec 8)) (n : Nat)
+    (rejected : verifyLayers P index signature n node = none) :
+    ∀ k, verifyLayers P index signature (n + k) node = none
+  | 0 => rejected
+  | k + 1 => by simp [verifyLayers, ← Nat.add_assoc, verifyLayers_add_none P index signature node n rejected k]
+
+theorem verifyLayers_succ (P : List (BitVec 8)) (index : BitVec 32) (signature node : List (BitVec 8)) (n : Nat)
+    (before after : List (BitVec 8)) (reached : verifyLayers P index signature n node = some before)
+    (layer : verifyLayer P index (BitVec.ofNat 32 n) signature before = some after) :
+    verifyLayers P index signature (n + 1) node = some after := by
+  simp [verifyLayers, reached, layer]
+
 end LeanSphincsProof

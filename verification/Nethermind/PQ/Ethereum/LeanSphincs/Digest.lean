@@ -291,7 +291,7 @@ elab_rules : command
   | `(prove_write_digest_input $holds $callee $body $method $contextHolds $contextCallee $fields) => do
     let methodLemma ← `(Lean.Parser.Tactic.simpLemma| $method:ident)
     elabCommand (← `(
-      abbrev digestContextDescriptors : List CIL.StaticDescriptor := $fields.map (·.2.descriptor)))
+      abbrev digestContextDescriptors : List CIL.StaticDescriptor := ($fields).map (·.2.descriptor)))
     elabCommand (← `(
       theorem $contextHolds : (contextContract digestContextDescriptors).Holds Extracted.program $contextCallee := by
           intro _ memory ⟨formed, world⟩
