@@ -136,8 +136,28 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     digitsValid rfl rfl
   obtain ⟨s18, cut18, sv18, sw18, swr18, sa18, sl18⟩ := SpanView.slice_bytes_from valid address width writable 18
     (by omega)
-  cil_loop_advance [initTrue, allocated1, hashValid, hashStore, allocated2, digitsValid, digitsStore, cut18, valid,
-    width, writable]
+  have frame1 := (enter.frame [(base.element 1 18, 1 * 670), (keyAt, 1 * 18)]).after_confined (called := [])
+    (Confined.ofMemoryBelow below1 (Nat.le_refl _) (by rw [← fresh1]; exact Nat.le_of_lt live1)) formed1 (by simp)
+    (by simp)
+  have frame2 := frame1.after_confined (called := [])
+    (Confined.ofMemoryBelow below2 (Nat.le_refl _) (by rw [← fresh2]; exact Nat.le_of_lt live2)) formed2 (by simp)
+    (by simp)
+  have cut18S := frame2.caller_slice formed cut18
+  have bv2 := frame2.caller_valid formed valid
+  have baseOld : base.allocation < memory.nextIdentity := by
+    obtain ⟨reference, length, w, mode⟩ := buffer
+    simp only at address
+    subst address
+    exact formed.form_bound (SpanView.validate_reference_valid valid (by simp at long; omega))
+  have room2 : access m2 (base.element 1 18) 670 1 true = .ok () :=
+    (frame2.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
+  cil_loop_advance [initTrue, allocated1, hashValid, hashStore, allocated2, digitsValid, digitsStore, cut18S, bv2,
+    width, writable, show 18 ≤ buffer.length by omega]
+  cil_loop_call waHolds (s18, base.element 1 18, layer, tree, (7 : W32), leaf, (0 : W32), (0 : W32))
+    at wotsAddressSite [sw18, swr18, sa18]
+  case precondition.writeAddress =>
+    refine ⟨frame2.wellFormed, frame2.caller_valid formed sv18, sw18, swr18, sa18, by omega, fun i bound => ?_⟩
+    simpa [Reference.element, Nat.add_assoc] using access_slice frame2.wellFormed room2 i 1 (by omega) (by omega)
   all_goals sorry
 
 #print axioms wots_runs
