@@ -180,7 +180,7 @@ private theorem word_eq_iff (n k : Nat) (bound : n < 2 ^ 31) (small : k < 2 ^ 31
     rwa [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
   · intro same; rw [same]
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 10000000 in
 theorem verify_runs (c : VerifyCall) (memory : Memory)
     (permitted : (verifyContract digestContextDescriptors).pre c memory) (rest : CIL.Program)
     (found : (Extracted.program ++ rest)[verify]? = some verifyBody)
@@ -953,12 +953,12 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     have partBytes : read m4 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat }
         (652 + 18 * (height layer).toNat) 1 =
         .ok ((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)) := by
-      have r0 := read_slice_bytes formed sRead (layerOffset layer).toNat (652 + 18 * (height layer).toNat) (by decide)
-        (by rw [sigLength, s5646, ← lengthNat]; omega)
+      have r0 := read_slice_bytes formed sRead (layerOffset layer).toNat (652 + 18 * (height layer).toNat) (by omega)
+        (by rw [s5646, ← lengthNat]; omega)
       exact frame4.confined.read_apart formed r0 (fun _ member => by simp at member)
     have wotsBytes : read m4 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat } 652 1 =
         .ok (((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652) := by
-      simpa using read_slice_bytes frame4.wellFormed partBytes 0 652 (by decide) (by simp; omega)
+      simpa using read_slice_bytes frame4.wellFormed partBytes 0 652 (by decide) (by simp <;> omega)
     have nodeLen : v.length = 18 := read_length nodeRead
     refine CIL.Safety.loop_terminates_call wotsHolds
       (⟨⟨.address bufferAt, 688, 1, true⟩, bufferAt, layer, positionTree (leafIndex hash) layer,
@@ -996,22 +996,21 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
         · exact bufferYoung
         · exact nodeYoung)
       (fun index kind home slot entry member => by
+        have homeIn : home ∈ [home4, home7, home8, home9, home10] := by
+          rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;>
+            simp [List.set, verifyEntry.frame] at slot <;> (obtain ⟨-, rfl⟩ := slot; simp)
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
-        rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;>
-          simp [List.set] at slot
-        all_goals (obtain ⟨-, rfl⟩ := slot
-                   rcases member with rfl | rfl
-                   · simpa [Reference.element] using (bufferNe _ (by simp)).symm
-                   · exact (nodeNe _ (by simp)).symm))
+        rcases member with rfl | rfl
+        · simpa [Reference.element] using (bufferNe home homeIn).symm
+        · exact (nodeNe home homeIn).symm)
     have partEq : (sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat) =
         (sig.drop (layerOffset (BitVec.ofNat 32 layer.toNat)).toNat).take
           (652 + 18 * (height (BitVec.ofNat 32 layer.toNat)).toNat) := by rw [ofNatLayer]
-    by_cases accepted : (digitList (wotsHash (pk.take 18) layer (positionTree (leafIndex hash) layer)
+    cases ok5
+    · have accepted : ¬ (digitList (wotsHash (pk.take 18) layer (positionTree (leafIndex hash) layer)
         (positionLeaf (leafIndex hash) layer) v
         ((((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652).take 4)) 36).sum =
-        340#32
-    rotate_left
-    · subst okEq
+          340#32 := fun same => by simp [same] at okEq
       have rejectedLayer : verifyLayer (pk.take 18) (leafIndex hash) (BitVec.ofNat 32 layer.toNat) sig v = none := by
         rw [ofNatLayer]
         simp only [verifyLayer]
@@ -1031,13 +1030,15 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
         · exact digestNew
         all_goals exact (homeBounds _ (by simp)).1
       have framed := frame5.confined.after_leaveFrame owned
-      cil_loop_finish [decide_eq_false accepted]
+      cil_loop_finish
       all_goals first
         | exact ⟨framed, false, rfl, by rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef, none3]⟩
         | exact framed
         | exact ⟨false, rfl, by rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef, none3]⟩
-    have okTrue : ok5 = true := by rw [okEq]; exact decide_eq_true accepted
-    subst okTrue
+    have accepted : (digitList (wotsHash (pk.take 18) layer (positionTree (leafIndex hash) layer)
+        (positionLeaf (leafIndex hash) layer) v
+        ((((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652).take 4)) 36).sum =
+        340#32 := of_decide_eq_true okEq.symm
     have key5 := keyRead rfl
     clear keyRead okEq
     have limit5 : m5.stackLimit = memory.stackLimit := (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked5).trans limit4
@@ -1118,13 +1119,13 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
         · exact bufferYoung
         · exact nodeYoung)
       (fun index kind home slot entry member => by
+        have homeIn : home ∈ [home4, home7, home8, home9, home10] := by
+          rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;>
+            simp [List.set, verifyEntry.frame] at slot <;> (obtain ⟨-, rfl⟩ := slot; simp)
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
-        rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;>
-          simp [List.set] at slot
-        all_goals (obtain ⟨-, rfl⟩ := slot
-                   rcases member with rfl | rfl
-                   · simpa [Reference.element] using (bufferNe _ (by simp)).symm
-                   · exact (nodeNe _ (by simp)).symm))
+        rcases member with rfl | rfl
+        · simpa [Reference.element] using (bufferNe home homeIn).symm
+        · exact (nodeNe home homeIn).symm)
     have layerStep : verifyLayer (pk.take 18) (leafIndex hash) (BitVec.ofNat 32 layer.toNat) sig v =
         some (climbNode (pk.take 18) layer (positionTree (leafIndex hash) layer) 2#32 0#32
           (positionLeaf (leafIndex hash) layer)
