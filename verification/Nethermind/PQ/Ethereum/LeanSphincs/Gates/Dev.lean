@@ -118,6 +118,8 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     rfl rfl
   obtain ⟨digitsAt, m2, allocated2, formed2, fresh2, offset2, below2, live2, digitsRoom⟩ :=
     allocate_stack (frame := { wotsEntry.frame memory buffer message signature home4 home6 with
+        locals := (wotsEntry.frame memory buffer message signature home4 home6).locals.set 0
+          (.span 1 true (some ⟨.address hashAt, 32, 1, true⟩)),
         owned := hashAt.allocation :: (wotsEntry.frame memory buffer message signature home4 home6).owned,
         stackBytes := (wotsEntry.frame memory buffer message signature home4 home6).stackBytes + stackReservation 32 })
       (size := 144) formed1 (by decide) (by decide)
@@ -127,7 +129,7 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     (fun _ => ?_) (fun e => e.elim)
   · cil_checked_side [valid, mValid, sValid, kValid]
   have initTrue : wotsBody.declared.initLocals = true := by first | rfl | decide
-  simp only [wotsEntry.frame] at allocated1 allocated2
+  simp only [wotsEntry.frame, List.set] at allocated1 allocated2
   have digitsValid : SpanView.validate ⟨.address digitsAt, 36, 4, true⟩ m2 = .ok () :=
     SpanView.validate_of_access formed2 (by simpa using digitsRoom) (by decide) (by decide)
   have digitsStore := storeLocal_span m2 (some ⟨.null, 0, 4, true⟩) ⟨.address digitsAt, 36, 4, true⟩ 4 true
