@@ -235,7 +235,7 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
       Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, s62Valid, checkedAt,
       Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
   simp only [wotsEntryFrame] at readOnlyStep
-  cil_loop_advance [cut40C, calledFrame.caller_valid formed valid, frameW1.caller_valid formed valid,
+  cil_loop_advance [calledFrame.caller_valid formed valid, frameW1.caller_valid formed valid,
     frameW2.caller_valid formed valid, frameW1.caller_valid formed sValid, frameW1.caller_slice formed cut58,
     calledFrame.caller_slice formed cut40, width, writable, sWidth, sReadOnly, copy1, t4Cut, t4Store, copy2, cut62,
     readOnlyStep, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega,
