@@ -363,7 +363,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       digestOld pkOld 18⟩
   have rootSource : Source m3 root { publicKeyAt with offset := publicKeyAt.offset + 18 } 18 (pk.drop 18) digestAt 132 :=
     ⟨frame3.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut), by rw [rootW, pWidth],
-      by rw [rootWr, pReadOnly], rootAt, rootLen, rootRead, digestOld pkOld 18⟩
+      by rw [rootWr, pReadOnly], rootAt, rootLen, rootRead,
+      digestOld (r := { publicKeyAt with offset := publicKeyAt.offset + 18 }) pkOld 18⟩
   have mSource : Source m3 message messageAt 36 mBytes digestAt 132 :=
     ⟨frame3.caller_valid formed mValid, mWidth, mReadOnly, mAddress, m36, mRead3, digestOld mOld 36⟩
   have digestAcc3 : access m3 digestAt 132 1 true = .ok () := by
@@ -392,7 +393,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       frame3.caller_valid formed (SpanView.slice_valid _ _ _ _ _ sRCut), frame3.caller_valid formed pValidM,
       frame3.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut), frame3.caller_valid formed mValid])
     (by rfl) ?_ ?_
-  · exact ⟨frame3.wellFormed, world3, digestValid3, rfl, rfl, rfl, by decide, digestAcc3, sRSource, pSource, rootSource,
+  · exact ⟨frame3.wellFormed, world3, digestValid3, rfl, rfl, rfl, Nat.le_refl _, digestAcc3, sRSource, pSource, rootSource,
       mSource⟩
   intro mW outW callW
   obtain ⟨_, invokedW⟩ := callW.invoked
@@ -406,7 +407,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (fun entry member => by simp only [List.mem_singleton] at member; subst member; exact digestNew)
     (fun index kind home slot entry member => by
       simp only [List.mem_singleton] at member; subst member
-      exact homeApart digestAt (by rw [digestYoung]) index kind home slot)
+      exact homeApart digestAt digestYoung.le index kind home slot)
   have limitW : mW.stackLimit = memory.stackLimit := by
     rw [invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedW, allocateStack_stackLimit allocated3,
       allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1, frameSetup.stackLimit]
@@ -424,7 +425,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   have digestAccW : access mW digestAt 132 1 true = .ok () :=
     (confinedW.access_write digestAt (formed3.access_bound digestAcc3) 132 1).trans digestAcc3
   have inputLength : (digestInputBytes (sig.take 18) (pk.take 18) (pk.drop 18) mBytes).length = 132 := by
-    have context : contextBytes.length = 40 := by decide
+    obtain ⟨_, _, _, _, _, _, _, contextRead, _⟩ := context_holds () memory ⟨formed, world⟩
+    have context : contextBytes.length = 40 := read_length contextRead
     simp only [digestInputBytes, List.length_append, List.length_take, List.length_drop, context, List.length_cons,
       List.length_nil, sigLength, pkLength, mLength, s5646, pk36, m36]
   have inputRead : read mW digestAt 132 1 = .ok (digestInputBytes (sig.take 18) (pk.take 18) (pk.drop 18) mBytes) := by
@@ -580,7 +582,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (frame := verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
       home9 home10 ⟨.null, 0, 1, false⟩)
     (slot := 0) rfl pValid5 (by rw [pW, pWidth]) (by rw [pWr, pReadOnly]) pAt pLen (by decide) bufferValid5 rfl rfl rfl
-    (by decide) pRead5 wC
+    (Nat.le_of_ble_eq_true rfl) pRead5 wC
   have homeNe : ∀ (fresh : Reference), entered.nextIdentity ≤ fresh.allocation →
       ∀ home ∈ [home4, home7, home8, home9, home10], fresh.allocation ≠ home.allocation := by
     intro fresh young home member
@@ -603,9 +605,10 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       (by simpa [Reference.element] using homeNe indicesAt indicesE home4 (by simp)) (indicesContents index x found)
     have r2 : read m4 (indicesAt.element 4 index) 4 1 = .ok _ := by
       rw [below4.read _ (by simpa [Reference.element] using indicesOldI)]; exact r1
+    have old5 : indicesAt.allocation < m4.nextIdentity :=
+      Nat.lt_of_lt_of_le indicesOldI (by rw [← fresh4]; exact Nat.le_of_lt live4)
     have r3 : read m5 (indicesAt.element 4 index) 4 1 = .ok _ := by
-      rw [below5.read _ (by simpa [Reference.element] using
-        Nat.lt_of_lt_of_le indicesOldI (by rw [← fresh4]; exact Nat.le_of_lt live4))]
+      rw [below5.read _ (by simpa [Reference.element] using old5)]
       exact r2
     exact write_preserves_disjoint_read wC r3 (Or.inl (by simpa [Reference.element] using Nat.ne_of_lt bufferAfter))
   have nodeAccC : access mC nodeAt 18 1 true = .ok () := write_preserves_access wC nodeRoom
