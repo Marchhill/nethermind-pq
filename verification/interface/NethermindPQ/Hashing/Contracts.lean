@@ -25,7 +25,10 @@ structure Keccak256Call where
   bytes : List (BitVec 8)
 
 /-- `Keccak256(input, output)`: for a read-only byte span holding `bytes` and a writable byte span of at least 32
-    bytes, writes `keccak256Bytes bytes` to the first 32 bytes of `output` and no other caller memory. -/
+    bytes, writes `keccak256Bytes bytes` to the first 32 bytes of `output` and no other caller memory.
+
+    The stack quota admits the 200-byte `stackalloc` of the 25-lane state that `Hash` and `PermuteScalarMemory` each
+    make in their own activation. -/
 def keccak256Contract : MethodContract Keccak256Call Unit where
   args call := [.bufferSpan call.input, .bufferSpan call.output]
   results _ := []
@@ -35,7 +38,8 @@ def keccak256Contract : MethodContract Keccak256Call Unit where
     read memory call.source call.bytes.length 1 = .ok call.bytes ∧
     call.output.validate memory = .ok () ∧ call.output.width = 1 ∧ call.output.writable = true ∧
     call.output.reference = .address call.target ∧ 32 ≤ call.output.length ∧
-    access memory call.target 32 1 true = .ok ()
+    access memory call.target 32 1 true = .ok () ∧
+    stackReservation 200 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
   footprint call := [(call.target, 32)]
   post call _ final _ := read final call.target 32 1 = .ok (keccak256Bytes call.bytes)
 

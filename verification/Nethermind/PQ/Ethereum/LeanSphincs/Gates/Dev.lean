@@ -90,21 +90,26 @@ structure VerifyCall where
   sig : List (BitVec 8)
 
 /-- `Verify(publicKey, message, signature)`: for three read-only byte spans, returns `verifyBytes` of their bytes and
-    writes no caller memory, given the static data `get_Context` reads. -/
+    writes no caller memory, given the static data `get_Context` reads.
+
+    A span of the wrong length, such as `ReadOnlySpan<byte>.Empty` with its null reference, is rejected before any of
+    its bytes are read, so only spans of 36, 36 and 5,646 bytes need readable addresses and the stack quota. -/
 def verifyContract (descriptors : List CIL.StaticDescriptor) : MethodContract VerifyCall Bool where
   args c := [.bufferSpan c.publicKey, .bufferSpan c.message, .bufferSpan c.signature]
   results ok := [.scalar (.i32 (if ok then 1#32 else 0#32))]
   pre c memory := memory.WellFormed ∧ StaticWorldValid descriptors memory ∧
     c.publicKey.validate memory = .ok () ∧ c.publicKey.width = 1 ∧ c.publicKey.writable = false ∧
-    c.publicKey.reference = .address c.publicKeyAt ∧ read memory c.publicKeyAt c.publicKey.length 1 = .ok c.pk ∧
     c.message.validate memory = .ok () ∧ c.message.width = 1 ∧ c.message.writable = false ∧
-    c.message.reference = .address c.messageAt ∧ read memory c.messageAt c.message.length 1 = .ok c.m ∧
     c.signature.validate memory = .ok () ∧ c.signature.width = 1 ∧ c.signature.writable = false ∧
-    c.signature.reference = .address c.signatureAt ∧ read memory c.signatureAt c.signature.length 1 = .ok c.sig ∧
-    stackReservation 132 + stackReservation 32 + stackReservation 64 + stackReservation 688 + stackReservation 18 ≤
-      memory.stackLimit ∧
-    stackReservation 32 + stackReservation 144 + stackReservation 648 ≤ memory.stackLimit ∧
-    stackReservation 288 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
+    c.pk.length = c.publicKey.length ∧ c.m.length = c.message.length ∧ c.sig.length = c.signature.length ∧
+    (c.publicKey.length = 36 → c.message.length = 36 → c.signature.length = 5646 →
+      c.publicKey.reference = .address c.publicKeyAt ∧ read memory c.publicKeyAt c.publicKey.length 1 = .ok c.pk ∧
+      c.message.reference = .address c.messageAt ∧ read memory c.messageAt c.message.length 1 = .ok c.m ∧
+      c.signature.reference = .address c.signatureAt ∧ read memory c.signatureAt c.signature.length 1 = .ok c.sig ∧
+      stackReservation 132 + stackReservation 32 + stackReservation 64 + stackReservation 688 + stackReservation 18 ≤
+        memory.stackLimit ∧
+      stackReservation 32 + stackReservation 144 + stackReservation 648 ≤ memory.stackLimit ∧
+      stackReservation 288 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack)
   footprint _ := []
   post c _ _ ok := ok = verifyBytes c.pk c.m c.sig
 
@@ -549,7 +554,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         pathValid5, by rw [pathWidth, partWidth, sWidth], by rw [pathWritable, partWritable, sReadOnly], pathAt,
         by dsimp only; rw [pathLength, partLength, lengthNat]; omega, pathBytes, nodeValid5, rfl, rfl, rfl, rfl, key5, nodeAcc5,
         heightNat, Or.inl (Nat.ne_of_gt nodeAfter), Or.inl (Nat.ne_of_lt sOldB), Or.inl (Nat.ne_of_lt sOldN),
-        by rw [limit5]; exact Nat.le_trans (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)) wotsStack, by rw [limit5]; exact stackMax⟩
+        by rw [limit5]; exact Nat.le_trans (by decide) wotsStack, by rw [limit5]; exact stackMax⟩
     intro m6 out6 call6
     obtain ⟨_, invoked6⟩ := call6.invoked
     have confined6 := call6.framed
@@ -711,16 +716,13 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       (Confined ((verifyContract digestContextDescriptors).footprint c) memory final ∧
         (verifyContract digestContextDescriptors).Returns c memory final values) := by
   obtain ⟨publicKey, publicKeyAt, pk, message, messageAt, mBytes, signature, signatureAt, sig⟩ := c
-  obtain ⟨formed, world, pValid, pWidth, pReadOnly, pAddress, pRead, mValid, mWidth, mReadOnly, mAddress, mRead,
-    sValid, sWidth, sReadOnly, sAddress, sRead, ownStack, wotsStack, forsStack, stackMax⟩ := permitted
+  obtain ⟨formed, world, pValid, pWidth, pReadOnly, mValid, mWidth, mReadOnly, sValid, sWidth, sReadOnly, pkLength,
+    mLength, sigLength, accepted⟩ := permitted
   dsimp only [verifyContract] at *
   obtain ⟨home4, home7, home8, home9, home10, entered, enter⟩ := verifyEntry.checked memory publicKey message signature
     formed pValid pWidth pReadOnly mValid mWidth mReadOnly sValid sWidth sReadOnly
   have frameSetup := enterFrame_setup _ _ _ _ _ enter.setup
   have enteredFormed := enter.wellFormed
-  have pkLength : pk.length = publicKey.length := read_length pRead
-  have mLength : mBytes.length = message.length := read_length mRead
-  have sigLength : sig.length = signature.length := read_length sRead
   have pBound := publicKey.length_bounded memory pValid
   have mBound := message.length_bounded memory mValid
   have sBound := signature.length_bounded memory sValid
@@ -765,6 +767,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       | exact ⟨framed, false, rfl, by simp [verifyBytes, sigLength, s5646]⟩
       | exact framed
       | exact ⟨false, rfl, by simp [verifyBytes, sigLength, s5646]⟩
+  obtain ⟨pAddress, pRead, mAddress, mRead, sAddress, sRead, ownStack, wotsStack, forsStack, stackMax⟩ :=
+    accepted pk36 m36 s5646
   have baseFrame := enter.frame []
   have worldE : StaticWorldValid digestContextDescriptors entered :=
     enterFrame_preserves_static_world _ _ _ _ _ _ formed world enter.setup
@@ -971,7 +975,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (by cil_lookup [verifyPrefixFrame]) verifyKeccakSite.call
     (by cil_checked_step_normalized [CIL.truth, digestROValid, hashValidW]) (by rfl) ?_ ?_
   · exact ⟨formedW, digestROValid, rfl, rfl, rfl, inputLength.symm, by rw [inputLength]; exact inputRead, hashValidW,
-      rfl, rfl, rfl, Nat.le_refl _, hashAccW⟩
+      rfl, rfl, rfl, Nat.le_refl _, hashAccW, by rw [limitW]; exact Nat.le_trans (by decide) forsStack,
+      by rw [limitW]; exact stackMax⟩
   intro mK outK callK
   obtain ⟨_, invokedK⟩ := callK.invoked
   have confinedK := callK.framed

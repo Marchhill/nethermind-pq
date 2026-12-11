@@ -302,7 +302,11 @@ elab_rules : command
           (by cil_lookup [wotsEntryFrame]) wotsKeccakSite.call
           (by cil_checked_step_normalized [CIL.truth, roValid, hashValid2]) (by rfl) ?_ ?_
         · have bytesLength := read_length whole
-          refine ⟨frameW2.wellFormed, roValid, rfl, rfl, rfl, ?_, ?_, hashValid2, rfl, rfl, rfl, Nat.le_refl _, hashAccW2⟩
+          have limitW2 : mw2.stackLimit = memory.stackLimit := by
+            rw [write_stackLimit ww2, write_stackLimit ww1, invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked,
+              allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1, frameSetup.stackLimit]
+          refine ⟨frameW2.wellFormed, roValid, rfl, rfl, rfl, ?_, ?_, hashValid2, rfl, rfl, rfl, Nat.le_refl _, hashAccW2,
+            by rw [limitW2]; exact Nat.le_trans (by decide) stack, by rw [limitW2]; exact stackMax⟩
           · rw [bytesLength]
           · rw [bytesLength]; exact whole
         intro mk outK callK
@@ -691,7 +695,7 @@ elab_rules : command
                   · have bytesLength := read_length whole
                     refine ⟨frameW.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, valueValidW, by rw [valueWidth],
                       by rw [valueWritable], valueAddress, by rw [valueLength]; try exact Nat.le_refl _, valueAccW,
-                      by rw [stackW]; exact Nat.le_trans (by omega) stack, by rw [stackW]; exact stackMax⟩
+                      by rw [stackW]; exact Nat.le_trans (by decide) stack, by rw [stackW]; exact stackMax⟩
                     · rw [bytesLength]; decide
                     · rw [bytesLength]; dsimp only; omega
                     · rw [bytesLength]; exact whole
@@ -898,7 +902,7 @@ elab_rules : command
                 (by rfl) ?_ ?_
               · have bytesLength := read_length whole
                 refine ⟨frameW.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, kvW, kWidth, kWritable, kAddress,
-                  by omega, kAccW, by rw [stackW]; exact Nat.le_trans (by omega) stack, by rw [stackW]; exact stackMax⟩
+                  by omega, kAccW, by rw [stackW]; exact Nat.le_trans (by decide) stack, by rw [stackW]; exact stackMax⟩
                 · rw [bytesLength]; decide
                 · rw [bytesLength]; omega
                 · rw [bytesLength]; exact whole
