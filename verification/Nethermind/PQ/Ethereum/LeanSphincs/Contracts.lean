@@ -724,10 +724,13 @@ theorem _root_.CIL.Safety.LoopFrame.write_owned {footprint : List (Reference × 
 theorem storeLocal_bytes_read {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.Value}
     {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar v) = .ok (final, result))
     {r : Reference} (apart : r.allocation ≠ home.allocation) {n : Nat} {bytes : List (BitVec 8)}
-    (readable : read m r n 1 = .ok bytes) : read result r n 1 = .ok bytes := by
+    (readable : read m r n 1 = .ok bytes)
+    (numeric : ∀ shape snapshot, v ≠ .snapshot shape snapshot := by intro _ _ same; cases same) :
+    read result r n 1 = .ok bytes := by
   unfold storeLocal at stored
   repeat' first
     | exact readable
+    | exact absurd rfl (numeric _ _)
     | solve | exact write_preserves_disjoint_read (checkedAt_ok (by assumption)) readable (Or.inl apart)
     | contradiction
     | cases ‹LocalSlot.bytes kind home = LocalSlot.bytes _ _›
@@ -739,10 +742,13 @@ theorem storeLocal_bytes_read {m result : Memory} {kind : CIL.LocalKind} {home :
 /-- Storing a number to a byte home keeps every write access. -/
 theorem storeLocal_bytes_access {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.Value}
     {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar v) = .ok (final, result))
-    {r : Reference} {w : Nat} (ready : access m r w 1 true = .ok ()) : access result r w 1 true = .ok () := by
+    {r : Reference} {w : Nat} (ready : access m r w 1 true = .ok ())
+    (numeric : ∀ shape bytes, v ≠ .snapshot shape bytes := by intro _ _ same; cases same) :
+    access result r w 1 true = .ok () := by
   unfold storeLocal at stored
   repeat' first
     | exact ready
+    | exact absurd rfl (numeric _ _)
     | solve | exact write_preserves_access (checkedAt_ok (by assumption)) ready
     | contradiction
     | cases ‹LocalSlot.bytes kind home = LocalSlot.bytes _ _›
