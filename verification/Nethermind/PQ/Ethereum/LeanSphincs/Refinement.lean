@@ -389,4 +389,114 @@ theorem climbNode_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64
     · rw [ite_eq_right bit, ite_eq_right (fun e => bit ((bit_iff position h).mpr e))]
       simp [List.map_take, List.map_drop]
 
+/-- `foldlM` over `Id` gives the same result for two step functions that agree on each element. -/
+private theorem foldlM_congr {α β : Type} (f g : β → α → Id β) : ∀ (xs : List α) (init : β),
+    (∀ x ∈ xs, ∀ b, f b x = g b x) → xs.foldlM f init = xs.foldlM g init
+  | [], _, _ => rfl
+  | x :: xs, init, same => by
+    rw [List.foldlM_cons, List.foldlM_cons, same x (by simp)]
+    exact foldlM_congr f g xs _ fun y member => same y (by simp [member])
+
+/-- Shifting tree `c`'s leaf `s` to the position `c * 2 ^ A + s` of all the trees shifts each ancestor by `c` trees'
+    worth of nodes at its height. -/
+private theorem fors_div (c s k : Nat) (le : k ≤ A) :
+    (c * 2 ^ A + s) / 2 ^ k = c * 2 ^ (A - k) + s / 2 ^ k := by
+  have split : c * 2 ^ A = c * 2 ^ (A - k) * 2 ^ k := by
+    rw [Nat.mul_assoc, ← Nat.pow_add, Nat.sub_add_cancel le]
+  rw [split, Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.two_pow_pos k)]
+  exact Nat.add_comm _ _
+
+private theorem fors_bit (c s z : Nat) (lt : z < A) : (c * 2 ^ A + s) / 2 ^ z % 2 = s / 2 ^ z % 2 := by
+  rw [fors_div c s z (Nat.le_of_lt lt), show A - z = A - z - 1 + 1 by omega, Nat.pow_succ, ← Nat.mul_assoc,
+    Nat.add_comm, Nat.add_mul_mod_self_right]
+
+/-- Climbing from position `c * 2 ^ A + s` through the nodes at their positions among all the trees is climbing
+    from `s` through tree `c`'s `forsNode`. -/
+private theorem climb_fors (P : Bytes) (tree leaf c s : Nat) (value : Bytes) (path : List Bytes)
+    (short : path.length ≤ A) :
+    climb (fun z i x => th P (adrs 0 tree FORS_TREE leaf z i) x) value (c * 2 ^ A + s) path =
+      climb (forsNode P tree leaf c) value s path := by
+  unfold climb
+  apply foldlM_congr
+  rintro ⟨sibling, z⟩ member b
+  have bound : z < 0 + path.length := by
+    first
+      | exact List.snd_lt_add_of_mem_zipIdx member
+      | exact (List.mem_zipIdx member).2.1
+  dsimp only
+  rw [fors_div c s (z + 1) (by omega), fors_bit c s z (by omega)]
+  rfl
+
+/-- The root `ForsPublicKey` computes for tree `c` from its part of the opening is the specification's: `climb`
+    through `forsNode` of tree `c` from the leaf of the opened secret. -/
+private theorem forsRoot_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (c : Nat)
+    (index : BitVec 32) (part : List (BitVec 8)) (small : c < 16) (inside : index.toNat < 2 ^ A)
+    (long : part.length = 198) :
+    (forsRoot P tree leaf c index part).map (·.toNat.toUInt8) =
+      climb (forsNode (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat c)
+        (forsNode (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat c 0 index.toNat
+          ((part.map (·.toNat.toUInt8)).take N))
+        index.toNat (chunks ((part.map (·.toNat.toUInt8)).drop N) N) := by
+  have position : (forsPosition c index).toNat = c * 2 ^ A + index.toNat := by
+    have cNat : (BitVec.ofNat 32 c).toNat = c := by
+      rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+    simp only [forsPosition, BitVec.toNat_add, BitVec.toNat_shiftLeft, cNat, Nat.shiftLeft_eq, A] at inside ⊢
+    omega
+  have start : ((keccakBytes (P ++ addressBytes 0#32 tree 3#32 leaf 0#32 (forsPosition c index) ++
+      part.take 18)).take 18).map (·.toNat.toUInt8) =
+      th (P.map (·.toNat.toUInt8)) (adrs 0 tree.toNat FORS_TREE leaf.toNat 0 (c * 2 ^ (A - 0) + index.toNat))
+        ((part.map (·.toNat.toUInt8)).take N) := by
+    apply thBytes_eq
+    rw [List.map_append, List.map_append, addressBytes_eq, position]
+    simp [List.map_take, N, FORS_TREE]
+  have count : (chunks ((part.map (·.toNat.toUInt8)).drop N) N).length = 10 := by
+    rw [chunks, N, show (18 : Nat) = 17 + 1 from rfl, toChunks_eq_blocks,
+      blocks_range 17 10 ((part.map (·.toNat.toUInt8)).drop (17 + 1)) (by simp [long])]
+    simp
+  rw [forsRoot, climbNode_eq P 0#32 tree 3#32 leaf (forsPosition c index) (part.drop 18) _ 10 (by decide)
+      (by simp [long]), start, position,
+    show (part.drop 18).map (·.toNat.toUInt8) = (part.map (·.toNat.toUInt8)).drop N by simp [List.map_drop, N]]
+  exact climb_fors _ _ _ c index.toNat _ _ (by rw [count]; decide)
+
+/-- The FORS key `ForsPublicKey` writes is `forsPkFromSig` of the indices and the opening. -/
+theorem forsKey_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
+    (opening : List (BitVec 8)) (count : indices.length = 16) (small : ∀ index ∈ indices, index.toNat < 2 ^ A)
+    (long : opening.length = 3168) :
+    (forsKey P tree leaf indices opening).map (·.toNat.toUInt8) =
+      forsPkFromSig (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat (indices.map (·.toNat))
+        (opening.map (·.toNat.toUInt8)) := by
+  have key := thBytes_eq (P ++ addressBytes 0#32 tree 4#32 leaf 0#32 0#32 ++ forsRoots P tree leaf indices opening 16)
+    (P.map (·.toNat.toUInt8)) (adrs 0 tree.toNat FORS_ROOTS leaf.toNat)
+    ((forsRoots P tree leaf indices opening 16).map (·.toNat.toUInt8))
+    (by rw [List.map_append, List.map_append, addressBytes_eq] <;> simp [FORS_ROOTS])
+  have pieces : chunks (opening.map (·.toNat.toUInt8)) ((A + 1) * N) =
+      (List.range 16).map fun c => ((opening.map (·.toNat.toUInt8)).drop (198 * c)).take 198 := by
+    rw [chunks, show (A + 1) * N = 197 + 1 from rfl, toChunks_eq_blocks]
+    exact blocks_range 197 16 _ (by simp [long])
+  have spec : forsPkFromSig (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat (indices.map (·.toNat))
+      (opening.map (·.toNat.toUInt8)) = th (P.map (·.toNat.toUInt8)) (adrs 0 tree.toNat FORS_ROOTS leaf.toNat)
+        (List.flatten (Id.run (((indices.map (·.toNat)).zip (chunks (opening.map (·.toNat.toUInt8))
+          ((A + 1) * N))).zipIdx.mapM fun ((s, opening), c) => do
+            let node := forsNode (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat c
+            let leafHash ← node 0 s (opening.take N)
+            climb node leafHash s (chunks (opening.drop N) N)))) := rfl
+  rw [forsKey, key, spec, List.idRun_mapM, pieces, forsRoots, List.map_flatten, List.map_map]
+  congr 2
+  apply List.ext_getElem
+  · simp [count]
+  · intro c inLeft inRight
+    have c16 : c < 16 := by simpa using inLeft
+    have idx : indices.getD c 0 = indices[c]'(by omega) := by
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show c < indices.length by omega),
+        Option.getD_some]
+    have partLong : ((opening.drop (198 * c)).take 198).length = 198 := by simp [long]; omega
+    simp only [List.getElem_map, List.getElem_range, List.getElem_zipIdx, List.getElem_zip, Function.comp_apply,
+      Nat.zero_add]
+    rw [idx, forsRoot_eq P tree leaf c (indices[c]'(by omega)) _ c16
+      (small _ (List.getElem_mem (show c < indices.length by omega))) partLong]
+    simp only [List.map_take, List.map_drop]
+    rfl
+
+#print axioms forsKey_eq
+
 end LeanSphincsProof
