@@ -500,10 +500,56 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
           simpa [numericOfWidth] using loaded
         clear loaded
         obtain ⟨ms, storing6, frameS, belowS⟩ := frameC.store 6 (.i32 d) rfl
-        sorry
+        have dSmall : d.toNat < 16 := by
+          have member := List.mem_of_getElem? dFound
+          simp only [digitList, List.mem_map] at member
+          obtain ⟨k, -, rfl⟩ := member
+          simp only [digit, BitVec.toNat_ofNat]
+          omega
+        have chunkW : read mc { endsAt with offset := endsAt.offset + 18 * i.toNat } 18 1 =
+            .ok ((sigBytes.drop (4 + 18 * i.toNat)).take 18) := by
+          have r := write_readback _ _ _ _ _ wc
+          rw [chunkLen] at r
+          exact r
+        have load4 := frame.load 4
+        have load4C := frameC.load 4
+        refine loop_terminates_then
+          (innerHeader memory buffer message signature base keyAt hashAt digitsAt endsAt home4 home6)
+          (fun t => t.values.1 = i ∧ t.values.2.1 = tmp' ∧ t.values.2.2.1 = value' ∧
+            d.toNat ≤ t.values.2.2.2.toNat ∧ t.values.2.2.2.toNat ≤ 15 ∧ t.memory.stackLimit = memory.stackLimit ∧
+            (i.toNat = 0 ∨ read t.memory endsAt (18 * i.toNat) 1 =
+              .ok (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes
+                i.toNat)) ∧
+            read t.memory { endsAt with offset := endsAt.offset + 18 * i.toNat } 18 1 =
+              .ok ((List.range' d.toNat (t.values.2.2.2.toNat - d.toNat)).foldl
+                (fun v k => chainStep P layer tree leaf i (BitVec.ofNat 32 k) v)
+                ((sigBytes.drop (4 + 18 * i.toNat)).take 18)) ∧
+            access t.memory endsAt 648 1 true = .ok () ∧ access t.memory digitsAt 144 1 true = .ok () ∧
+            Contents t.memory digitsAt 4 (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36))
+          (fun t => 15 - t.values.2.2.2.toNat) (fun inner => ?_) (fun t tinv innerRecurse => ?_)
+        · cil_loop_recurse inner (i, tmp', value', d)
+            [int_lt (index := i) small (by simpa using go), load4, load4C, endsValidS, valueCut, tmpCutS, copy,
+              elementAt, loadedW, digitsValidC, storing6, frame.caller_valid formed sValid, sWidth, sReadOnly,
+              show (i * 18).toNat ≤ 648 by rw [endsStart]; omega, show 18 ≤ 648 - (i * 18).toNat by rw [endsStart]; omega,
+              show (4 + i * 18).toNat ≤ signature.length by rw [sigStart, sLength]; omega,
+              show 18 ≤ signature.length - (4 + i * 18).toNat by rw [sigStart, sLength]; omega,
+              show i.toNat < 36 from go]
+          case invariant =>
+            dsimp only
+            refine ⟨rfl, rfl, rfl, Nat.le_refl _, by omega,
+              (storeLocal_stackLimit storing6).trans ((write_stackLimit wc).trans limit), ?_, ?_,
+              storeLocal_bytes_access storing6 (write_preserves_access wc endsAccess),
+              storeLocal_bytes_access storing6 digitsAccC, fun index x found => ?_⟩
+            · rcases endsRead with zero | prefixEnds
+              · exact Or.inl zero
+              · exact Or.inr (storeLocal_bytes_read storing6 endsNe6.symm
+                  (write_preserves_disjoint_read wc prefixEnds (Or.inr (Or.inl (Nat.le_refl _)))))
+            · simpa using storeLocal_bytes_read storing6 endsNe6.symm chunkW
+            · exact storeLocal_bytes_read (r := digitsAt.element 4 index) storing6 digitsNe6
+                (digitsCC index x found)
+        · sorry
       · sorry
-  · cil_loop_finish [ok]
-    have owned : ∀ id ∈ (wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4).owned,
+  · have owned : ∀ id ∈ (wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4).owned,
         memory.nextIdentity ≤ id := by
       intro id member
       simp only [wotsEntryFrame, List.mem_cons, List.mem_nil_iff, or_false] at member
@@ -522,6 +568,7 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
         simp only [wotsContract, WotsCall.digits, wotsHash]
         exact (decide_eq_false fun e => ok (totalDef.symm.trans e)).symm,
         fun h => by cases h⟩
+    cil_loop_finish [ok]
     all_goals first
       | exact ⟨framedD, rejected⟩
       | exact framedD
