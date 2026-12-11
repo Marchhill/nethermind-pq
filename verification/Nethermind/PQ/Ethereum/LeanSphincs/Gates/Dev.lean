@@ -226,7 +226,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   · have differ : BitVec.ofNat 32 publicKey.length ≠ 36#32 := fun same =>
       pk36 ((word_eq_iff _ 36 pBound (by decide)).mp same)
     have framed := (enter.frame []).confined.after_leaveFrame owned0
-    cil_loop_finish [differ]
+    cil_loop_finish [differ, (enter.frame []).caller_valid formed pValid]
     all_goals first
       | exact ⟨framed, false, rfl, by simp [verifyBytes, pkLength, pk36]⟩
       | exact framed
@@ -236,7 +236,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   · have differ : BitVec.ofNat 32 message.length ≠ 36#32 := fun same =>
       m36 ((word_eq_iff _ 36 mBound (by decide)).mp same)
     have framed := (enter.frame []).confined.after_leaveFrame owned0
-    cil_loop_finish [pk36, differ]
+    cil_loop_finish [pk36, differ, (enter.frame []).caller_valid formed pValid,
+      (enter.frame []).caller_valid formed mValid]
     all_goals first
       | exact ⟨framed, false, rfl, by simp [verifyBytes, mLength, m36]⟩
       | exact framed
@@ -246,7 +247,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   · have differ : BitVec.ofNat 32 signature.length ≠ 5646#32 := fun same =>
       s5646 ((word_eq_iff _ 5646 sBound (by decide)).mp same)
     have framed := (enter.frame []).confined.after_leaveFrame owned0
-    cil_loop_finish [pk36, m36, differ]
+    cil_loop_finish [pk36, m36, differ, (enter.frame []).caller_valid formed pValid,
+      (enter.frame []).caller_valid formed mValid, (enter.frame []).caller_valid formed sValid]
     all_goals first
       | exact ⟨framed, false, rfl, by simp [verifyBytes, sigLength, s5646]⟩
       | exact framed
@@ -407,7 +409,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (fun entry member => by simp only [List.mem_singleton] at member; subst member; exact digestNew)
     (fun index kind home slot entry member => by
       simp only [List.mem_singleton] at member; subst member
-      exact homeApart digestAt digestYoung.le index kind home slot)
+      exact homeApart digestAt (Nat.le_of_eq digestYoung) index kind home slot)
   have limitW : mW.stackLimit = memory.stackLimit := by
     rw [invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedW, allocateStack_stackLimit allocated3,
       allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1, frameSetup.stackLimit]
@@ -428,7 +430,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     obtain ⟨_, _, _, _, _, _, _, contextRead, _⟩ := context_holds () memory ⟨formed, world⟩
     have context : contextBytes.length = 40 := read_length contextRead
     simp only [digestInputBytes, List.length_append, List.length_take, List.length_drop, context, List.length_cons,
-      List.length_nil, sigLength, pkLength, mLength, s5646, pk36, m36]
+      List.length_nil, sigLength, pkLength, mLength, s5646, pk36, m36] <;> omega
   have inputRead : read mW digestAt 132 1 = .ok (digestInputBytes (sig.take 18) (pk.take 18) (pk.drop 18) mBytes) := by
     have r := writtenW.read formedW (by decide) (by rw [inputLength]; simpa using digestAccW)
     rw [inputLength] at r
@@ -603,11 +605,11 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   have indicesC : Contents mC indicesAt 4 (forsIndices hash 16) := fun index x found => by
     have r1 := storeLocal_bytes_read (r := indicesAt.element 4 index) storing4
       (by simpa [Reference.element] using homeNe indicesAt indicesE home4 (by simp)) (indicesContents index x found)
-    have r2 : read m4 (indicesAt.element 4 index) 4 1 = .ok _ := by
+    have r2 : read m4 (indicesAt.element 4 index) 4 1 = .ok (numberBytes x.toNat 4) := by
       rw [below4.read _ (by simpa [Reference.element] using indicesOldI)]; exact r1
     have old5 : indicesAt.allocation < m4.nextIdentity :=
       Nat.lt_of_lt_of_le indicesOldI (by rw [← fresh4]; exact Nat.le_of_lt live4)
-    have r3 : read m5 (indicesAt.element 4 index) 4 1 = .ok _ := by
+    have r3 : read m5 (indicesAt.element 4 index) 4 1 = .ok (numberBytes x.toNat 4) := by
       rw [below5.read _ (by simpa [Reference.element] using old5)]
       exact r2
     exact write_preserves_disjoint_read wC r3 (Or.inl (by simpa [Reference.element] using Nat.ne_of_lt bufferAfter))
@@ -623,7 +625,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     rw [write_stackLimit wC, allocateStack_stackLimit allocated5, allocateStack_stackLimit allocated4, limitI]
   -- `PositionTree(index, 0)` and `PositionLeaf(index, 0)`
   have load4C := frameC.load 4
-  cil_loop_advance [storing4, allocated4, bufferValid, bufferStore, allocated5, nodeValid, nodeStore, copyP, load4C]
+  cil_loop_advance [initTrue, storing4, allocated4, bufferValid, bufferStore, allocated5, nodeValid, nodeStore, copyP, load4C]
   refine CIL.Safety.loop_terminates_call treeHolds ((leafIndex hash, (0 : W32)) : W32 × W32)
     (by cil_lookup [verifyFrame]) verifyTreeSite.call (by cil_checked_step_normalized [CIL.truth]) (by rfl) ?_ ?_
   · exact frameC.wellFormed
@@ -722,7 +724,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (by cil_checked_step_normalized [CIL.truth, bufferValidL, indicesROValidL, openingValidL, nodeValidL, openingW,
       openingWr, sWidth, sReadOnly])
     (by rfl) ?_ ?_
-  · refine ⟨frameL8.wellFormed, bufferValidL, rfl, rfl, rfl, by decide, prefixL, bufferRoomL, indicesROValidL, rfl,
+  · refine ⟨frameL8.wellFormed, bufferValidL, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefixL, bufferRoomL, indicesROValidL, rfl,
       ⟨rfl, by simp [forsIndices], indicesL⟩, by simp [forsIndices], openingValidL, by rw [openingW, sWidth],
       by rw [openingWr, sReadOnly], openingAt, by omega, openingRead, nodeValidL, rfl, rfl, rfl, rfl, nodeAccL,
       Or.inl (Nat.ne_of_gt nodeAfter), Or.inl (Nat.ne_of_lt (Nat.lt_of_lt_of_le sOld bufferYoung)),
@@ -963,7 +965,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       (by cil_checked_step_normalized [CIL.truth, bufferValid4, nodeROValid4, wotsValid4, nodeValid4, wotsWidth,
         wotsWritable, partWidth, partWritable, sWidth, sReadOnly])
       (by rfl) ?_ ?_
-    · refine ⟨frame4p.wellFormed, bufferValid4, rfl, rfl, rfl, by decide, prefix4,
+    · refine ⟨frame4p.wellFormed, bufferValid4, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix4,
         by simpa [Reference.element] using access_slice frame4.wellFormed bufferAcc4 18 670 (by decide) (by decide),
         nodeROValid4, rfl, rfl, rfl, rfl, node4, wotsValid4, by rw [wotsWidth, partWidth, sWidth],
         by rw [wotsWritable, partWritable, sReadOnly], wotsAt, wotsLength, wotsBytes, nodeValid4, rfl, rfl, rfl, rfl,
@@ -1086,7 +1088,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       (by cil_checked_step_normalized [CIL.truth, bufferValid5, pathValid5, nodeValid5, pathWidth, pathWritable,
         partWidth, partWritable, sWidth, sReadOnly])
       (by rfl) ?_ ?_
-    · refine ⟨formed5, bufferValid5, rfl, rfl, rfl, by decide, prefix5,
+    · refine ⟨formed5, bufferValid5, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix5,
         by simpa [Reference.element] using access_slice formed5 bufferAcc5 18 58 (by decide) (by decide),
         pathValid5, by rw [pathWidth, partWidth, sWidth], by rw [pathWritable, partWritable, sReadOnly], pathAt,
         by rw [pathLength, partLength, lengthNat]; omega, pathBytes, nodeValid5, rfl, rfl, rfl, rfl, key5, nodeAcc5,
