@@ -31,7 +31,8 @@ globs = [
 # Gate support that imports the `Keccak256` interface, which only a gate's workspace holds: not a default target.
 [[lean_lib]]
 name = "GateSupport"
-globs = ["Nethermind.PQ.Ethereum.LeanSphincs.Hashing", "Nethermind.PQ.Ethereum.LeanSphincs.Fors"]
+globs = ["Nethermind.PQ.Ethereum.LeanSphincs.Hashing", "Nethermind.PQ.Ethereum.LeanSphincs.Fors",
+  "Nethermind.PQ.Ethereum.LeanSphincs.Wots"]
 
 # Fails the build if a declaration of the specification or of the library above depends on `sorryAx` or on an axiom
 # other than `propext`, `Classical.choice` and `Quot.sound`.

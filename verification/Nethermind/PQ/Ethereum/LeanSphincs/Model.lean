@@ -77,6 +77,16 @@ def keccakBytes (bytes : List (BitVec 8)) : List (BitVec 8) :=
   (leanSphincs.Keccak.digestBytes (leanSphincs.Keccak.keccak256 (bytes.map (·.toNat.toUInt8)))).map
     (BitVec.ofNat 8 ·.toNat)
 
+/-- A Keccak-256 digest is 32 bytes. -/
+theorem keccak_length (bytes : List (BitVec 8)) : (keccakBytes bytes).length = 32 := by
+  simp [keccakBytes, leanSphincs.Keccak.digestBytes, leanSphincs.Keccak.wordBytes,
+    List.length_flatMap]
+  generalize leanSphincs.Keccak.keccak256 _ = d
+  rcases d with ⟨⟨l⟩, h⟩
+  simp only [List.size_toArray] at h
+  match l, h with
+  | [_, _, _, _], _ => rfl
+
 /-- The node `Climb` computes at height `z + 1` from `node` at height `z`: `Th` of the address of height `z + 1`
     and the two children, `node` on the left when bit `z` of `position` is clear. -/
 def climbStep (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type keyPair position : BitVec 32)

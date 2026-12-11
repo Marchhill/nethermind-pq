@@ -8,7 +8,8 @@ For each of the three layers, the functions of `Model.lean` agree with `formal/S
 ethereum/lean-sphincs: the heights are `LAYERS`, the layer offsets are where `verify` takes each layer's part of the
 signature, `Position` is `position`, `WriteBigEndian` writes `be`, and
 `Digits` writes the digits `digits` takes from the hash, `SplitDigest` splits a hash as `digest`
-does, `Climb` climbs to the node `climb` does, and `ForsPublicKey` writes the key `forsPkFromSig` does.
+does, `Climb` climbs to the node `climb` does, `ForsPublicKey` writes the key `forsPkFromSig` does, and
+`WotsPublicKey` writes the key `wotsPkFromSig` returns.
 -/
 
 namespace LeanSphincsProof
@@ -497,5 +498,130 @@ theorem forsKey_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (
     simp only [List.map_take, List.map_drop]
     rfl
 
+/-- Chain `i` of `WotsPublicKey` from `value` at position `start` ends where `chain` does. -/
+private theorem chainEnd_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
+    (i start : Nat) (small : i < 36) (value : List (BitVec 8)) :
+    (chainEnd P layer tree leaf (BitVec.ofNat 32 i) start value).map (·.toNat.toUInt8) =
+      chain (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat i (value.map (·.toNat.toUInt8)) start
+        (W - 1) := by
+  have iNat : (BitVec.ofNat 32 i).toNat = i := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+  have step (j : Nat) (inside : j < 16) (value : List (BitVec 8)) :
+      (chainStep P layer tree leaf (BitVec.ofNat 32 i) (BitVec.ofNat 32 j) value).map (·.toNat.toUInt8) =
+        th (P.map (·.toNat.toUInt8)) (adrs layer.toNat tree.toNat CHAIN leaf.toNat i j)
+          (value.map (·.toNat.toUInt8)) := by
+    have jNat : (BitVec.ofNat 32 j).toNat = j := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+    unfold chainStep
+    apply thBytes_eq
+    rw [List.map_append, List.map_append, addressBytes_eq, iNat, jNat]
+    try rfl
+  have go : ∀ (js : List Nat) (value : List (BitVec 8)), (∀ j ∈ js, j < 16) →
+      (js.foldl (fun value j => chainStep P layer tree leaf (BitVec.ofNat 32 i) (BitVec.ofNat 32 j) value)
+        value).map (·.toNat.toUInt8) =
+      js.foldlM (m := Id) (fun value j => th (P.map (·.toNat.toUInt8))
+        (adrs layer.toNat tree.toNat CHAIN leaf.toNat i j) value) (value.map (·.toNat.toUInt8)) := by
+    intro js
+    induction js with
+    | nil => intro value _; rfl
+    | cons j js ih =>
+      intro value inside
+      simp only [List.foldl_cons, List.foldlM_cons]
+      rw [ih _ (fun k member => inside k (by simp [member])), step j (inside j (by simp))]
+      rfl
+  unfold chainEnd chain
+  exact go _ value (fun j member => by simp only [List.mem_range'_1] at member; omega)
+
+/-- A sum of 4-bit digits, at most 36 of them, does not wrap at 32 bits. -/
+private theorem digitSum_toNat (xs : List (BitVec 32)) (small : ∀ x ∈ xs, x.toNat < 16) (short : xs.length ≤ 36) :
+    xs.sum.toNat = (xs.map (·.toNat)).sum ∧ (xs.map (·.toNat)).sum ≤ 15 * xs.length := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    have tail : xs.length ≤ 36 := by simp only [List.length_cons] at short; omega
+    obtain ⟨eq, le⟩ := ih (fun y member => small y (by simp [member])) tail
+    have head := small x (by simp)
+    simp only [List.sum_cons, List.map_cons, List.length_cons, BitVec.toNat_add, eq]
+    exact ⟨Nat.mod_eq_of_lt (by omega), by omega⟩
+
+/-- `WotsPublicKey` accepts exactly when `wotsPkFromSig` does, and then writes the key `wotsPkFromSig` returns. -/
+theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
+    (M signature : List (BitVec 8)) (long : signature.length = 652) :
+    wotsPkFromSig (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
+        (signature.map (·.toNat.toUInt8)) =
+      if (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32 then
+        some ((wotsKey P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36)
+          signature).map (·.toNat.toUInt8))
+      else none := by
+  have byte (b : UInt8) : (BitVec.ofNat 8 b.toNat).toNat.toUInt8 = b := by
+    apply UInt8.toNat.inj
+    simp [Nat.mod_eq_of_lt b.toNat_lt]
+  have input : (P ++ addressBytes layer tree 7#32 leaf 0#32 0#32 ++ M ++ signature.take 4).map (·.toNat.toUInt8) =
+      P.map (·.toNat.toUInt8) ++ adrs layer.toNat tree.toNat ENCODING leaf.toNat ++ M.map (·.toNat.toUInt8) ++
+        (signature.map (·.toNat.toUInt8)).take 4 := by
+    rw [List.map_append, List.map_append, List.map_append, addressBytes_eq, List.map_take]
+    try rfl
+  have hashed : keccak256 (P.map (·.toNat.toUInt8) ++ adrs layer.toNat tree.toNat ENCODING leaf.toNat ++
+      M.map (·.toNat.toUInt8) ++ (signature.map (·.toNat.toUInt8)).take 4) =
+      (wotsHash P layer tree leaf M (signature.take 4)).map (·.toNat.toUInt8) := by
+    simp only [wotsHash, keccakBytes, List.map_map, Function.comp_def, byte, List.map_id', input, keccak256]
+    try rfl
+  have digitsEq : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).map (·.toNat) =
+      digits (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
+        ((signature.map (·.toNat.toUInt8)).take 4) :=
+    digitList_eq_digits _ _ _ _ _ _ _ (keccak_length _) hashed
+  have small : ∀ x ∈ digitList (wotsHash P layer tree leaf M (signature.take 4)) 36, x.toNat < 16 := by
+    intro x member
+    simp only [digitList, List.mem_map] at member
+    obtain ⟨i, -, rfl⟩ := member
+    simp only [digit, BitVec.toNat_ofNat]
+    omega
+  have lenDigits : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).length = 36 := by
+    simp [digitList]
+  obtain ⟨sumEq, -⟩ := digitSum_toNat _ small (Nat.le_of_eq lenDigits)
+  have accepts : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32 ↔
+      ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).map (·.toNat)).sum = T := by
+    rw [BitVec.toNat_eq, sumEq]
+    try rfl
+  have spec : wotsPkFromSig (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
+      (signature.map (·.toNat.toUInt8)) =
+      if (digits (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
+          ((signature.map (·.toNat.toUInt8)).take 4)).sum ≠ T then none else
+        some (th (P.map (·.toNat.toUInt8)) (adrs layer.toNat tree.toNat WOTS_PK leaf.toNat)
+          (List.flatten (Id.run ((chunks ((signature.map (·.toNat.toUInt8)).drop 4) N).zipIdx.mapM
+            fun (value, i) => chain (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat i value
+              ((digits (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
+                ((signature.map (·.toNat.toUInt8)).take 4)).getD i 0) (W - 1))))) := rfl
+  rw [spec, ← digitsEq]
+  by_cases sum : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32
+  · rw [if_pos sum, if_neg (fun different => different (accepts.mp sum))]
+    refine congrArg some ?_
+    have key := thBytes_eq (P ++ addressBytes layer tree 1#32 leaf 0#32 0#32 ++
+        wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36) signature 36)
+      (P.map (·.toNat.toUInt8)) (adrs layer.toNat tree.toNat WOTS_PK leaf.toNat)
+      ((wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36) signature
+        36).map (·.toNat.toUInt8))
+      (by rw [List.map_append, List.map_append, addressBytes_eq]; try rfl)
+    have pieces : chunks ((signature.map (·.toNat.toUInt8)).drop 4) N =
+        (List.range 36).map fun i => (((signature.map (·.toNat.toUInt8)).drop 4).drop (18 * i)).take 18 := by
+      rw [chunks, N, show (18 : Nat) = 17 + 1 from rfl, toChunks_eq_blocks]
+      exact blocks_range 17 36 _ (by simp [long])
+    rw [wotsKey, key, List.idRun_mapM, pieces, wotsEnds, List.map_flatten, List.map_map]
+    refine congrArg (th _ _) (congrArg List.flatten ?_)
+    apply List.ext_getElem
+    · simp
+    · intro i inLeft inRight
+      have i36 : i < 36 := by simpa using inLeft
+      have start : ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).map (·.toNat)).getD i 0 =
+          ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).getD i 0).toNat := by
+        rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map,
+          List.getElem?_eq_getElem (by rw [lenDigits]; exact i36)]
+        rfl
+      simp only [List.getElem_map, List.getElem_range, List.getElem_zipIdx, Function.comp_apply, Nat.zero_add]
+      rw [chainEnd_eq P layer tree leaf i _ i36, start]
+      simp only [List.map_take, List.map_drop, List.drop_drop, Nat.add_comm]
+      try rfl
+  · rw [if_neg sum, if_pos (fun equal => sum (accepts.mpr equal))]
+
+#print axioms forsKey_eq
+#print axioms wotsKey_eq
 
 end LeanSphincsProof
