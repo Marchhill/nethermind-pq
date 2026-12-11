@@ -230,14 +230,15 @@ internal static class LeanSphincsTests
         // The key keeps PK.seed, SK.prf and the top tree, which saves exactly the 271,361 of key generation.
         long specification = 5 + 271_359 + 73_708 + 135_678 + 3 * (64 + 128) + trials;
         Check.Equal(specification - 271_361, CountingPermuter.Permutations, "signing: the specification's count less key generation");
-        long signCalls = CountingPermuter.Calls;
+        (long signCalls, long signOneStateCalls) = (CountingPermuter.Calls, CountingPermuter.OneStateCalls);
 
         CountingPermuter.Reset();
         Check.True(LeanSphincsEngine<CountingPermuter>.Verify(key.PublicKey, message, signature), "counted verification");
         Check.Equal(515L, CountingPermuter.Permutations, "verification: 515 permutations");
+        Check.Equal(54L, CountingPermuter.OneStateCalls, "verification: 54 one-state calls (T_k 4, T_v 3 x 8, Tree.fold 26)");
         long verifyCalls = CountingPermuter.Calls;
         Console.WriteLine($"  permutations: key generation 271,361 in {keyCalls:N0} eight-state calls; signing {specification - 271_361:N0} " +
-                          $"(specification {specification:N0} with the top tree) in {signCalls:N0} calls; verification 515 in {verifyCalls} calls");
+                          $"(specification {specification:N0} with the top tree) in {signCalls:N0} eight-state and {signOneStateCalls} one-state calls; verification 515 in {verifyCalls} eight-state and {CountingPermuter.OneStateCalls} one-state calls");
     }
 
     /// <summary>The probability p of Section 7 and the average number of encoding attempts against 1/p.</summary>
@@ -271,7 +272,7 @@ internal static class LeanSphincsTests
         Check.True(Math.Abs(mean - 1 / p) < 5 * sigma, "average attempts within five standard errors of 1/p");
     }
 
-    /// <summary>The scalar, AVX2 and AVX-512 paths of the engine give the same keys and signatures.</summary>
+    /// <summary>The scalar, AVX2, AVX-512 and Neon paths of the engine give the same keys and signatures.</summary>
     private static void EnginePaths()
     {
         byte[] seed = Seed(400), message = Message(400);
@@ -306,6 +307,16 @@ internal static class LeanSphincsTests
             Check.True(LeanSphincsEngine<Avx512Permuter>.Verify(key.PublicKey, message, expected), "AVX-512 verification");
         }
         else Console.WriteLine("  AVX-512 not supported: its path is not tested");
+        if (NeonPermuter.IsSupported)
+        {
+            using LeanSphincsPrivateKey neon = LeanSphincsPrivateKey.FromSeed<NeonPermuter>(seed, 1);
+            Check.Equal(key.PublicKey, neon.PublicKey, "Neon path, public key");
+            byte[] signature = new byte[LeanSphincs.SignatureSize];
+            neon.Sign<NeonPermuter>(message, signature, 1);
+            Check.Equal(expected, signature, "Neon path, signature");
+            Check.True(LeanSphincsEngine<NeonPermuter>.Verify(key.PublicKey, message, expected), "Neon verification");
+        }
+        else Console.WriteLine("  Arm64 not supported: the Neon path is not tested");
     }
 
     /// <summary>Keys and signatures do not depend on the number of threads.</summary>
@@ -423,6 +434,11 @@ internal static class LeanSphincsTests
                 {
                     LeanSphincs.VerifyBatch<Avx512Permuter>(allKeys, allMessages, allSignatures, results, 1);
                     Check.True(results.SequenceEqual(expected), "batch, AVX-512 path");
+                }
+                if (NeonPermuter.IsSupported)
+                {
+                    LeanSphincs.VerifyBatch<NeonPermuter>(allKeys, allMessages, allSignatures, results, 1);
+                    Check.True(results.SequenceEqual(expected), "batch, Neon path");
                 }
             }
 
