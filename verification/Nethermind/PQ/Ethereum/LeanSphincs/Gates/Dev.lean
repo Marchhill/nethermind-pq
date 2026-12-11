@@ -339,17 +339,46 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
       Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure, SpanView.asReadOnly]
   simp only [wotsEntryFrame] at readOnlyK
   cil_loop_advance [hashValidK, hashROValidK, digitsValidK, readOnlyK]
-  cil_loop_call digitsHolds (⟨.address hashAt, 32, 1, false⟩, ⟨.address digitsAt, 36, 4, true⟩, digitsAt,
-      keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4))
-    at wotsDigitsSite [hashROValidK, digitsValidK]
-  case precondition.digitsMethod =>
-    refine ⟨formedK, hashROValidK, rfl, ⟨rfl, by simp [keccak_length], ?_⟩, by simp [keccak_length], digitsValidK, rfl,
+  refine CIL.Safety.loop_terminates_call digitsHolds
+    ((⟨.address hashAt, 32, 1, false⟩, ⟨.address digitsAt, 36, 4, true⟩, digitsAt,
+      keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4)) :
+      SpanView × SpanView × Reference × List (BitVec 8))
+    (by cil_lookup [wotsEntryFrame]) wotsDigitsSite.call
+    (by cil_checked_step_normalized [CIL.truth, hashROValidK, digitsValidK]) (by rfl) ?_ ?_
+  · refine ⟨formedK, hashROValidK, rfl, ⟨rfl, by simp [keccak_length], ?_⟩, by simp [keccak_length], digitsValidK, rfl,
       rfl, rfl, by decide, fun i bound => ?_, fun _ eq => ?_⟩
     · exact Contents.of_read formedK (by decide) (alignment := 1) (by simpa [elementBytes_one, keccak_length] using hashedK)
     · simpa [Reference.element] using access_slice formedK digitsAccK (4 * (0 + i)) 4 (by decide) (by omega)
     · cases eq
       exact Or.inl (Nat.ne_of_lt (by rw [fresh2]; exact live1))
-  all_goals sorry
+  intro mD sumD callD
+  obtain ⟨_, invokedD⟩ := callD.invoked
+  have confinedD := callD.framed
+  have digitsD := callD.post
+  clear callD
+  dsimp only [digitsContract] at digitsD confinedD ⊢
+  obtain ⟨digitsContents, sumEq⟩ := digitsD
+  subst sumEq
+  have formedD := invoke_preserves_wellFormed _ _ _ _ _ _ _ formedK invokedD
+  have hashBelow : entered.nextIdentity < m1.nextIdentity := by rw [← fresh1]; exact live1
+  have digitsNe4 : digitsAt.allocation ≠ home4.allocation :=
+    Nat.ne_of_gt (by rw [fresh2]; exact Nat.lt_trans h4.2 hashBelow)
+  have digitsNe6 : digitsAt.allocation ≠ home6.allocation :=
+    Nat.ne_of_gt (by rw [fresh2]; exact Nat.lt_trans h6.2 hashBelow)
+  have frameD := frameK.after_owned confinedD formedD (fresh := [(digitsAt, 4 * 36)])
+    (fun entry member => ⟨entry, List.mem_append_left _ member, by simp [Within]⟩)
+    (fun entry member => by
+      simp only [List.mem_singleton] at member; subst member; dsimp only; rw [fresh2]
+      exact Nat.le_trans enteredGrows (Nat.le_of_lt hashBelow))
+    (fun index kind home slot entry member => by
+      simp only [List.mem_singleton] at member; subst member
+      rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp [wotsEntry.frame] at slot
+      all_goals (obtain ⟨-, rfl⟩ := slot; dsimp only; first | exact digitsNe4.symm | exact digitsNe6.symm))
+  by_cases ok : (digitList (keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4)) 36).sum =
+      340#32
+  · sorry
+  · cil_loop_finish [ok]
+    all_goals sorry
 
 #print axioms wots_runs
 
