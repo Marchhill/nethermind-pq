@@ -738,7 +738,8 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
                     simp only [List.mem_singleton] at member; subst member
                     exact Or.inr (Or.inl (Nat.le_refl _)))
               · rw [cs, stepped]
-                exact storeLocal_bytes_read st endsNe6.symm returnedT
+                exact storeLocal_bytes_read (r := { endsAt with offset := endsAt.offset + 18 * i.toNat }) st
+                  endsNe6.symm returnedT
               · have r1 := confinedA.read_apart tframe.wellFormed (tdigits index x found) (fun entry member => by
                   simp only [List.mem_singleton] at member; subst member
                   exact Or.inl (by simpa [Reference.element] using digitsNeBase))
@@ -790,7 +791,7 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
         have keyOld : keyAt.allocation < memory.nextIdentity := formed.access_bound kAccess
         have endsNeBase : endsAt.allocation ≠ base.allocation := Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld endsYoung)
         have sv18S := frame.caller_valid formed sv18
-        cil_loop_advance [wotsFrame, stays, frame.caller_slice formed cut18, frame.caller_valid formed valid, width,
+        cil_loop_advance [wotsFrame, stays, show ¬ ((36 : Int) < 36) by decide, frame.caller_slice formed cut18, frame.caller_valid formed valid, width,
           writable, show 18 ≤ buffer.length by omega]
         have roomS : access sm (base.element 1 18) 670 1 true = .ok () :=
           (frame.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
@@ -833,8 +834,8 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
           simp [Within, Reference.element, endsLen] <;> omega⟩ (by simpa [Reference.element] using baseOld)
         have copy := copy_step (body := wotsBody) (pc := 134)
           (frame := wotsFrame memory buffer message signature hashAt digitsAt endsAt home4 home6 tmp value)
-          (slot := 2) rfl endsValidA rfl rfl rfl rfl (by decide) (frameA.caller_valid formed sv40) sw40 swr40 sa40
-          (by omega) endsReadA ww
+          (slot := 2) rfl endsValidA rfl rfl rfl rfl (by show (0 : Nat) < 648; decide) (frameA.caller_valid formed sv40)
+          sw40 swr40 sa40 (by show 648 ≤ s40.length; omega) endsReadA ww
         have bvW := frameW.caller_valid formed valid
         have readOnlyStep : modelStep (some (.memory .spanReadOnly)) wotsBody 136
             (wotsFrame memory buffer message signature hashAt digitsAt endsAt home4 home6 tmp value)
