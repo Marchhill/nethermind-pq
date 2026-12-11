@@ -592,7 +592,7 @@ theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) 
   rw [spec, ← digitsEq]
   by_cases sum : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32
   · rw [if_pos sum, if_neg (fun different => different (accepts.mp sum))]
-    congr 1
+    refine congrArg some ?_
     have key := thBytes_eq (P ++ addressBytes layer tree 1#32 leaf 0#32 0#32 ++
         wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36) signature 36)
       (P.map (·.toNat.toUInt8)) (adrs layer.toNat tree.toNat WOTS_PK leaf.toNat)
@@ -604,7 +604,7 @@ theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) 
       rw [chunks, N, show (18 : Nat) = 17 + 1 from rfl, toChunks_eq_blocks]
       exact blocks_range 17 36 _ (by simp [long])
     rw [wotsKey, key, List.idRun_mapM, pieces, wotsEnds, List.map_flatten, List.map_map]
-    congr 2
+    refine congrArg (th _ _) (congrArg List.flatten ?_)
     apply List.ext_getElem
     · simp
     · intro i inLeft inRight
