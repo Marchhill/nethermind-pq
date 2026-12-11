@@ -585,6 +585,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       home9 home10 ⟨.null, 0, 1, false⟩)
     (slot := 0) rfl pValid5 (by rw [pW, pWidth]) (by rw [pWr, pReadOnly]) pAt pLen (by decide) bufferValid5 rfl rfl rfl
     (Nat.le_of_ble_eq_true rfl) pRead5 wC
+  simp only [verifyFrame] at copyP
   have homeNe : ∀ (fresh : Reference), entered.nextIdentity ≤ fresh.allocation →
       ∀ home ∈ [home4, home7, home8, home9, home10], fresh.allocation ≠ home.allocation := by
     intro fresh young home member
