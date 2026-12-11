@@ -41,6 +41,7 @@ syntax "prove_fors " ident ident ident ident ident ident ident ident ident : com
 
 open Lean Elab Command in
 set_option hygiene false in
+set_option maxRecDepth 100000 in
 elab_rules : command
   | `(prove_fors $holds $callee $body $thCallee $waCallee $climbCallee $thGiven $waHolds $climbGiven) => do
     let waTag := mkIdent (`precondition ++ waCallee.getId)
