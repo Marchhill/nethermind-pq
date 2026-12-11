@@ -244,7 +244,8 @@ theorem allocateStack_preserves_static_world {descriptors : List CIL.StaticDescr
   repeat' first
     | exact world
     | solve | exact write_preserves_static_world _ _ _ _ _ _
-        (allocateHome_preserves_static_world _ _ _ _ _ _ formed world (by assumption)) (checkedAt_ok (by assumption))
+                  (allocateHome_preserves_static_world _ _ _ _ _ _ formed world (by assumption))
+                  (checkedAt_ok (by assumption))
     | solve | exact allocateHome_preserves_static_world _ _ _ _ _ _ formed world (by assumption)
     | contradiction
     | cases h
