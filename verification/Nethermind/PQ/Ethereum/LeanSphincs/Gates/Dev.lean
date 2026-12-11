@@ -962,4 +962,21 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
 
 #print axioms wots_runs
 
+theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
+    (fun linked => wotsContract.Holds linked wots) := by
+  rintro linked ⟨rest, rfl⟩ keccak
+  have thHolds := th_holds _ ⟨rest, rfl⟩ keccak
+  have waHolds := writeAddress_holds.extend (linked := Extracted.program ++ rest) ⟨rest, rfl⟩
+  have digitsHolds := digits_holds.extend (linked := Extracted.program ++ rest) ⟨rest, rfl⟩
+  have keccakHolds : Nethermind.PQ.Hashing.keccak256Contract.Holds (Extracted.program ++ rest) 5 := keccak
+  have found : (Extracted.program ++ rest)[wots]? = some wotsBody := by
+    have own := wots.found
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp own).1]; exact own
+  intro c memory permitted
+  obtain ⟨fuel, final, values, ran, framed, out, rfl, post⟩ :=
+    wots_runs c memory permitted rest found thHolds waHolds digitsHolds keccakHolds
+  exact MethodContract.Holds.intro final out ⟨fuel, ran⟩ framed post
+
+#print axioms correctness
+
 end LeanSphincsProof.Wots
