@@ -535,7 +535,7 @@ theorem allocate_stack {m : Memory} {frame : Frame} {size : Nat} (formed : m.Wel
       by omega, ↓reduceIte, show List.replicate size 0#8 = List.replicate size (0 : BitVec 8) from rfl, written]
   · rw [(write_views_nextIdentity written).2]; exact fresh.2.2
 
-/-- `Th(buffer, payload, output)`: for a read-only byte span whose first `40 + payload` bytes are `bytes` and a
+/-- `Th(buffer, payload, output)`: for a read-only byte span whose first `thHeaderLen + payload` bytes are `bytes` and a
     writable byte span of at least 18 bytes, with room for its 32-byte `stackalloc`, writes the first 18 bytes of
     `keccak256Bytes bytes` to `output` and no other caller memory. -/
 def thContract : MethodContract (SpanView × Reference × CIL.W32 × List (BitVec 8) × SpanView × Reference) Unit where
@@ -543,7 +543,7 @@ def thContract : MethodContract (SpanView × Reference × CIL.W32 × List (BitVe
   results _ := []
   pre := fun (buffer, source, payload, bytes, output, target) memory => memory.WellFormed ∧
     buffer.validate memory = .ok () ∧ buffer.width = 1 ∧ buffer.writable = false ∧
-    buffer.reference = .address source ∧ bytes.length = 40 + payload.toNat ∧ bytes.length ≤ buffer.length ∧
+    buffer.reference = .address source ∧ bytes.length = thHeaderLen + payload.toNat ∧ bytes.length ≤ buffer.length ∧
     read memory source bytes.length 1 = .ok bytes ∧
     output.validate memory = .ok () ∧ output.width = 1 ∧ output.writable = true ∧
     output.reference = .address target ∧ 18 ≤ output.length ∧ access memory target 18 1 true = .ok () ∧
@@ -570,7 +570,7 @@ structure ClimbCall where
   pathBytes : List (BitVec 8)
   start : List (BitVec 8)
 
-/-- `Climb(buffer, layer, tree, type, keyPair, position, path, height, node)`: for a 76-byte buffer whose first 18
+/-- `Climb(buffer, layer, tree, type, keyPair, position, path, height, node)`: for a `climbBufLen`-byte buffer whose first 18
     bytes are `P`, a path of `height ≤ 18` siblings and an 18-byte node apart from both, replaces the node by
     `climbNode` of it, writing nothing but the node and bytes 18 to 75 of the buffer. -/
 def climbContract : MethodContract ClimbCall Unit where
@@ -580,7 +580,7 @@ def climbContract : MethodContract ClimbCall Unit where
   results _ := []
   pre c memory := memory.WellFormed ∧
     c.buffer.validate memory = .ok () ∧ c.buffer.width = 1 ∧ c.buffer.writable = true ∧
-    c.buffer.reference = .address c.base ∧ 76 ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
+    c.buffer.reference = .address c.base ∧ climbBufLen ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
     access memory (c.base.element 1 18) 58 1 true = .ok () ∧
     c.path.validate memory = .ok () ∧ c.path.width = 1 ∧ c.path.writable = false ∧
     c.path.reference = .address c.pathAt ∧ 18 * c.height.toNat ≤ c.path.length ∧
@@ -588,7 +588,7 @@ def climbContract : MethodContract ClimbCall Unit where
     c.node.validate memory = .ok () ∧ c.node.width = 1 ∧ c.node.writable = true ∧
     c.node.reference = .address c.nodeAt ∧ c.node.length = 18 ∧ read memory c.nodeAt 18 1 = .ok c.start ∧
     access memory c.nodeAt 18 1 true = .ok () ∧
-    c.height.toNat ≤ 18 ∧ Apart c.nodeAt 18 (c.base, 76) ∧ Apart c.pathAt (18 * c.height.toNat) (c.base, 76) ∧
+    c.height.toNat ≤ 18 ∧ Apart c.nodeAt 18 (c.base, climbBufLen) ∧ Apart c.pathAt (18 * c.height.toNat) (c.base, climbBufLen) ∧
     Apart c.pathAt (18 * c.height.toNat) (c.nodeAt, 18) ∧
     stackReservation 200 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
   footprint c := [(c.base.element 1 18, 1 * 58), (c.nodeAt, 1 * 18)]
@@ -610,8 +610,8 @@ structure ForsCall where
   idx : List (BitVec 32)
   openingBytes : List (BitVec 8)
 
-/-- `ForsPublicKey(buffer, tree, leaf, indices, opening, key)`: for a buffer of at least 328 bytes whose first 18
-    are `P`, 16 indices, a 3168-byte opening and an 18-byte key, apart from each other, writes `forsKey` to the key,
+/-- `ForsPublicKey(buffer, tree, leaf, indices, opening, key)`: for a buffer of at least `forsBufLen` bytes whose
+    first 18 are `P`, 16 indices, a `forsOpeningLen`-byte opening and an 18-byte key, apart from each other, writes `forsKey` to the key,
     writing nothing but the key and bytes 18 to 327 of the buffer. -/
 def forsContract : MethodContract ForsCall Unit where
   args c := [.bufferSpan c.buffer, .scalar (.i64 c.tree), .scalar (.i32 c.leaf), .bufferSpan c.indices,
@@ -619,16 +619,17 @@ def forsContract : MethodContract ForsCall Unit where
   results _ := []
   pre c memory := memory.WellFormed ∧
     c.buffer.validate memory = .ok () ∧ c.buffer.width = 1 ∧ c.buffer.writable = true ∧
-    c.buffer.reference = .address c.base ∧ 328 ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
+    c.buffer.reference = .address c.base ∧ forsBufLen ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
     access memory (c.base.element 1 18) 310 1 true = .ok () ∧
     c.indices.validate memory = .ok () ∧ c.indices.writable = false ∧ SpanContents memory c.indices 4 c.idx ∧
     c.idx.length = 16 ∧
     c.opening.validate memory = .ok () ∧ c.opening.width = 1 ∧ c.opening.writable = false ∧
-    c.opening.reference = .address c.openingAt ∧ 3168 ≤ c.opening.length ∧
-    read memory c.openingAt 3168 1 = .ok c.openingBytes ∧
+    c.opening.reference = .address c.openingAt ∧ forsOpeningLen ≤ c.opening.length ∧
+    read memory c.openingAt forsOpeningLen 1 = .ok c.openingBytes ∧
     c.key.validate memory = .ok () ∧ c.key.width = 1 ∧ c.key.writable = true ∧
     c.key.reference = .address c.keyAt ∧ c.key.length = 18 ∧ access memory c.keyAt 18 1 true = .ok () ∧
-    Apart c.keyAt 18 (c.base, 328) ∧ Apart c.openingAt 3168 (c.base, 328) ∧ Apart c.openingAt 3168 (c.keyAt, 18) ∧
+    Apart c.keyAt 18 (c.base, forsBufLen) ∧ Apart c.openingAt forsOpeningLen (c.base, forsBufLen) ∧
+    Apart c.openingAt forsOpeningLen (c.keyAt, 18) ∧
     (∀ entry ∈ [(c.base.element 1 18, 1 * 310), (c.keyAt, 1 * 18)], SpanApart c.indices entry) ∧
     stackReservation 288 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
   footprint c := [(c.base.element 1 18, 1 * 310), (c.keyAt, 1 * 18)]
@@ -655,8 +656,8 @@ structure WotsCall where
 def WotsCall.digits (c : WotsCall) : List (BitVec 32) :=
   digitList (wotsHash c.P c.layer c.tree c.leaf c.M (c.signatureBytes.take 4)) 36
 
-/-- `WotsPublicKey(buffer, layer, tree, leaf, m, signature, key)`: for a buffer of at least 688 bytes whose first 18
-    are `P`, an 18-byte message, a 652-byte signature and an 18-byte key, the buffer apart from the others and the
+/-- `WotsPublicKey(buffer, layer, tree, leaf, m, signature, key)`: for a buffer of at least `verifyBufLen` bytes
+    whose first 18 are `P`, an 18-byte message, a `layerSigLen`-byte signature and an 18-byte key, the buffer apart from the others and the
     signature apart from the key, returns whether the digits sum to 340 and, if they do, writes `wotsKey` to the key,
     writing nothing but the key and bytes 18 to 687 of the buffer. The message may be the key. -/
 def wotsContract : MethodContract WotsCall Bool where
@@ -665,17 +666,17 @@ def wotsContract : MethodContract WotsCall Bool where
   results ok := [.scalar (.i32 (if ok then 1#32 else 0#32))]
   pre c memory := memory.WellFormed ∧
     c.buffer.validate memory = .ok () ∧ c.buffer.width = 1 ∧ c.buffer.writable = true ∧
-    c.buffer.reference = .address c.base ∧ 688 ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
+    c.buffer.reference = .address c.base ∧ verifyBufLen ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
     access memory (c.base.element 1 18) 670 1 true = .ok () ∧
     c.message.validate memory = .ok () ∧ c.message.width = 1 ∧ c.message.writable = false ∧
     c.message.reference = .address c.messageAt ∧ c.message.length = 18 ∧ read memory c.messageAt 18 1 = .ok c.M ∧
     c.signature.validate memory = .ok () ∧ c.signature.width = 1 ∧ c.signature.writable = false ∧
-    c.signature.reference = .address c.signatureAt ∧ c.signature.length = 652 ∧
-    read memory c.signatureAt 652 1 = .ok c.signatureBytes ∧
+    c.signature.reference = .address c.signatureAt ∧ c.signature.length = layerSigLen ∧
+    read memory c.signatureAt layerSigLen 1 = .ok c.signatureBytes ∧
     c.key.validate memory = .ok () ∧ c.key.width = 1 ∧ c.key.writable = true ∧
     c.key.reference = .address c.keyAt ∧ c.key.length = 18 ∧ access memory c.keyAt 18 1 true = .ok () ∧
-    Apart c.keyAt 18 (c.base, 688) ∧ Apart c.messageAt 18 (c.base, 688) ∧ Apart c.signatureAt 652 (c.base, 688) ∧
-    Apart c.signatureAt 652 (c.keyAt, 18) ∧
+    Apart c.keyAt 18 (c.base, verifyBufLen) ∧ Apart c.messageAt 18 (c.base, verifyBufLen) ∧
+    Apart c.signatureAt layerSigLen (c.base, verifyBufLen) ∧ Apart c.signatureAt layerSigLen (c.keyAt, 18) ∧
     stackReservation 32 + stackReservation 144 + stackReservation 648 ≤ memory.stackLimit ∧
     memory.stackLimit ≤ maxDynamicStack
   footprint c := [(c.base.element 1 18, 1 * 670), (c.keyAt, 1 * 18)]

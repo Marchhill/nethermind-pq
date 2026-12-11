@@ -260,14 +260,14 @@ elab_rules : command
           (room : access memory (base.element 1 18) 58 1 true = .ok ())
           (pRead : read memory pathAt (18 * height.toNat) 1 = .ok pathBytes)
           (nRead : read memory nodeAt 18 1 = .ok start) (nAccess : access memory nodeAt 18 1 true = .ok ())
-          (nodeApart : Apart nodeAt 18 (base, 76))
+          (nodeApart : Apart nodeAt 18 (base, climbBufLen))
           (stack : stackReservation 200 ≤ memory.stackLimit) (stackMax : memory.stackLimit ≤ maxDynamicStack)
           (thHolds : thContract.Holds (Extracted.program ++ rest) $thCallee)
           (waHolds : writeAddressContract.Holds (Extracted.program ++ rest) $waCallee)
-          (address : buffer.reference = .address base) (long : 76 ≤ buffer.length)
+          (address : buffer.reference = .address base) (long : climbBufLen ≤ buffer.length)
           (pAddress : path.reference = .address pathAt) (pLong : 18 * height.toNat ≤ path.length)
           (nAddress : node.reference = .address nodeAt) (nLong : node.length = 18) (short : height.toNat ≤ 18)
-          (pathApart : Apart pathAt (18 * height.toNat) (base, 76))
+          (pathApart : Apart pathAt (18 * height.toNat) (base, climbBufLen))
           (pathNodeApart : Apart pathAt (18 * height.toNat) (nodeAt, 18)) :
           ∃ fuel final, invoke (Extracted.program ++ rest) fuel $callee
             [.bufferSpan buffer, .scalar (.i32 layer), .scalar (.i64 tree), .scalar (.i32 type), .scalar (.i32 keyPair),
