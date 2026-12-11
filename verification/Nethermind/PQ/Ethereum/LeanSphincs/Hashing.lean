@@ -81,7 +81,8 @@ elab_rules : command
             checkedAt, Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]) setup ?_
           obtain ⟨hash, m1, allocated, formed1, fresh, offset, below1, live1, hashRoom⟩ :=
             allocate_stack (frame := thEntry.frame entered buffer) (size := 32) formed (by decide) (by decide)
-              (by simpa [thEntry.frame] using stack) stackMax
+              (by simpa [thEntry.frame] using Nat.le_trans (show stackReservation 32 ≤ stackReservation 200 by decide) stack)
+              stackMax
           have allocStep : step $method .localloc 2
               [.bufferSpan buffer, .scalar (.i32 payload), .bufferSpan output] (thEntry.frame entered buffer)
               [.scalar (.i64 32#64)] entered = .ok (.next 3 [.reference (.address hash)]
@@ -126,7 +127,8 @@ elab_rules : command
           cil_contract_call keccakHolds
             (⟨input, ⟨.address hash, 32, 1, true⟩, source, hash, bytes⟩ : Nethermind.PQ.Hashing.Keccak256Call)
             [formed1, inputValid, inputWidth.trans width, inputMode.trans readOnly, inputRef, inputLen, sourceRead,
-              hashValid, hashRoom] with m2 out2 call2
+              hashValid, hashRoom, show stackReservation 200 ≤ m1.stackLimit by rw [allocateStack_stackLimit allocated]; exact stack,
+              show m1.stackLimit ≤ maxDynamicStack by rw [allocateStack_stackLimit allocated]; exact stackMax] with m2 out2 call2
           have formed2 := call2.wellFormed formed1
           have hashed : read m2 hash 32 1 = .ok (keccakBytes bytes) := by rw [← keccak256Bytes_eq]; exact call2.post
           have hashValid2 : SpanView.validate ⟨.address hash, 32, 1, true⟩ m2 = .ok () :=
@@ -259,7 +261,7 @@ elab_rules : command
           (pRead : read memory pathAt (18 * height.toNat) 1 = .ok pathBytes)
           (nRead : read memory nodeAt 18 1 = .ok start) (nAccess : access memory nodeAt 18 1 true = .ok ())
           (nodeApart : Apart nodeAt 18 (base, 76))
-          (stack : stackReservation 32 ≤ memory.stackLimit) (stackMax : memory.stackLimit ≤ maxDynamicStack)
+          (stack : stackReservation 200 ≤ memory.stackLimit) (stackMax : memory.stackLimit ≤ maxDynamicStack)
           (thHolds : thContract.Holds (Extracted.program ++ rest) $thCallee)
           (waHolds : writeAddressContract.Holds (Extracted.program ++ rest) $waCallee)
           (address : buffer.reference = .address base) (long : 76 ≤ buffer.length)

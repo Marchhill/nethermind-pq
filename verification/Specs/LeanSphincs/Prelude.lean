@@ -12,6 +12,15 @@ the three things the vendored files use from them, each defined as upstream defi
 
 notation "ℕ" => Nat
 
+/-
+`List.toChunks` below is copied verbatim from Batteries at b4b25a3 (`Batteries/Data/List/Basic.lean`), which carries
+this notice; Batteries' LICENSE is the Apache License, Version 2.0:
+
+Copyright (c) 2016 Microsoft Corporation. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Leonardo de Moura
+-/
+
 namespace List
 
 /--

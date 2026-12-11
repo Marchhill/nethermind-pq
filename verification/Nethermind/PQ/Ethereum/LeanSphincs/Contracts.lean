@@ -547,7 +547,7 @@ def thContract : MethodContract (SpanView × Reference × CIL.W32 × List (BitVe
     read memory source bytes.length 1 = .ok bytes ∧
     output.validate memory = .ok () ∧ output.width = 1 ∧ output.writable = true ∧
     output.reference = .address target ∧ 18 ≤ output.length ∧ access memory target 18 1 true = .ok () ∧
-    stackReservation 32 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
+    stackReservation 200 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
   footprint := fun (_, _, _, _, _, target) => [(target, 1 * 18)]
   post := fun (_, _, _, bytes, _, target) _ final _ =>
     read final target 18 1 = .ok ((keccakBytes bytes).take 18)
@@ -590,7 +590,7 @@ def climbContract : MethodContract ClimbCall Unit where
     access memory c.nodeAt 18 1 true = .ok () ∧
     c.height.toNat ≤ 18 ∧ Apart c.nodeAt 18 (c.base, 76) ∧ Apart c.pathAt (18 * c.height.toNat) (c.base, 76) ∧
     Apart c.pathAt (18 * c.height.toNat) (c.nodeAt, 18) ∧
-    stackReservation 32 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
+    stackReservation 200 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
   footprint c := [(c.base.element 1 18, 1 * 58), (c.nodeAt, 1 * 18)]
   post c _ final _ := read final c.nodeAt 18 1 =
     .ok (climbNode c.P c.layer c.tree c.type c.keyPair c.position c.pathBytes c.height.toNat c.start)

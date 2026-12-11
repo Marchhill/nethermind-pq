@@ -69,10 +69,14 @@ specification, `Model`, `Contracts`, `Digest`, `Positions` or `Refinement` depen
   stack limit) merged in. The pin moves to
   `main` once those merge.
 - ethereum/lean-sphincs `164608f`.
+- .NET SDK `11.0.100`, which builds the `Nethermind.PQ.dll` (SHA-256 in `gates.json`) that the gates and the `Keccak256`
+  contract pin. Another SDK, `11.0.100-rc.1.26425.128` among them, can compile a different assembly that the gates
+  reject; `verification.yml` pins this one.
 
 ## Run
 
-Install elan, the .NET SDK of `global.json` and the `leancil` tool built from the pinned revision.
+Install elan, .NET SDK `11.0.100` (pinned in `global.json` with `rollForward` set to `disable`) and the `leancil` tool
+built from the pinned revision.
 
 ```bash
 dotnet build src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj -c Release -f net11.0 \

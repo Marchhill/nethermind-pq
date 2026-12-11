@@ -7,10 +7,16 @@ on:
       - .github/workflows/verification.yml
       - global.json
       - Directory.Build.props
+      - scripts/check-committed.sh
       - scripts/vendor-lean-sphincs-spec.py
       - src/Directory.Build.props
       - src/Nethermind.PQ/**
       - src/Nethermind.PQ.Ethereum/**
+      - tests/Nethermind.PQ.Tests/Check.cs
+      - tests/Nethermind.PQ.Tests/Keccak*.cs
+      - tests/Nethermind.PQ.Tests/Nethermind.PQ.Tests.csproj
+      - tests/Nethermind.PQ.Tests/Program.cs
+      - tests/Nethermind.PQ.Tests/TestOptions.cs
       - verification/**
   push:
     branches: [main]
@@ -34,12 +40,15 @@ env:
   ELAN_VERSION: v4.2.4
   ELAN_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
   LEAN_SPHINCS_COMMIT: 164608fbb6652e77625b1d024ab85a8c738d808e
+  # The SDK that builds the Nethermind.PQ.dll whose SHA-256 gates.json and the Keccak256 contract pin; another SDK
+  # can compile a different assembly.
+  PROOF_SDK: 11.0.100
 
 jobs:
   gates:
     name: Specification and gates
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -51,18 +60,33 @@ jobs:
             "$LEAN_SPHINCS_COMMIT"
           git -C "$RUNNER_TEMP/lean-sphincs" checkout --quiet FETCH_HEAD
           python3 scripts/vendor-lean-sphincs-spec.py "$RUNNER_TEMP/lean-sphincs"
-          git diff --exit-code -- verification/Specs verification/SpecTests
+          scripts/check-committed.sh verification/Specs verification/SpecTests
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
         with:
-          global-json-file: global.json
+          dotnet-version: ${{ env.PROOF_SDK }}
+
+      # Without this, global.json's roll-forward would let a preinstalled SDK build the assembly.
+      - name: Pin the SDK
+        run: |
+          jq --arg sdk "$PROOF_SDK" '.sdk.version = $sdk | .sdk.rollForward = "disable"' global.json > "$RUNNER_TEMP/global.json"
+          mv "$RUNNER_TEMP/global.json" global.json
+          dotnet --version
 
       # Reproducible, so that Nethermind.PQ.dll has the SHA-256 that gates.json and the Keccak256 contract pin.
       - name: Build Nethermind.PQ.Ethereum
         run: >-
           dotnet build src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj -c Release -f net11.0
           -p:ContinuousIntegrationBuild=true -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=none
+
+      # The gates assume Keccak256's contract instead of proving it, so its known answers run on the assembly they pin.
+      - name: Test the managed Keccak
+        run: |
+          dotnet run --project tests/Nethermind.PQ.Tests -c Release -f net11.0 -p:ContinuousIntegrationBuild=true \
+            -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=none -- --filter Keccak
+          cmp src/Nethermind.PQ.Ethereum/bin/Release/net11.0/Nethermind.PQ.dll \
+            tests/Nethermind.PQ.Tests/bin/Release/net11.0/Nethermind.PQ.dll
 
       - name: Cache Lean toolchain
         uses: actions/cache@v5
@@ -105,9 +129,12 @@ jobs:
         run: lake build
 
       # Overwrites the committed sidecar, so the gates check the export and the last step catches a stale commit.
+      # Shares the library's packages, so LeanCIL is built once.
       - name: Export the Keccak256 contract
         working-directory: verification/interface
         run: |
+          mkdir -p .lake
+          ln -sfn ../../.lake/packages .lake/packages
           lake build
           leancil export-contracts exports.json --output ../contracts/Nethermind.PQ.leancil.contracts
 
@@ -118,7 +145,7 @@ jobs:
           leancil gates gates.json 2>&1 | tee artifacts/gates.log
 
       - name: Check the committed contract
-        run: git diff --exit-code -- verification/contracts
+        run: scripts/check-committed.sh verification/contracts
 
       - name: Upload gate artifacts
         if: failure()
