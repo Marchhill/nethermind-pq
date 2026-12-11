@@ -801,6 +801,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
         simp only [Option.bind_some, ← spec2]
         try simp only [id_bind, id_map]
         rw [← List.map_drop, beq_map]
+        rfl
 
 #print axioms verifyLayer_eq
 #print axioms verify_eq
