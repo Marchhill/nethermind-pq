@@ -575,7 +575,7 @@ theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) 
     omega
   have lenDigits : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).length = 36 := by
     simp [digitList]
-  obtain ⟨sumEq, -⟩ := digitSum_toNat _ small (by rw [lenDigits])
+  obtain ⟨sumEq, -⟩ := digitSum_toNat _ small (Nat.le_of_eq lenDigits)
   have accepts : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32 ↔
       ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).map (·.toNat)).sum = T := by
     rw [BitVec.toNat_eq, sumEq]
@@ -591,7 +591,7 @@ theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) 
                 ((signature.map (·.toNat.toUInt8)).take 4)).getD i 0) (W - 1))))) := rfl
   rw [spec, ← digitsEq]
   by_cases sum : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32
-  · rw [if_pos sum, if_neg (not_not.mpr (accepts.mp sum))]
+  · rw [if_pos sum, if_neg (fun different => different (accepts.mp sum))]
     congr 1
     have key := thBytes_eq (P ++ addressBytes layer tree 1#32 leaf 0#32 0#32 ++
         wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36) signature 36)
