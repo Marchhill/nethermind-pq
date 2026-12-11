@@ -4,14 +4,24 @@ open CIL.Safety
 open CIL (W32 W64)
 namespace LeanSphincsProof.Wots
 
-#eval show IO Unit from do
-  for (m, k) in Extracted.program.zipIdx do
-    IO.println s!"method {k} locals {repr m.locals}"
-    for (i, n) in m.code.zipIdx do
-      let text := (toString (repr i)).replace "\n" " "
-      let words := (text.splitOn " ").filter (· ≠ "")
-      let short := " ".intercalate words
-      let names := (short.splitOn "name := ").drop 1 |>.map (fun s => (s.splitOn ",").headD "")
-      IO.println s!"{k}.{n}: {short.take 90} {names}"
+bind_method wots wotsBody :=
+  "System.Boolean Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WotsPublicKey(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.UInt32,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Byte>)"
+bind_callee th thBody :=
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::Th(System.ReadOnlySpan`1<System.Byte>,System.Int32,System.Span`1<System.Byte>)"
+  from wotsBody [0]
+bind_callee writeAddress writeAddressBody :=
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WriteAddress(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.Int32,System.UInt32,System.UInt32,System.UInt32)"
+  from wotsBody [0]
+bind_callee digitsMethod digitsBody :=
+  "System.Int32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::Digits(System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Int32>)"
+  from wotsBody
+bind_callee writeBigEndian writeBigEndianBody :=
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WriteBigEndian(System.Span`1<System.Byte>,System.UInt64,System.Int32)"
+  from writeAddressBody [0]
+
+#eval (wots, th, writeAddress, digitsMethod, writeBigEndian)
+
+prove_digits digits_holds digitsMethod digitsBody
+#print axioms digits_holds
 
 end LeanSphincsProof.Wots
