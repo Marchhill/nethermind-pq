@@ -752,10 +752,9 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
   have layer0 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 0 signature
   have layer1 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 1 signature
   have layer2 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 2 signature
-  simp only [show N + K * (A + 1) * N = 3186 from rfl, show 4 + V * N + 5 * N = 742 from rfl,
-    show 4 + V * N = 652 from rfl, show LAYERS.getD 0 0 = 5 from rfl, show LAYERS.getD 1 0 = 5 from rfl,
-    show LAYERS.getD 2 0 = 18 from rfl, show 18 + 3168 = 3186 from rfl, show 4 + V * 18 + 5 * 18 = 742 from rfl,
-    show 4 + V * 18 = 652 from rfl, List.map_take, List.map_drop, List.drop_drop, Fin.val_zero, Fin.val_one, Fin.val_two] at layer0 layer1 layer2 ⊢
+  simp only [show N = 18 from rfl, show K = 16 from rfl, show A = 10 from rfl, show V = 36 from rfl,
+    show LAYERS.getD 0 0 = 5 from rfl, show LAYERS.getD 1 0 = 5 from rfl, show LAYERS.getD 2 0 = 18 from rfl,
+    List.map_take, List.map_drop, List.drop_drop, Fin.val_zero, Fin.val_one, Fin.val_two] at layer0 layer1 layer2 ⊢
   have rest2 : ((signature.map (·.toNat.toUInt8)).drop 4670).take 976 = (signature.map (·.toNat.toUInt8)).drop 4670 :=
     List.take_of_length_le (by simp [sigLong])
   simp only [verifyLayers]
