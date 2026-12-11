@@ -730,7 +730,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (by rfl) ?_ ?_
   · refine ⟨frameL8.wellFormed, bufferValidL, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefixL, bufferRoomL, indicesROValidL, rfl,
       ⟨rfl, by simp [forsIndices], indicesL⟩, by simp [forsIndices], openingValidL, by rw [openingW, sWidth],
-      by rw [openingWr, sReadOnly], openingAt, by omega, openingRead, nodeValidL, rfl, rfl, rfl, rfl, nodeAccL,
+      by rw [openingWr, sReadOnly], openingAt, by dsimp only; omega, openingRead, nodeValidL, rfl, rfl, rfl, rfl, nodeAccL,
       Or.inl (Nat.ne_of_gt nodeAfter), Or.inl (Nat.ne_of_lt (Nat.lt_of_lt_of_le sOld bufferYoung)),
       Or.inl (Nat.ne_of_lt (Nat.lt_of_lt_of_le sOld nodeYoung)), ?_, by rw [limitL]; exact forsStack,
       by rw [limitL]; exact stackMax⟩
@@ -751,7 +751,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (fun entry member => by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
       rcases member with rfl | rfl
-      · exact ⟨(bufferAt, 688), by simp, by simp [Within, Reference.element]; omega⟩
+      · exact ⟨(bufferAt, 688), by simp, by simp [Within, Reference.element] <;> omega⟩
       · exact ⟨(nodeAt, 18), by simp, by simp [Within]⟩)
     (fun entry member => by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
@@ -817,7 +817,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       rcases cases3 with rfl | rfl | rfl <;> decide
     have lengthNat : (652 + height layer * 18 : W32).toNat = 652 + 18 * (height layer).toNat := by
       rcases cases3 with rfl | rfl | rfl <;> decide
-    have ofNatLayer : BitVec.ofNat 32 layer.toNat = layer := BitVec.ofNat_toNat _ |>.trans (BitVec.setWidth_eq _)
+    have ofNatLayer : BitVec.ofNat 32 layer.toNat = layer := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     have load4 := frame.load 4
     have load9 := frame.load 9
     cil_loop_advance [verifyFrame, int_lt (index := layer) small3 (by simpa using go), load4, load9]
@@ -946,7 +946,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       frame4p.caller_valid formed (SpanView.slice_valid _ _ _ _ _ partCut), partWidth, partWritable, nodeROValid4,
       show (layerOffset layer).toNat ≤ signature.length by rw [s5646]; omega,
       show (652 + height layer * 18 : W32).toNat ≤ signature.length - (layerOffset layer).toNat by rw [s5646]; omega,
-      show 652 ≤ part'.length by rw [partLength, lengthNat]; omega]
+      show 652 ≤ part'.length by rw [partLength, lengthNat]; omega, show 0 ≤ part'.length by omega,
+      show 652 ≤ part'.length - 0 by rw [partLength, lengthNat]; omega]
     have wotsAt : wotsSig.reference = .address { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat } := by
       rw [SpanView.slice_reference _ _ _ _ _ _ partAt wotsCut]; simp [partWidth, sWidth]
     have partBytes : read m4 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat }
@@ -987,7 +988,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
-        · exact ⟨(bufferAt, 688), by simp, by simp [Within, Reference.element]; omega⟩
+        · exact ⟨(bufferAt, 688), by simp, by simp [Within, Reference.element] <;> omega⟩
         · exact ⟨(nodeAt, 18), by simp, by simp [Within]⟩)
       (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
@@ -1109,7 +1110,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
-        · exact ⟨(bufferAt, 688), by simp, by simp [Within, Reference.element]; omega⟩
+        · exact ⟨(bufferAt, 688), by simp, by simp [Within, Reference.element] <;> omega⟩
         · exact ⟨(nodeAt, 18), by simp, by simp [Within]⟩)
       (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
@@ -1167,7 +1168,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     have layer3 : layer = (3 : W32) := BitVec.eq_of_toNat_eq (by simp; omega)
     subst layer3
     have stays : ¬ (3 : W32).toInt < (3 : W32).toInt := Int.lt_irrefl _
-    obtain ⟨root, rootCut, rootLen, rootW, rootWr⟩ := SpanView.slice_succeeds publicKey memory 18 18 pValid (by omega)
+    obtain ⟨root, rootCut, rootLen, rootW, rootWr⟩ := SpanView.slice_succeeds publicKey memory 18 (publicKey.length - 18) pValid (by omega)
+    have rootLen18 : root.length = 18 := by rw [rootLen]; omega
     have rootAtS : root.reference = .address { publicKeyAt with offset := publicKeyAt.offset + 18 } := by
       rw [SpanView.slice_reference _ _ _ _ _ publicKeyAt pAddress rootCut]; simp [pWidth]
     have rootRead : read sm { publicKeyAt with offset := publicKeyAt.offset + 18 } 18 1 = .ok (pk.drop 18) := by
@@ -1205,12 +1207,12 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     have framed := frame.confined.after_leaveFrame owned
     have nodeLen : v.length = 18 := read_length nodeRead
     have equal : (v == pk.drop 18) = verifyBytes pk mBytes sig := by
-      rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef]
-      simp [reached]
+      rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef,
+        show verifyLayers _ _ _ 3 _ = some v from reached]
     cil_loop_finish [verifyFrame, stays, show ¬ ((3 : Int) < 3) by decide, readOnlyE, nodeROValidS,
       frame.caller_slice formed rootCut, frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut),
       frame.caller_valid formed pValid, pWidth, pReadOnly, rootW, rootWr, rootAtS, rootLen, rootRead, nodeRead,
-      nodeLen, equal, show 18 ≤ publicKey.length by omega]
+      nodeLen, rootLen18, equal, show 18 ≤ publicKey.length by omega]
     all_goals first
       | exact ⟨framed, _, rfl, equal⟩
       | exact framed
