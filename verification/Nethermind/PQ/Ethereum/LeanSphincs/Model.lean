@@ -77,6 +77,16 @@ def keccakBytes (bytes : List (BitVec 8)) : List (BitVec 8) :=
   (leanSphincs.Keccak.digestBytes (leanSphincs.Keccak.keccak256 (bytes.map (·.toNat.toUInt8)))).map
     (BitVec.ofNat 8 ·.toNat)
 
+/-- A Keccak-256 digest is 32 bytes. -/
+theorem keccak_length (bytes : List (BitVec 8)) : (keccakBytes bytes).length = 32 := by
+  simp [keccakBytes, leanSphincs.Keccak.digestBytes, leanSphincs.Keccak.wordBytes,
+    List.length_flatMap]
+  generalize leanSphincs.Keccak.keccak256 _ = d
+  rcases d with ⟨⟨l⟩, h⟩
+  simp only [List.size_toArray] at h
+  match l, h with
+  | [_, _, _, _], _ => rfl
+
 /-- The node `Climb` computes at height `z + 1` from `node` at height `z`: `Th` of the address of height `z + 1`
     and the two children, `node` on the left when bit `z` of `position` is clear. -/
 def climbStep (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type keyPair position : BitVec 32)
@@ -117,5 +127,33 @@ theorem forsRoots_succ (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 3
 def forsKey (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
     (opening : List (BitVec 8)) : List (BitVec 8) :=
   (keccakBytes (P ++ addressBytes 0#32 tree 4#32 leaf 0#32 0#32 ++ forsRoots P tree leaf indices opening 16)).take 18
+
+/-- The 32-byte hash `WotsPublicKey` takes its digits from: Keccak-256 of `P`, the encoding address, the message and
+    the counter. -/
+def wotsHash (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
+    (M counter : List (BitVec 8)) : List (BitVec 8) :=
+  keccakBytes (P ++ addressBytes layer tree 7#32 leaf 0#32 0#32 ++ M ++ counter)
+
+/-- One step of WOTS chain `i`, at position `j`: `Th` of the value at the chain address. -/
+def chainStep (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf i j : BitVec 32)
+    (value : List (BitVec 8)) : List (BitVec 8) :=
+  (keccakBytes (P ++ addressBytes layer tree 0#32 leaf i j ++ value)).take 18
+
+/-- The end of WOTS chain `i` from `value` at position `start`: the steps at positions `start` to 14. -/
+def chainEnd (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf i : BitVec 32) (start : Nat)
+    (value : List (BitVec 8)) : List (BitVec 8) :=
+  (List.range' start (15 - start)).foldl (fun value j => chainStep P layer tree leaf i (BitVec.ofNat 32 j) value) value
+
+/-- The ends of the first `count` WOTS chains, 18 bytes each, from the signature's values after its 4-byte counter
+    and the digits. -/
+def wotsEnds (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
+    (digits : List (BitVec 32)) (signature : List (BitVec 8)) (count : Nat) : List (BitVec 8) :=
+  ((List.range count).map fun i => chainEnd P layer tree leaf (BitVec.ofNat 32 i) (digits.getD i 0).toNat
+    ((signature.drop (4 + 18 * i)).take 18)).flatten
+
+/-- The one-time key `WotsPublicKey` writes: `Th` of the 36 chain ends at the WOTS key address. -/
+def wotsKey (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
+    (digits : List (BitVec 32)) (signature : List (BitVec 8)) : List (BitVec 8) :=
+  (keccakBytes (P ++ addressBytes layer tree 1#32 leaf 0#32 0#32 ++ wotsEnds P layer tree leaf digits signature 36)).take 18
 
 end LeanSphincsProof

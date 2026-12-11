@@ -499,16 +499,6 @@ theorem prefix_valid {m : Memory} {ref : Reference} {n k : Nat}
   subst len w wr reference
   simpa using v
 
-/-- A Keccak-256 digest is 32 bytes. -/
-theorem keccak_length (bytes : List (BitVec 8)) : (keccakBytes bytes).length = 32 := by
-  simp [keccakBytes, leanSphincs.Keccak.digestBytes, leanSphincs.Keccak.wordBytes,
-    List.length_flatMap]
-  generalize leanSphincs.Keccak.keccak256 _ = d
-  rcases d with ⟨⟨l⟩, h⟩
-  simp only [List.size_toArray] at h
-  match l, h with
-  | [_, _, _, _], _ => rfl
-
 /-- `localloc` of `size` bytes succeeds within the stack limit, giving a fresh zeroed allocation the method may
     write. -/
 theorem allocate_stack {m : Memory} {frame : Frame} {size : Nat} (formed : m.WellFormed) (positive : 0 < size)
