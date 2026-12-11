@@ -186,6 +186,27 @@
       "importInterfaceSha256": {
         "Nethermind.PQ": "a9f8151fc271d8ebf062bdef0afcc29dc2f599598a0ca6da3104e3cfd3c2dca9"
       }
+    },
+    {
+      "name": "Verify-scalar",
+      "method": "LeanSphincsN18Core::Verify(System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)",
+      "profiles": [
+        "scalar"
+      ],
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/Verify.lean",
+      "theorem": "LeanSphincsProof.Verify.correctness",
+      "imports": [
+        "contracts/Nethermind.PQ.leancil.contracts"
+      ],
+      "importImplementations": {
+        "Nethermind.PQ": "../src/Nethermind.PQ.Ethereum/bin/Release/net11.0/Nethermind.PQ.dll"
+      },
+      "importSha256": {
+        "Nethermind.PQ": "89047ab19d4387d261eee833cf047fb4d05c8d016e056dc9660041eeb3213d77"
+      },
+      "importInterfaceSha256": {
+        "Nethermind.PQ": "a9f8151fc271d8ebf062bdef0afcc29dc2f599598a0ca6da3104e3cfd3c2dca9"
+      }
     }
   ]
 }

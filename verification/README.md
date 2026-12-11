@@ -40,8 +40,9 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 | `Climb(Span<byte>, int, ulong, int, uint, uint, ReadOnlySpan<byte>, int, Span<byte>)` | `Climb-scalar`: `climbContract`, replaces an 18-byte node by `climbNode` of it through a call to `WriteAddress` and one to `Th` per level, writing nothing but the node and bytes 18 to 75 of the buffer, given `Keccak256`'s assumed contract | `climbNode_eq`: the node is `climb`'s through the tree of `th` at the address's layer, tree, type and key pair |
 | `ForsPublicKey(Span<byte>, ulong, uint, ReadOnlySpan<int>, ReadOnlySpan<byte>, Span<byte>)` | `ForsPublicKey-scalar`: `forsContract`, writes `forsKey` to an 18-byte key through calls to `WriteAddress`, `Th` and `Climb` for each of the 16 trees and to `WriteAddress` and `Th` for their roots, writing nothing but the key and bytes 18 to 327 of the buffer, given `Keccak256`'s assumed contract | `forsKey_eq`: of indices below `2^A` and a 3,168-byte opening, the key is `forsPkFromSig`'s |
 | `WotsPublicKey(Span<byte>, int, ulong, uint, ReadOnlySpan<byte>, ReadOnlySpan<byte>, Span<byte>)` | `WotsPublicKey-scalar`: `wotsContract`, returns whether the 36 digits of the message's hash sum to 340 and, if they do, writes `wotsKey` to an 18-byte key through `Keccak256` and `Digits` calls, calls to `WriteAddress` and `Th` for each step of the 36 chains and to `WriteAddress` and `Th` for their ends, writing nothing but the key and bytes 18 to 687 of the buffer, given `Keccak256`'s assumed contract | `wotsKey_eq`: of a 652-byte signature, `wotsPkFromSig` rejects exactly when the digits do not sum to 340, and otherwise returns the key |
+| `Verify(ReadOnlySpan<byte> ×3)` | `Verify-scalar`: `verifyContract`, returns `verifyBytes` of a public key, message and signature, writing no caller memory, through calls to `WriteDigestInput`, `Keccak256`, `SplitDigest`, `ForsPublicKey`, and for each of the three layers `PositionTree`, `PositionLeaf`, `Height`, `LayerOffset`, `WotsPublicKey` and `Climb`, then comparing the node with the root through `SequenceEqual`, given `Keccak256`'s assumed contract | `verify_eq`: the result is `verify`'s |
 
-`Th`, `Climb`, `ForsPublicKey` and `WotsPublicKey` hash with `Nethermind.PQ.Hashing.Keccak.Keccak256`, which is not proved.
+`Th`, `Climb`, `ForsPublicKey`, `WotsPublicKey` and `Verify` hash with `Nethermind.PQ.Hashing.Keccak.Keccak256`, which is not proved.
 `interface/exports.json` exports its contract (`interface/NethermindPQ/Hashing/Contracts.lean`) as an assumption,
 that it computes Keccak-256, to `contracts/Nethermind.PQ.leancil.contracts`, and their gates import it. Those gates
 hold given that assumption. An interface cannot share a module with the proofs that import it, so the interface states
@@ -50,15 +51,14 @@ two equal. Its modules are under `NethermindPQ`, not `Nethermind`, because a gat
 search path, where a `Nethermind` directory would hide the proof modules. To re-export after the assembly or the interface changes, run `leancil export-contracts exports.json --output
 ../contracts/Nethermind.PQ.leancil.contracts` in `interface/` and update the interface digest in `gates.json`.
 
-Each gate takes about 10 to 60 seconds once LeanCIL's library is built. Its axioms are `propext` and `Quot.sound`,
+Each gate takes about 10 to 60 seconds once LeanCIL's library is built, except `Verify`, which takes about 10 minutes. Its axioms are `propext` and `Quot.sound`,
 with `Classical.choice` for the gates over spans. `Audit.lean` fails `lake build` if any declaration of the
-specification, `Model`, `Contracts` or `Refinement` depends on an axiom other than `propext`, `Classical.choice` and
+specification, `Model`, `Contracts`, `Digest`, `Positions` or `Refinement` depends on an axiom other than `propext`, `Classical.choice` and
 `Quot.sound`, `sorryAx` included.
 
 ## Not yet proved
 
-`Verify`, which also compares the root with `MemoryExtensions.SequenceEqual`,
-modelled by NethermindEth/LeanCIL#800. `Position`, which the signer calls, returns the pair of `PositionTree` and
+`Position`, which the signer calls, returns the pair of `PositionTree` and
 `PositionLeaf` through out parameters and is not proved.
 
 ## Pins

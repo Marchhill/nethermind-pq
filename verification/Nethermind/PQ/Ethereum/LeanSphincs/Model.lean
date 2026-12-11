@@ -156,4 +156,74 @@ def wotsKey (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf :
     (digits : List (BitVec 32)) (signature : List (BitVec 8)) : List (BitVec 8) :=
   (keccakBytes (P ++ addressBytes layer tree 1#32 leaf 0#32 0#32 ++ wotsEnds P layer tree leaf digits signature 36)).take 18
 
+/-- The node after layer `layer` of the hypertree from `node`: the WOTS key the layer's part of the signature signs
+    `node` to, climbed through the path that follows it, or `none` when the part's digits do not sum to 340. -/
+def verifyLayer (P : List (BitVec 8)) (index layer : BitVec 32) (signature node : List (BitVec 8)) :
+    Option (List (BitVec 8)) :=
+  let tree := positionTree index layer
+  let leaf := positionLeaf index layer
+  let part := (signature.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)
+  let digits := digitList (wotsHash P layer tree leaf node (part.take 4)) 36
+  if digits.sum = 340#32 then
+    some (climbNode P layer tree 2#32 0#32 leaf (part.drop 652) (height layer).toNat
+      (wotsKey P layer tree leaf digits (part.take 652)))
+  else none
+
+/-- The node after the first `count` layers of the hypertree from `node`, or `none` when a layer rejects. -/
+def verifyLayers (P : List (BitVec 8)) (index : BitVec 32) (signature : List (BitVec 8)) :
+    Nat → List (BitVec 8) → Option (List (BitVec 8))
+  | 0, node => some node
+  | count + 1, node => (verifyLayers P index signature count node).bind
+      (verifyLayer P index (BitVec.ofNat 32 count) signature)
+
+/-- What `Verify` returns: whether a 36-byte public key, a 36-byte message and a 5,646-byte signature climb from the
+    FORS key of the digest through the three layers to the key's root. -/
+def verifyBytes (publicKey message signature : List (BitVec 8)) : Bool :=
+  if publicKey.length ≠ 36 ∨ message.length ≠ 36 ∨ signature.length ≠ 5646 then false else
+    let P := publicKey.take 18
+    let root := publicKey.drop 18
+    let hash := keccakBytes (digestInputBytes (signature.take 18) P root message)
+    let index := leafIndex hash
+    let key := forsKey P (positionTree index 0#32) (positionLeaf index 0#32) (forsIndices hash 16)
+      ((signature.drop 18).take 3168)
+    match verifyLayers P index signature 3 key with
+    | some node => node == root
+    | none => false
+
+theorem verifyLayers_add_none (P : List (BitVec 8)) (index : BitVec 32) (signature node : List (BitVec 8)) (n : Nat)
+    (rejected : verifyLayers P index signature n node = none) :
+    ∀ k, verifyLayers P index signature (n + k) node = none
+  | 0 => rejected
+  | k + 1 => by simp [verifyLayers, ← Nat.add_assoc, verifyLayers_add_none P index signature node n rejected k]
+
+theorem verifyLayers_succ_none (P : List (BitVec 8)) (index : BitVec 32) (signature node : List (BitVec 8)) (n : Nat)
+    (before : List (BitVec 8)) (reached : verifyLayers P index signature n node = some before)
+    (layer : verifyLayer P index (BitVec.ofNat 32 n) signature before = none) :
+    verifyLayers P index signature (n + 1) node = none := by
+  simp [verifyLayers, reached, layer]
+
+theorem verifyLayers_succ (P : List (BitVec 8)) (index : BitVec 32) (signature node : List (BitVec 8)) (n : Nat)
+    (before after : List (BitVec 8)) (reached : verifyLayers P index signature n node = some before)
+    (layer : verifyLayer P index (BitVec.ofNat 32 n) signature before = some after) :
+    verifyLayers P index signature (n + 1) node = some after := by
+  simp [verifyLayers, reached, layer]
+
+/-- With the lengths `verifyBytes` checks, it compares the node the layers reach with the root, and rejects when a
+    layer rejects. -/
+theorem verifyBytes_of_lengths (publicKey message signature : List (BitVec 8)) (pkLong : publicKey.length = 36)
+    (mLong : message.length = 36) (sigLong : signature.length = 5646) :
+    verifyBytes publicKey message signature =
+      match verifyLayers (publicKey.take 18) (leafIndex (keccakBytes (digestInputBytes (signature.take 18)
+          (publicKey.take 18) (publicKey.drop 18) message))) signature 3
+          (forsKey (publicKey.take 18)
+            (positionTree (leafIndex (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18)
+              (publicKey.drop 18) message))) 0#32)
+            (positionLeaf (leafIndex (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18)
+              (publicKey.drop 18) message))) 0#32)
+            (forsIndices (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18) (publicKey.drop 18)
+              message)) 16) ((signature.drop 18).take 3168)) with
+      | some node => node == publicKey.drop 18
+      | none => false := by
+  simp [verifyBytes, pkLong, mLong, sigLong]
+
 end LeanSphincsProof

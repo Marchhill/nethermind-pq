@@ -26,6 +26,8 @@ globs = [
   "Nethermind.PQ.Ethereum.LeanSphincs.Model",
   "Nethermind.PQ.Ethereum.LeanSphincs.Contracts",
   "Nethermind.PQ.Ethereum.LeanSphincs.Refinement",
+  "Nethermind.PQ.Ethereum.LeanSphincs.Digest",
+  "Nethermind.PQ.Ethereum.LeanSphincs.Positions",
 ]
 
 # Gate support that imports the `Keccak256` interface, which only a gate's workspace holds: not a default target.

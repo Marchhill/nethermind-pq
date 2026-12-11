@@ -624,4 +624,186 @@ theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) 
 #print axioms forsKey_eq
 #print axioms wotsKey_eq
 
+/-- Keccak-256 of bytes, as `keccakBytes` computes it, is the specification's `keccak256`. -/
+theorem keccakBytes_map (bytes : List (BitVec 8)) :
+    (keccakBytes bytes).map (·.toNat.toUInt8) = keccak256 (bytes.map (·.toNat.toUInt8)) := by
+  have byte (b : UInt8) : (BitVec.ofNat 8 b.toNat).toNat.toUInt8 = b := by
+    apply UInt8.toNat.inj
+    simp [Nat.mod_eq_of_lt b.toNat_lt]
+  simp only [keccakBytes, List.map_map, Function.comp_def, byte, List.map_id', keccak256]
+  rfl
+
+/-- Bytes compare equal exactly when the specification's bytes do. -/
+theorem beq_map (xs ys : List (BitVec 8)) :
+    (xs.map (·.toNat.toUInt8) == ys.map (·.toNat.toUInt8)) = (xs == ys) := by
+  have back (b : BitVec 8) : BitVec.ofNat 8 b.toNat.toUInt8.toNat = b := by
+    apply BitVec.eq_of_toNat_eq
+    simp [Nat.mod_eq_of_lt b.isLt]
+  by_cases equal : xs = ys
+  · subst equal; simp
+  · have differ : xs.map (·.toNat.toUInt8) ≠ ys.map (·.toNat.toUInt8) := fun same => equal (by
+      simpa [List.map_map, Function.comp_def, back] using
+        congrArg (List.map fun u : UInt8 => BitVec.ofNat 8 u.toNat) same)
+    rw [beq_eq_false_iff_ne.mpr differ, beq_eq_false_iff_ne.mpr equal]
+
+private theorem height_small : ∀ layer : Fin 3, (height (BitVec.ofNat 32 layer)).toNat ≤ 18 := by decide
+
+private theorem layer_fits : ∀ layer : Fin 3,
+    (layerOffset (BitVec.ofNat 32 layer)).toNat + 652 + 18 * (height (BitVec.ofNat 32 layer)).toNat ≤ 5646 := by
+  decide
+
+/-- Layer `layer` of `verifyBytes` is the specification's `verifyLayer` on the layer's part of the signature. -/
+theorem verifyLayer_eq (P : List (BitVec 8)) (index : BitVec 32) (layer : Fin 3) (signature node : List (BitVec 8))
+    (long : signature.length = 5646) :
+    (verifyLayer P index (BitVec.ofNat 32 layer) signature node).map (·.map (·.toNat.toUInt8)) =
+      leanSphincs.Spec.verifyLayer (P.map (·.toNat.toUInt8)) index.toNat layer (node.map (·.toNat.toUInt8))
+        (((signature.map (·.toNat.toUInt8)).drop (N + K * (A + 1) * N + layer * (4 + V * N + 5 * N))).take
+          (4 + V * N + LAYERS.getD layer 0 * N)) := by
+  have layerNat : (BitVec.ofNat 32 layer.val).toNat = layer.val := by
+    simp only [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+  have offset : (layerOffset (BitVec.ofNat 32 layer)).toNat = N + K * (A + 1) * N + layer * (4 + V * N + 5 * N) :=
+    layerOffset_eq layer
+  have tall : (height (BitVec.ofNat 32 layer)).toNat = LAYERS.getD layer 0 := height_eq layer
+  have place : ((positionTree index (BitVec.ofNat 32 layer)).toNat, (positionLeaf index (BitVec.ofNat 32 layer)).toNat) =
+      position index.toNat layer := position_eq index layer
+  generalize partDef : ((signature.drop (layerOffset (BitVec.ofNat 32 layer)).toNat).take
+    (652 + 18 * (height (BitVec.ofNat 32 layer)).toNat)) = part
+  have short := height_small layer
+  have partLength : part.length = 652 + 18 * (height (BitVec.ofNat 32 layer)).toNat := by
+    rw [← partDef, List.length_take, List.length_drop, long]
+    have := layer_fits layer
+    omega
+  have partMap : part.map (·.toNat.toUInt8) =
+      ((signature.map (·.toNat.toUInt8)).drop (N + K * (A + 1) * N + layer * (4 + V * N + 5 * N))).take
+        (4 + V * N + LAYERS.getD layer 0 * N) := by
+    rw [← partDef, List.map_take, List.map_drop, offset, tall,
+      show 652 + 18 * LAYERS.getD layer 0 = 4 + V * N + LAYERS.getD layer 0 * N by simp only [V, N]; omega]
+  rw [← partMap]
+  unfold verifyLayer leanSphincs.Spec.verifyLayer
+  dsimp only
+  rw [partDef]
+  have key := wotsKey_eq P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
+    (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 652) (by simp [partLength])
+  rw [layerNat] at key
+  have placeNat : position index.toNat layer =
+      ((positionTree index (BitVec.ofNat 32 layer)).toNat, (positionLeaf index (BitVec.ofNat 32 layer)).toNat) := by
+    exact place.symm
+  rw [placeNat]
+  dsimp only
+  rw [show 4 + V * N = 652 from rfl, ← List.map_take, key]
+  have take4 : (part.take 652).take 4 = part.take 4 := by simp [List.take_take]
+  rw [take4]
+  by_cases accepted : (digitList (wotsHash P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
+      (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 4)) 36).sum = 340#32
+  · simp only [accepted, ↓reduceIte, Option.map_some]
+    have climbed := climbNode_eq P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer)) 2#32 0#32
+      (positionLeaf index (BitVec.ofNat 32 layer)) (part.drop 652)
+      (wotsKey P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
+        (positionLeaf index (BitVec.ofNat 32 layer))
+        (digitList (wotsHash P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
+          (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 4)) 36) (part.take 652))
+      (height (BitVec.ofNat 32 layer)).toNat short (by simp [partLength])
+    rw [climbed, layerNat, List.map_drop]
+    rfl
+  · simp only [accepted, ↓reduceIte, Option.map_none]
+    rfl
+
+private theorem id_bind {α β : Type} (x : Id α) (f : α → Id β) : x >>= f = f x := rfl
+
+private theorem id_map {α β : Type} (x : Id α) (f : α → β) : f <$> x = f x := rfl
+
+/-- `Verify` returns `verify`: what `verifyBytes` computes is the specification's verdict on the same bytes. -/
+theorem verify_eq (publicKey message signature : List (BitVec 8)) :
+    verifyBytes publicKey message signature =
+      verify (publicKey.map (·.toNat.toUInt8)) (message.map (·.toNat.toUInt8)) (signature.map (·.toNat.toUInt8)) := by
+  unfold verifyBytes verify
+  simp only [List.length_map, show 2 * N = 36 from rfl, show MSG_LEN = 36 from rfl, show SIG = 5646 from rfl]
+  by_cases lengths : publicKey.length ≠ 36 ∨ message.length ≠ 36 ∨ signature.length ≠ 5646
+  · rw [if_pos lengths, if_pos lengths]; rfl
+  rw [if_neg lengths, if_neg lengths]
+  simp only [not_or, Decidable.not_not] at lengths
+  obtain ⟨pkLong, mLong, sigLong⟩ := lengths
+  generalize hashDef : keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18) (publicKey.drop 18)
+    message) = hash
+  have hashLong : hash.length = 32 := hashDef ▸ keccak_length _
+  have split := digest_eq_split (signature.take 18) (publicKey.take 18) (publicKey.drop 18) message hash hashLong
+    (by rw [← hashDef, keccakBytes_map])
+  simp only [List.map_take, List.map_drop] at split
+  try simp only [id_bind, id_map]
+  rw [show N = 18 from rfl, ← split]
+  try simp only [id_bind, id_map]
+  have place := position_eq (leafIndex hash) 0
+  rw [show position (leafIndex hash).toNat 0 = ((positionTree (leafIndex hash) 0#32).toNat,
+    (positionLeaf (leafIndex hash) 0#32).toNat) from place.symm]
+  try simp only [id_bind, id_map]
+  have indicesLong : (forsIndices hash 16).length = 16 := by simp [forsIndices]
+  have indicesSmall : ∀ index ∈ forsIndices hash 16, index.toNat < 2 ^ A := by
+    intro index member
+    simp only [forsIndices, List.mem_map] at member
+    obtain ⟨c, -, rfl⟩ := member
+    simp only [forsIndex, BitVec.toNat_ofNat]
+    rw [show 2 ^ A = 1024 from rfl]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.mod_lt _ (by decide))
+  have fors := forsKey_eq (publicKey.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
+    (forsIndices hash 16) ((signature.drop 18).take 3168) indicesLong indicesSmall (by simp [sigLong])
+  simp only [List.map_take, List.map_drop] at fors
+  rw [show K * (A + 1) * 18 = 3168 from rfl, show K = 16 from rfl, ← fors]
+  try simp only [id_bind, id_map]
+  have layer0 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 0 signature
+  have layer1 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 1 signature
+  have layer2 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 2 signature
+  simp only [show N = 18 from rfl, show K = 16 from rfl, show A = 10 from rfl, show V = 36 from rfl,
+    show LAYERS.getD 0 0 = 5 from rfl, show LAYERS.getD 1 0 = 5 from rfl, show LAYERS.getD 2 0 = 18 from rfl,
+    List.map_take, List.map_drop, List.drop_drop, Fin.val_zero, Fin.val_one, Fin.val_two] at layer0 layer1 layer2 ⊢
+  have rest2 : ((signature.map (·.toNat.toUInt8)).drop 4670).take 976 = (signature.map (·.toNat.toUInt8)).drop 4670 :=
+    List.take_of_length_le (by simp [sigLong])
+  simp only [verifyLayers, Option.bind_some]
+  generalize keyDef : forsKey (publicKey.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
+    (forsIndices hash 16) ((signature.drop 18).take 3168) = key
+  rw [keyDef] at *
+  cases first : verifyLayer (publicKey.take 18) (leafIndex hash) 0#32 signature key with
+  | none =>
+    have spec := layer0 key sigLong
+    rw [first] at spec
+    simp only [Option.map_none] at spec
+    simp only [Option.bind_none, ← spec]
+    all_goals rfl
+  | some node0 =>
+    have spec := layer0 key sigLong
+    rw [first] at spec
+    simp only [Option.map_some] at spec
+    simp only [Option.bind_some, ← spec]
+    try simp only [id_bind, id_map]
+    cases second : verifyLayer (publicKey.take 18) (leafIndex hash) 1#32 signature node0 with
+    | none =>
+      have spec1 := layer1 node0 sigLong
+      rw [second] at spec1
+      simp only [Option.map_none] at spec1
+      simp only [Option.bind_none, ← spec1]
+      all_goals rfl
+    | some node1 =>
+      have spec1 := layer1 node0 sigLong
+      rw [second] at spec1
+      simp only [Option.map_some] at spec1
+      simp only [Option.bind_some, ← spec1]
+      try simp only [id_bind, id_map]
+      cases third : verifyLayer (publicKey.take 18) (leafIndex hash) 2#32 signature node1 with
+      | none =>
+        have spec2 := layer2 node1 sigLong
+        rw [third, rest2] at spec2
+        simp only [Option.map_none] at spec2
+        simp only [Option.bind_none, ← spec2]
+        all_goals rfl
+      | some node2 =>
+        have spec2 := layer2 node1 sigLong
+        rw [third, rest2] at spec2
+        simp only [Option.map_some] at spec2
+        simp only [Option.bind_some, ← spec2]
+        try simp only [id_bind, id_map]
+        rw [← List.map_drop, beq_map]
+        rfl
+
+#print axioms verifyLayer_eq
+#print axioms verify_eq
+
 end LeanSphincsProof
