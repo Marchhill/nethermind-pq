@@ -235,7 +235,14 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
       Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, s62Valid, checkedAt,
       Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
   simp only [wotsEntryFrame] at readOnlyStep
-  cil_loop_advance [calledFrame.caller_valid formed valid, frameW1.caller_valid formed valid,
+  have hashAcc2 : access m2 hashAt 32 1 true = .ok () := by
+    rw [below2.access hashAt live1]; exact hashRoom
+  have hashAccW2 : access mw2 hashAt 32 1 true = .ok () :=
+    write_preserves_access ww2 (write_preserves_access ww1
+      ((confined.access_write hashAt (formed2.access_bound hashAcc2) 32 1).trans hashAcc2))
+  have hashValid2 : SpanView.validate ⟨.address hashAt, 32, 1, true⟩ mw2 = .ok () :=
+    SpanView.validate_of_access frameW2.wellFormed (by simpa using hashAccW2) (by decide) (by decide)
+  cil_loop_advance [hashValid2, calledFrame.caller_valid formed valid, frameW1.caller_valid formed valid,
     frameW2.caller_valid formed valid, frameW1.caller_valid formed sValid, frameW1.caller_slice formed cut58,
     calledFrame.caller_slice formed cut40, width, writable, sWidth, sReadOnly, copy1, t4Cut, t4Store, copy2, cut62,
     readOnlyStep, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega,
@@ -276,13 +283,6 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     rw [width]; rfl
   have roValid : (⟨.address base, 62, 1, false⟩ : SpanView).validate mw2 = .ok () := by
     rw [← roEq]; first | exact s62Valid | simpa [SpanView.validate, SpanView.asReadOnly] using s62Valid
-  have hashAcc2 : access m2 hashAt 32 1 true = .ok () := by
-    rw [below2.access hashAt live1]; exact hashRoom
-  have hashAccW2 : access mw2 hashAt 32 1 true = .ok () :=
-    write_preserves_access ww2 (write_preserves_access ww1
-      ((confined.access_write hashAt (formed2.access_bound hashAcc2) 32 1).trans hashAcc2))
-  have hashValid2 : SpanView.validate ⟨.address hashAt, 32, 1, true⟩ mw2 = .ok () :=
-    SpanView.validate_of_access frameW2.wellFormed (by simpa using hashAccW2) (by decide) (by decide)
   rw [roEq]
   refine CIL.Safety.loop_terminates_call keccakHolds
     (⟨⟨.address base, 62, 1, false⟩, ⟨.address hashAt, 32, 1, true⟩, base, hashAt,
