@@ -196,6 +196,12 @@ theorem verifyLayers_add_none (P : List (BitVec 8)) (index : BitVec 32) (signatu
   | 0 => rejected
   | k + 1 => by simp [verifyLayers, ← Nat.add_assoc, verifyLayers_add_none P index signature node n rejected k]
 
+theorem verifyLayers_succ_none (P : List (BitVec 8)) (index : BitVec 32) (signature node : List (BitVec 8)) (n : Nat)
+    (before : List (BitVec 8)) (reached : verifyLayers P index signature n node = some before)
+    (layer : verifyLayer P index (BitVec.ofNat 32 n) signature before = none) :
+    verifyLayers P index signature (n + 1) node = none := by
+  simp [verifyLayers, reached, layer]
+
 theorem verifyLayers_succ (P : List (BitVec 8)) (index : BitVec 32) (signature node : List (BitVec 8)) (n : Nat)
     (before after : List (BitVec 8)) (reached : verifyLayers P index signature n node = some before)
     (layer : verifyLayer P index (BitVec.ofNat 32 n) signature before = some after) :

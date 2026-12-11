@@ -644,7 +644,7 @@ theorem beq_map (xs ys : List (BitVec 8)) :
   · have differ : xs.map (·.toNat.toUInt8) ≠ ys.map (·.toNat.toUInt8) := fun same => equal (by
       simpa [List.map_map, Function.comp_def, back] using
         congrArg (List.map fun u : UInt8 => BitVec.ofNat 8 u.toNat) same)
-    simp [equal, differ]
+    rw [beq_eq_false_iff_ne.mpr differ, beq_eq_false_iff_ne.mpr equal]
 
 private theorem height_small : ∀ layer : Fin 3, (height (BitVec.ofNat 32 layer)).toNat ≤ 18 := by decide
 
@@ -687,15 +687,15 @@ theorem verifyLayer_eq (P : List (BitVec 8)) (index : BitVec 32) (layer : Fin 3)
   rw [layerNat] at key
   have placeNat : position index.toNat layer =
       ((positionTree index (BitVec.ofNat 32 layer)).toNat, (positionLeaf index (BitVec.ofNat 32 layer)).toNat) := by
-    rw [← place]; rfl
+    exact place.symm
   rw [placeNat]
   dsimp only
   rw [show 4 + V * N = 652 from rfl, ← List.map_take, key]
+  have take4 : (part.take 652).take 4 = part.take 4 := by simp [List.take_take]
+  rw [take4]
   by_cases accepted : (digitList (wotsHash P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
-      (positionLeaf index (BitVec.ofNat 32 layer)) node ((part.take 652).take 4)) 36).sum = 340#32
-  · rw [if_pos accepted]
-    simp only [List.take_take, Nat.min_def, show ¬ (652 ≤ 4) by decide, ite_false] at accepted ⊢
-    rw [if_pos accepted]
+      (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 4)) 36).sum = 340#32
+  · simp only [accepted, ↓reduceIte, Option.map_some]
     have climbed := climbNode_eq P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer)) 2#32 0#32
       (positionLeaf index (BitVec.ofNat 32 layer)) (part.drop 652)
       (wotsKey P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
@@ -703,13 +703,14 @@ theorem verifyLayer_eq (P : List (BitVec 8)) (index : BitVec 32) (layer : Fin 3)
         (digitList (wotsHash P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
           (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 4)) 36) (part.take 652))
       (height (BitVec.ofNat 32 layer)).toNat short (by simp [partLength])
-    simp only [Option.map_some]
     rw [climbed, layerNat, List.map_drop]
     rfl
-  · rw [if_neg accepted]
-    simp only [List.take_take, Nat.min_def, show ¬ (652 ≤ 4) by decide, ite_false] at accepted ⊢
-    rw [if_neg accepted]
+  · simp only [accepted, ↓reduceIte, Option.map_none]
     rfl
+
+private theorem id_bind {α β : Type} (x : Id α) (f : α → Id β) : x >>= f = f x := rfl
+
+private theorem id_map {α β : Type} (x : Id α) (f : α → β) : f <$> x = f x := rfl
 
 /-- `Verify` returns `verify`: what `verifyBytes` computes is the specification's verdict on the same bytes. -/
 theorem verify_eq (publicKey message signature : List (BitVec 8)) :
@@ -728,13 +729,13 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
   have split := digest_eq_split (signature.take 18) (publicKey.take 18) (publicKey.drop 18) message hash hashLong
     (by rw [← hashDef, keccakBytes_map])
   simp only [List.map_take, List.map_drop] at split
-  try dsimp only
+  try simp only [id_bind, id_map]
   rw [show N = 18 from rfl, ← split]
-  try dsimp only
+  try simp only [id_bind, id_map]
   have place := position_eq (leafIndex hash) 0
   rw [show position (leafIndex hash).toNat 0 = ((positionTree (leafIndex hash) 0#32).toNat,
     (positionLeaf (leafIndex hash) 0#32).toNat) from place.symm]
-  try dsimp only
+  try simp only [id_bind, id_map]
   have indicesLong : (forsIndices hash 16).length = 16 := by simp [forsIndices]
   have indicesSmall : ∀ index ∈ forsIndices hash 16, index.toNat < 2 ^ A := by
     intro index member
@@ -746,7 +747,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
     (forsIndices hash 16) ((signature.drop 18).take 3168) indicesLong indicesSmall (by simp [sigLong])
   simp only [List.map_take, List.map_drop] at fors
   rw [show K * (A + 1) * N = 3168 from rfl, show K = 16 from rfl, ← fors]
-  try dsimp only
+  try simp only [id_bind, id_map]
   have layer0 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 0 signature
   have layer1 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 1 signature
   have layer2 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 2 signature
@@ -771,7 +772,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
     rw [first] at spec
     simp only [Option.map_some] at spec
     simp only [Option.bind_some, ← spec]
-    try dsimp only
+    try simp only [id_bind, id_map]
     cases second : verifyLayer (publicKey.take 18) (leafIndex hash) 1#32 signature node0 with
     | none =>
       have spec1 := layer1 node0 sigLong
@@ -784,7 +785,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
       rw [second] at spec1
       simp only [Option.map_some] at spec1
       simp only [Option.bind_some, ← spec1]
-      try dsimp only
+      try simp only [id_bind, id_map]
       cases third : verifyLayer (publicKey.take 18) (leafIndex hash) 2#32 signature node1 with
       | none =>
         have spec2 := layer2 node1 sigLong
@@ -797,7 +798,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
         rw [third, rest2] at spec2
         simp only [Option.map_some] at spec2
         simp only [Option.bind_some, ← spec2]
-        try dsimp only
+        try simp only [id_bind, id_map]
         rw [← List.map_drop, beq_map]
 
 #print axioms verifyLayer_eq

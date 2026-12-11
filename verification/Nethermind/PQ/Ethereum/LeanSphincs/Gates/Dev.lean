@@ -195,7 +195,7 @@ def layerInvariant (memory : Memory) (publicKey message signature p : SpanView)
 
 set_option profiler true in
 set_option profiler.threshold 20000 in
-set_option maxHeartbeats 10000000 in
+set_option maxHeartbeats 40000000 in
 theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ rest)[verify]? = some verifyBody)
     (treeHolds : positionTreeContract.Holds (Extracted.program ++ rest) treeMethod)
     (leafHolds : positionLeafContract.Holds (Extracted.program ++ rest) leafMethod)
@@ -463,7 +463,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       have none3 := verifyLayers_add_none (pk.take 18) (leafIndex hash) sig
         (forsKey (pk.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
           (forsIndices hash 16) ((sig.drop 18).take 3168)) (layer.toNat + 1)
-        (by simp only [verifyLayers, reached]; exact rejectedLayer) (3 - (layer.toNat + 1))
+        (verifyLayers_succ_none _ _ _ _ _ _ reached rejectedLayer) (3 - (layer.toNat + 1))
       rw [show layer.toNat + 1 + (3 - (layer.toNat + 1)) = 3 by omega] at none3
       have owned : ∀ id ∈ (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt
           home4 home7 home8 home9 home10 part').owned, memory.nextIdentity ≤ id := by
