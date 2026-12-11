@@ -406,7 +406,13 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
       (fun s => 36 - s.values.1.toNat) (fun outer => ?_) (fun s inv recurse => ?_)
     · cil_loop_recurse outer ((0 : W32), t4, (⟨.null, 0, 1, true⟩ : SpanView), (0 : W32))
         [initTrue, allocated3, endsValid, endsStore, ok]
-      all_goals sorry
+      case invariant =>
+        dsimp only
+        refine ⟨by decide, (storeLocal_stackLimit storing).trans ((allocateStack_stackLimit allocated3).trans limitD),
+          Or.inl rfl, storeLocal_bytes_access storing endsRoom, fun index x found => ?_⟩
+        have loaded := digitsContents index x found
+        have old := formedD.access_bound (read_access loaded)
+        exact storeLocal_bytes_read storing digitsNe4 (by rw [below3.read _ old]; exact loaded)
     · sorry
   · cil_loop_finish [ok]
     have owned : ∀ id ∈ (wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4).owned,
@@ -432,7 +438,6 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
       | exact ⟨framedD, rejected⟩
       | exact framedD
       | exact rejected
-      | sorry
 
 #print axioms wots_runs
 
