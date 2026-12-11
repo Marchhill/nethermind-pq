@@ -346,7 +346,7 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     (by cil_lookup [wotsEntryFrame]) wotsDigitsSite.call
     (by cil_checked_step_normalized [CIL.truth, hashROValidK, digitsValidK]) (by rfl) ?_ ?_
   · refine ⟨formedK, hashROValidK, rfl, ⟨rfl, by simp [keccak_length], ?_⟩, by simp [keccak_length], digitsValidK, rfl,
-      rfl, rfl, by decide, fun i bound => ?_, fun _ eq => ?_⟩
+      rfl, rfl, Nat.le_refl _, fun i bound => ?_, fun _ eq => ?_⟩
     · exact Contents.of_read formedK (by decide) (alignment := 1) (by simpa [elementBytes_one, keccak_length] using hashedK)
     · simpa [Reference.element] using access_slice formedK digitsAccK (4 * (0 + i)) 4 (by decide) (by omega)
     · cases eq
@@ -374,8 +374,9 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
       simp only [List.mem_singleton] at member; subst member
       rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp [wotsEntry.frame] at slot
       all_goals (obtain ⟨-, rfl⟩ := slot; dsimp only; first | exact digitsNe4.symm | exact digitsNe6.symm))
-  by_cases ok : (digitList (keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4)) 36).sum =
-      340#32
+  generalize totalDef : (digitList (keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4))
+    36).sum = total
+  by_cases ok : total = 340#32
   · sorry
   · cil_loop_finish [ok]
     all_goals sorry
