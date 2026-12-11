@@ -46,12 +46,98 @@ bind_entry wotsEntry (memory : Memory) (buffer : SpanView) (layer : W32) (tree :
 bind_loop outerLoop := wotsBody [0]
 bind_loop innerLoop := wotsBody [1]
 
-#check @wotsEntry.checked
-#print wotsEntry.frame
-#eval (wotsAddressSite, wotsDigitsSite, wotsChainAddressSite, wotsChainThSite, wotsKeyAddressSite, wotsKeyThSite)
-#eval (outerLoop, innerLoop)
-#eval Extracted.program.length
-#eval wotsBody.localKinds
-#eval wotsBody.parameterHomes
+bind_call wotsKeccakSite := 5 from wotsBody
+
+/-- The frame at a loop test: the hash, digits and ends buffers, the last signature slice, `i`'s home, the chain value,
+    `j`'s home and the three span arguments. -/
+def wotsFrame (memory : Memory) (buffer message signature : SpanView) (hashAt digitsAt endsAt home4 home6 : Reference)
+    (tmp value : SpanView) : Frame :=
+  { activation := memory.nextIdentity,
+    locals := [.span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address digitsAt, 36, 4, true⟩),
+      .span 1 true (some ⟨.address endsAt, 648, 1, true⟩), .span 1 false (some tmp), .bytes .word32 home4,
+      .span 1 true (some value), .bytes .word32 home6, .span 1 true (some buffer), .span 1 false (some message),
+      .span 1 false (some signature)],
+    owned := [endsAt.allocation, digitsAt.allocation, hashAt.allocation, home4.allocation, home6.allocation],
+    stackBytes := 0 + stackReservation 32 + stackReservation 144 + stackReservation 648 }
+
+/-- A state at a loop test of `WotsPublicKey`: `i`, the last signature slice, the chain value and `j`. -/
+abbrev WotsState (memory : Memory) (buffer message signature : SpanView) (base keyAt hashAt digitsAt endsAt home4 home6 : Reference) :=
+  FrameState [(base.element 1 18, 1 * 670), (keyAt, 1 * 18)] memory
+    [.span 1 true, .span 4 true, .span 1 true, .span 1 false, .word32, .span 1 true, .word32, .span 1 true,
+      .span 1 false, .span 1 false] (W32 × SpanView × SpanView × W32)
+    (fun s => [.span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address digitsAt, 36, 4, true⟩),
+      .span 1 true (some ⟨.address endsAt, 648, 1, true⟩), .span 1 false (some s.2.1), .bytes .word32 home4,
+      .span 1 true (some s.2.2.1), .bytes .word32 home6, .span 1 true (some buffer), .span 1 false (some message),
+      .span 1 false (some signature)])
+    fun s => [none, none, none, none, some (.i32 s.1), none, some (.i32 s.2.2.2), none, none, none]
+
+bind_cutpoint outerHeader (memory : Memory) (buffer message signature : SpanView)
+    (base keyAt hashAt digitsAt endsAt home4 home6 : Reference)
+    (state : WotsState memory buffer message signature base keyAt hashAt digitsAt endsAt home4 home6) :=
+  wotsBody at outerLoop.latch matching (· matches .blt _)
+  with wotsFrame memory buffer message signature hashAt digitsAt endsAt home4 home6 state.values.2.1
+      state.values.2.2.1,
+    [.scalar (.i32 36), .scalar (.i32 state.values.1)], state.memory
+
+bind_cutpoint innerHeader (memory : Memory) (buffer message signature : SpanView)
+    (base keyAt hashAt digitsAt endsAt home4 home6 : Reference)
+    (state : WotsState memory buffer message signature base keyAt hashAt digitsAt endsAt home4 home6) :=
+  wotsBody at innerLoop.latch matching (· matches .blt _)
+  with wotsFrame memory buffer message signature hashAt digitsAt endsAt home4 home6 state.values.2.1
+      state.values.2.2.1,
+    [.scalar (.i32 15), .scalar (.i32 state.values.2.2.2)], state.memory
+
+#eval (wotsKeccakSite, outerLoop.latch, innerLoop.latch)
+
+set_option maxHeartbeats 1600000 in
+theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre c memory) (rest : CIL.Program)
+    (found : (Extracted.program ++ rest)[wots]? = some wotsBody)
+    (thHolds : thContract.Holds (Extracted.program ++ rest) th)
+    (waHolds : writeAddressContract.Holds (Extracted.program ++ rest) writeAddress)
+    (digitsHolds : digitsContract.Holds (Extracted.program ++ rest) digitsMethod)
+    (keccakHolds : Nethermind.PQ.Hashing.keccak256Contract.Holds (Extracted.program ++ rest) 5) :
+    ∃ fuel final values, invoke (Extracted.program ++ rest) fuel wots (wotsContract.args c) memory =
+      .ok (final, values) ∧ (Confined (wotsContract.footprint c) memory final ∧
+        wotsContract.Returns c memory final values) := by
+  obtain ⟨buffer, base, layer, tree, leaf, message, messageAt, signature, signatureAt, key, keyAt, P, M, sigBytes⟩ := c
+  obtain ⟨formed, valid, width, writable, address, long, prefixRead, room, mValid, mWidth, mReadOnly, mAddress, mLength,
+    mRead, sValid, sWidth, sReadOnly, sAddress, sLength, sRead, kValid, kWidth, kWritable, kAddress, kLength, kAccess,
+    keyApart, messageApart, signatureApart, signatureKeyApart, stack, stackMax⟩ := permitted
+  dsimp only [wotsContract] at *
+  obtain ⟨home4, home6, entered, enter⟩ := wotsEntry.checked memory buffer layer tree leaf message signature key formed
+    valid width writable mValid mWidth mReadOnly sValid sWidth sReadOnly kValid kWidth kWritable
+  have frameSetup := enterFrame_setup _ _ _ _ _ enter.setup
+  have enteredFormed := enter.wellFormed
+  obtain ⟨hashAt, m1, allocated1, formed1, fresh1, offset1, below1, live1, hashRoom⟩ :=
+    allocate_stack (frame := wotsEntry.frame memory buffer message signature home4 home6) (size := 32) enteredFormed
+      (by decide) (by decide) (by simp only [wotsEntry.frame, frameSetup.stackLimit]; omega)
+      (by rw [frameSetup.stackLimit]; exact stackMax)
+  have hashValid : SpanView.validate ⟨.address hashAt, 32, 1, true⟩ m1 = .ok () :=
+    SpanView.validate_of_access formed1 (by simpa using hashRoom) (by decide) (by decide)
+  have hashStore := storeLocal_span m1 (some ⟨.null, 0, 1, true⟩) ⟨.address hashAt, 32, 1, true⟩ 1 true hashValid
+    rfl rfl
+  obtain ⟨digitsAt, m2, allocated2, formed2, fresh2, offset2, below2, live2, digitsRoom⟩ :=
+    allocate_stack (frame := { wotsEntry.frame memory buffer message signature home4 home6 with
+        owned := hashAt.allocation :: (wotsEntry.frame memory buffer message signature home4 home6).owned,
+        stackBytes := (wotsEntry.frame memory buffer message signature home4 home6).stackBytes + stackReservation 32 })
+      (size := 144) formed1 (by decide) (by decide)
+      (by simp only [wotsEntry.frame, allocateStack_stackLimit allocated1, frameSetup.stackLimit]; omega)
+      (by rw [allocateStack_stackLimit allocated1, frameSetup.stackLimit]; exact stackMax)
+  refine invoke_loop_satisfies (α := Empty) found ?_ enter.setup (fun e => e.elim) (fun _ => True) (fun _ => 0)
+    (fun _ => ?_) (fun e => e.elim)
+  · cil_checked_side [valid, mValid, sValid, kValid]
+  have initTrue : wotsBody.declared.initLocals = true := by first | rfl | decide
+  simp only [wotsEntry.frame] at allocated1 allocated2
+  have digitsValid : SpanView.validate ⟨.address digitsAt, 36, 4, true⟩ m2 = .ok () :=
+    SpanView.validate_of_access formed2 (by simpa using digitsRoom) (by decide) (by decide)
+  have digitsStore := storeLocal_span m2 (some ⟨.null, 0, 4, true⟩) ⟨.address digitsAt, 36, 4, true⟩ 4 true
+    digitsValid rfl rfl
+  obtain ⟨s18, cut18, sv18, sw18, swr18, sa18, sl18⟩ := SpanView.slice_bytes_from valid address width writable 18
+    (by omega)
+  cil_loop_advance [initTrue, allocated1, hashValid, hashStore, allocated2, digitsValid, digitsStore, cut18, valid,
+    width, writable]
+  all_goals sorry
+
+#print axioms wots_runs
 
 end LeanSphincsProof.Wots
