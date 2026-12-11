@@ -385,6 +385,7 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
       allocate_stack (frame := wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4)
         (size := 648) formedD (by decide) (by decide) (by simp only [wotsEntryFrame, limitD]; omega)
         (by rw [limitD]; exact stackMax)
+    simp only [wotsEntryFrame] at allocated3
     have endsValid : SpanView.validate ⟨.address endsAt, 648, 1, true⟩ m3 = .ok () :=
       SpanView.validate_of_access formed3 (by simpa using endsRoom) (by decide) (by decide)
     have endsStore := storeLocal_span m3 (some ⟨.null, 0, 1, true⟩) ⟨.address endsAt, 648, 1, true⟩ 1 true
@@ -423,7 +424,9 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
         key, keyAt, P, M, sigBytes⟩ memory
         (leaveFrame (wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4) mD)
         [.scalar (.i32 0)] :=
-      ⟨false, rfl, by simp only [wotsContract, WotsCall.digits, wotsHash]; rw [totalDef]; simp [ok],
+      ⟨false, rfl, by
+        simp only [wotsContract, WotsCall.digits, wotsHash]
+        exact (decide_eq_false fun e => ok (totalDef.symm.trans e)).symm,
         fun h => by cases h⟩
     all_goals first
       | exact ⟨framedD, rejected⟩
