@@ -21,7 +21,37 @@ bind_callee writeBigEndian writeBigEndianBody :=
 
 #eval (wots, th, writeAddress, digitsMethod, writeBigEndian)
 
+prove_write_big_endian writeBigEndian_holds writeBigEndian writeBigEndianBody
+prove_write_address writeAddress_holds writeAddress writeAddressBody writeBigEndian_holds Extracted.method3
+prove_th th_holds th thBody Extracted.method1
 prove_digits digits_holds digitsMethod digitsBody
-#print axioms digits_holds
+
+bind_call wotsAddressSite := writeAddress from wotsBody [0]
+bind_call wotsDigitsSite := digitsMethod from wotsBody
+bind_call wotsChainAddressSite := writeAddress from wotsBody [1]
+bind_call wotsChainThSite := th from wotsBody [0]
+bind_call wotsKeyAddressSite := writeAddress from wotsBody [2]
+bind_call wotsKeyThSite := th from wotsBody [1]
+bind_entry wotsEntry (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W64) (leaf : W32)
+    (message signature key : SpanView)
+    (formed : memory.WellFormed) (valid : buffer.validate memory = .ok ()) (width : buffer.width = 1)
+    (writable : buffer.writable = true) (mValid : message.validate memory = .ok ()) (mWidth : message.width = 1)
+    (mReadOnly : message.writable = false) (sValid : signature.validate memory = .ok ())
+    (sWidth : signature.width = 1) (sReadOnly : signature.writable = false)
+    (kValid : key.validate memory = .ok ()) (kWidth : key.width = 1) (kWritable : key.writable = true) :=
+  wotsBody with [.bufferSpan buffer, .scalar (.i32 layer), .scalar (.i64 tree), .scalar (.i32 leaf),
+    .bufferSpan message, .bufferSpan signature, .bufferSpan key]
+  from memory allocating formed simplifying [valid, width, writable, mValid, mWidth, mReadOnly, sValid, sWidth,
+    sReadOnly, kValid, kWidth, kWritable]
+bind_loop outerLoop := wotsBody [0]
+bind_loop innerLoop := wotsBody [1]
+
+#check @wotsEntry.checked
+#print wotsEntry.frame
+#eval (wotsAddressSite, wotsDigitsSite, wotsChainAddressSite, wotsChainThSite, wotsKeyAddressSite, wotsKeyThSite)
+#eval (outerLoop, innerLoop)
+#eval Extracted.program.length
+#eval wotsBody.localKinds
+#eval wotsBody.parameterHomes
 
 end LeanSphincsProof.Wots

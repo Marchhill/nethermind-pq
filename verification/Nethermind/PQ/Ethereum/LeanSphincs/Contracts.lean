@@ -644,6 +644,54 @@ def forsContract : MethodContract ForsCall Unit where
   footprint c := [(c.base.element 1 18, 1 * 310), (c.keyAt, 1 * 18)]
   post c _ final _ := read final c.keyAt 18 1 = .ok (forsKey c.P c.tree c.leaf c.idx c.openingBytes)
 
+/-- The arguments of a `WotsPublicKey` call and the bytes its spans hold. -/
+structure WotsCall where
+  buffer : SpanView
+  base : Reference
+  layer : CIL.W32
+  tree : CIL.W64
+  leaf : CIL.W32
+  message : SpanView
+  messageAt : Reference
+  signature : SpanView
+  signatureAt : Reference
+  key : SpanView
+  keyAt : Reference
+  P : List (BitVec 8)
+  M : List (BitVec 8)
+  signatureBytes : List (BitVec 8)
+
+/-- The digits of a `WotsPublicKey` call: of the hash of its message and its signature's counter. -/
+def WotsCall.digits (c : WotsCall) : List (BitVec 32) :=
+  digitList (wotsHash c.P c.layer c.tree c.leaf c.M (c.signatureBytes.take 4)) 36
+
+/-- `WotsPublicKey(buffer, layer, tree, leaf, m, signature, key)`: for a buffer of at least 688 bytes whose first 18
+    are `P`, an 18-byte message, a 652-byte signature and an 18-byte key, the buffer apart from the others and the
+    signature apart from the key, returns whether the digits sum to 340 and, if they do, writes `wotsKey` to the key,
+    writing nothing but the key and bytes 18 to 687 of the buffer. The message may be the key. -/
+def wotsContract : MethodContract WotsCall Bool where
+  args c := [.bufferSpan c.buffer, .scalar (.i32 c.layer), .scalar (.i64 c.tree), .scalar (.i32 c.leaf),
+    .bufferSpan c.message, .bufferSpan c.signature, .bufferSpan c.key]
+  results ok := [.scalar (.i32 (if ok then 1#32 else 0#32))]
+  pre c memory := memory.WellFormed ∧
+    c.buffer.validate memory = .ok () ∧ c.buffer.width = 1 ∧ c.buffer.writable = true ∧
+    c.buffer.reference = .address c.base ∧ 688 ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
+    access memory (c.base.element 1 18) 670 1 true = .ok () ∧
+    c.message.validate memory = .ok () ∧ c.message.width = 1 ∧ c.message.writable = false ∧
+    c.message.reference = .address c.messageAt ∧ c.message.length = 18 ∧ read memory c.messageAt 18 1 = .ok c.M ∧
+    c.signature.validate memory = .ok () ∧ c.signature.width = 1 ∧ c.signature.writable = false ∧
+    c.signature.reference = .address c.signatureAt ∧ c.signature.length = 652 ∧
+    read memory c.signatureAt 652 1 = .ok c.signatureBytes ∧
+    c.key.validate memory = .ok () ∧ c.key.width = 1 ∧ c.key.writable = true ∧
+    c.key.reference = .address c.keyAt ∧ c.key.length = 18 ∧ access memory c.keyAt 18 1 true = .ok () ∧
+    Apart c.keyAt 18 (c.base, 688) ∧ Apart c.messageAt 18 (c.base, 688) ∧ Apart c.signatureAt 652 (c.base, 688) ∧
+    Apart c.signatureAt 652 (c.keyAt, 18) ∧
+    stackReservation 32 + stackReservation 144 + stackReservation 648 ≤ memory.stackLimit ∧
+    memory.stackLimit ≤ maxDynamicStack
+  footprint c := [(c.base.element 1 18, 1 * 670), (c.keyAt, 1 * 18)]
+  post c _ final ok := ok = decide (c.digits.sum = 340#32) ∧
+    (ok = true → read final c.keyAt 18 1 = .ok (wotsKey c.P c.layer c.tree c.leaf c.digits c.signatureBytes))
+
 /-- A call confined to the frame's footprint and to storage the loop's frame allocated, above the caller's watermark
     and in no byte home of the frame, keeps the frame facts. -/
 theorem _root_.CIL.Safety.LoopFrame.after_owned {footprint called fresh : List (Reference × Nat)} {caller current after : Memory}
