@@ -53,6 +53,20 @@ bind_callee writeBigEndian writeBigEndianBody :=
 #eval (verify, writeDigestInput, context, splitDigest, positionTree, positionLeaf, heightMethod, layerOffsetMethod,
   fors, wots, climb, th, writeAddress, digitsMethod, writeBigEndian)
 
+bind_entry verifyEntry (memory : Memory) (publicKey message signature : SpanView) (formed : memory.WellFormed)
+    (pValid : publicKey.validate memory = .ok ()) (pWidth : publicKey.width = 1)
+    (pReadOnly : publicKey.writable = false) (mValid : message.validate memory = .ok ())
+    (mWidth : message.width = 1) (mReadOnly : message.writable = false)
+    (sValid : signature.validate memory = .ok ()) (sWidth : signature.width = 1)
+    (sReadOnly : signature.writable = false) :=
+  verifyBody with [.bufferSpan publicKey, .bufferSpan message, .bufferSpan signature]
+  from memory allocating formed simplifying [pValid, pWidth, pReadOnly, mValid, mWidth, mReadOnly, sValid, sWidth,
+    sReadOnly]
+bind_loop layerLoop := verifyBody
+#check @verifyEntry.checked
+#print verifyEntry.frame
+#print layerLoop
+
 prove_write_big_endian writeBigEndian_holds writeBigEndian writeBigEndianBody
 prove_write_address writeAddress_holds writeAddress writeAddressBody writeBigEndian_holds Extracted.method7
 prove_th th_holds th thBody Extracted.method6
