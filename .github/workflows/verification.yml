@@ -129,12 +129,9 @@ jobs:
         run: lake build
 
       # Overwrites the committed sidecar, so the gates check the export and the last step catches a stale commit.
-      # Shares the library's packages, so LeanCIL is built once.
       - name: Export the Keccak256 contract
         working-directory: verification/interface
         run: |
-          mkdir -p .lake
-          ln -sfn ../../.lake/packages .lake/packages
           lake build
           leancil export-contracts exports.json --output ../contracts/Nethermind.PQ.leancil.contracts
 
