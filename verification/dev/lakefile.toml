@@ -19,6 +19,7 @@ globs = [
   "Nethermind.PQ.Ethereum.LeanSphincs.Contracts",
   "Nethermind.PQ.Ethereum.LeanSphincs.Refinement",
   "Nethermind.PQ.Ethereum.LeanSphincs.Hashing",
+  "Nethermind.PQ.Ethereum.LeanSphincs.Wots",
 ]
 
 [[lean_lib]]
