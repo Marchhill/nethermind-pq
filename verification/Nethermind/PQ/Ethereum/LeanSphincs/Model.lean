@@ -1,4 +1,5 @@
 import Specs.LeanSphincs.Keccak
+import Nethermind.PQ.Ethereum.LeanSphincs.Params
 
 /-!
 # `LeanSphincsN18Core`, as words
@@ -105,7 +106,7 @@ def climbNode (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type
 /-- The leaf position `ForsPublicKey` gives tree `c` opening its secret `index`: `(c << 10) + index`. -/
 def forsPosition (c : Nat) (index : BitVec 32) : BitVec 32 := (BitVec.ofNat 32 c <<< 10) + index
 
-/-- The root `ForsPublicKey` computes for tree `c` from its 198-byte part of the opening: `Th` of the secret at the
+/-- The root `ForsPublicKey` computes for tree `c` from its `forsPartLen`-byte part of the opening: `Th` of the secret at the
     leaf, then `Climb` through the ten siblings that follow it. -/
 def forsRoot (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (c : Nat) (index : BitVec 32)
     (part : List (BitVec 8)) : List (BitVec 8) :=
@@ -115,12 +116,12 @@ def forsRoot (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (c : Na
 /-- The roots of the first `count` FORS trees, 18 bytes each, in order. -/
 def forsRoots (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
     (opening : List (BitVec 8)) (count : Nat) : List (BitVec 8) :=
-  ((List.range count).map fun c => forsRoot P tree leaf c (indices.getD c 0) ((opening.drop (198 * c)).take 198)).flatten
+  ((List.range count).map fun c => forsRoot P tree leaf c (indices.getD c 0) ((opening.drop (forsPartLen * c)).take forsPartLen)).flatten
 
 theorem forsRoots_succ (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
     (opening : List (BitVec 8)) (count : Nat) :
     forsRoots P tree leaf indices opening (count + 1) = forsRoots P tree leaf indices opening count ++
-      forsRoot P tree leaf count (indices.getD count 0) ((opening.drop (198 * count)).take 198) := by
+      forsRoot P tree leaf count (indices.getD count 0) ((opening.drop (forsPartLen * count)).take forsPartLen) := by
   simp [forsRoots, List.range_succ]
 
 /-- The FORS key `ForsPublicKey` writes: `Th` of the 16 roots. -/
@@ -162,11 +163,11 @@ def verifyLayer (P : List (BitVec 8)) (index layer : BitVec 32) (signature node 
     Option (List (BitVec 8)) :=
   let tree := positionTree index layer
   let leaf := positionLeaf index layer
-  let part := (signature.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)
+  let part := (signature.drop (layerOffset layer).toNat).take (layerSigLen + 18 * (height layer).toNat)
   let digits := digitList (wotsHash P layer tree leaf node (part.take 4)) 36
   if digits.sum = 340#32 then
-    some (climbNode P layer tree 2#32 0#32 leaf (part.drop 652) (height layer).toNat
-      (wotsKey P layer tree leaf digits (part.take 652)))
+    some (climbNode P layer tree 2#32 0#32 leaf (part.drop layerSigLen) (height layer).toNat
+      (wotsKey P layer tree leaf digits (part.take layerSigLen)))
   else none
 
 /-- The node after the first `count` layers of the hypertree from `node`, or `none` when a layer rejects. -/
@@ -176,16 +177,16 @@ def verifyLayers (P : List (BitVec 8)) (index : BitVec 32) (signature : List (Bi
   | count + 1, node => (verifyLayers P index signature count node).bind
       (verifyLayer P index (BitVec.ofNat 32 count) signature)
 
-/-- What `Verify` returns: whether a 36-byte public key, a 36-byte message and a 5,646-byte signature climb from the
+/-- What `Verify` returns: whether a `pkLen`-byte public key, an `msgLen`-byte message and a `sigLen`-byte signature climb from the
     FORS key of the digest through the three layers to the key's root. -/
 def verifyBytes (publicKey message signature : List (BitVec 8)) : Bool :=
-  if publicKey.length ≠ 36 ∨ message.length ≠ 36 ∨ signature.length ≠ 5646 then false else
+  if publicKey.length ≠ pkLen ∨ message.length ≠ msgLen ∨ signature.length ≠ sigLen then false else
     let P := publicKey.take 18
     let root := publicKey.drop 18
     let hash := keccakBytes (digestInputBytes (signature.take 18) P root message)
     let index := leafIndex hash
     let key := forsKey P (positionTree index 0#32) (positionLeaf index 0#32) (forsIndices hash 16)
-      ((signature.drop 18).take 3168)
+      ((signature.drop 18).take forsOpeningLen)
     match verifyLayers P index signature 3 key with
     | some node => node == root
     | none => false
@@ -210,8 +211,8 @@ theorem verifyLayers_succ (P : List (BitVec 8)) (index : BitVec 32) (signature n
 
 /-- With the lengths `verifyBytes` checks, it compares the node the layers reach with the root, and rejects when a
     layer rejects. -/
-theorem verifyBytes_of_lengths (publicKey message signature : List (BitVec 8)) (pkLong : publicKey.length = 36)
-    (mLong : message.length = 36) (sigLong : signature.length = 5646) :
+theorem verifyBytes_of_lengths (publicKey message signature : List (BitVec 8)) (pkLong : publicKey.length = pkLen)
+    (mLong : message.length = msgLen) (sigLong : signature.length = sigLen) :
     verifyBytes publicKey message signature =
       match verifyLayers (publicKey.take 18) (leafIndex (keccakBytes (digestInputBytes (signature.take 18)
           (publicKey.take 18) (publicKey.drop 18) message))) signature 3
@@ -221,7 +222,7 @@ theorem verifyBytes_of_lengths (publicKey message signature : List (BitVec 8)) (
             (positionLeaf (leafIndex (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18)
               (publicKey.drop 18) message))) 0#32)
             (forsIndices (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18) (publicKey.drop 18)
-              message)) 16) ((signature.drop 18).take 3168)) with
+              message)) 16) ((signature.drop 18).take forsOpeningLen)) with
       | some node => node == publicKey.drop 18
       | none => false := by
   simp [verifyBytes, pkLong, mLong, sigLong]

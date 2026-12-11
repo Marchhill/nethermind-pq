@@ -90,7 +90,7 @@ structure VerifyCall where
     writes no caller memory, given the static data `get_Context` reads.
 
     A span of the wrong length, such as `ReadOnlySpan<byte>.Empty` with its null reference, is rejected before any of
-    its bytes are read, so only spans of 36, 36 and 5,646 bytes need readable addresses and the stack quota. -/
+    its bytes are read, so only spans of `pkLen`, `msgLen` and `sigLen` bytes need readable addresses and the stack quota. -/
 def verifyContract (descriptors : List CIL.StaticDescriptor) : MethodContract VerifyCall Bool where
   args c := [.bufferSpan c.publicKey, .bufferSpan c.message, .bufferSpan c.signature]
   results ok := [.scalar (.i32 (if ok then 1#32 else 0#32))]
@@ -99,12 +99,12 @@ def verifyContract (descriptors : List CIL.StaticDescriptor) : MethodContract Ve
     c.message.validate memory = .ok () ∧ c.message.width = 1 ∧ c.message.writable = false ∧
     c.signature.validate memory = .ok () ∧ c.signature.width = 1 ∧ c.signature.writable = false ∧
     c.pk.length = c.publicKey.length ∧ c.m.length = c.message.length ∧ c.sig.length = c.signature.length ∧
-    (c.publicKey.length = 36 → c.message.length = 36 → c.signature.length = 5646 →
+    (c.publicKey.length = pkLen → c.message.length = msgLen → c.signature.length = sigLen →
       c.publicKey.reference = .address c.publicKeyAt ∧ read memory c.publicKeyAt c.publicKey.length 1 = .ok c.pk ∧
       c.message.reference = .address c.messageAt ∧ read memory c.messageAt c.message.length 1 = .ok c.m ∧
       c.signature.reference = .address c.signatureAt ∧ read memory c.signatureAt c.signature.length 1 = .ok c.sig ∧
-      stackReservation 132 + stackReservation 32 + stackReservation 64 + stackReservation 688 + stackReservation 18 ≤
-        memory.stackLimit ∧
+      stackReservation 132 + stackReservation 32 + stackReservation 64 + stackReservation verifyBufLen +
+        stackReservation 18 ≤ memory.stackLimit ∧
       stackReservation 32 + stackReservation 144 + stackReservation 648 ≤ memory.stackLimit ∧
       stackReservation 288 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack)
   footprint _ := []
@@ -131,13 +131,13 @@ def verifyFrame (memory : Memory) (publicKey message signature p : SpanView)
   { activation := memory.nextIdentity,
     locals := [.span 1 false (some p), .span 1 true (some ⟨.address digestAt, 132, 1, true⟩),
       .span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address indicesAt, 16, 4, true⟩),
-      .bytes .word32 home4, .span 1 true (some ⟨.address bufferAt, 688, 1, true⟩),
+      .bytes .word32 home4, .span 1 true (some ⟨.address bufferAt, verifyBufLen, 1, true⟩),
       .span 1 true (some ⟨.address nodeAt, 18, 1, true⟩), .bytes .word64 home7, .bytes .word32 home8,
       .bytes .word32 home9, .bytes .word32 home10, .span 1 false (some part), .span 1 false (some publicKey),
       .span 1 false (some message), .span 1 false (some signature)],
     owned := [nodeAt.allocation, bufferAt.allocation, indicesAt.allocation, hashAt.allocation, digestAt.allocation,
       home4.allocation, home7.allocation, home8.allocation, home9.allocation, home10.allocation],
-    stackBytes := 0 + stackReservation 132 + stackReservation 32 + stackReservation 64 + stackReservation 688 +
+    stackBytes := 0 + stackReservation 132 + stackReservation 32 + stackReservation 64 + stackReservation verifyBufLen +
       stackReservation 18 }
 
 /-- A state at `Verify`'s layer test: the tree, the leaf, the layer, the height and the layer's part. -/
@@ -191,8 +191,8 @@ def layerInvariant (memory : Memory) (publicKey message signature p : SpanView)
   s.values.2.2.1.toNat ≤ 3 ∧ s.memory.stackLimit = memory.stackLimit ∧
     (∃ v, verifyLayers (pk.take 18) (leafIndex hash) sig s.values.2.2.1.toNat
         (forsKey (pk.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
-          (forsIndices hash 16) ((sig.drop 18).take 3168)) = some v ∧ read s.memory nodeAt 18 1 = .ok v) ∧
-    read s.memory bufferAt 18 1 = .ok (pk.take 18) ∧ access s.memory bufferAt 688 1 true = .ok () ∧
+          (forsIndices hash 16) ((sig.drop 18).take forsOpeningLen)) = some v ∧ read s.memory nodeAt 18 1 = .ok v) ∧
+    read s.memory bufferAt 18 1 = .ok (pk.take 18) ∧ access s.memory bufferAt verifyBufLen 1 true = .ok () ∧
     access s.memory nodeAt 18 1 true = .ok ()
 
 set_option maxHeartbeats 40000000 in
@@ -213,8 +213,8 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     (sReadOnly : signature.writable = false) (sAddress : signature.reference = .address signatureAt)
     (sRead : read memory signatureAt signature.length 1 = .ok sig)
     (pkLength : pk.length = publicKey.length) (mLength : mBytes.length = message.length)
-    (sigLength : sig.length = signature.length) (pk36 : publicKey.length = 36) (m36 : message.length = 36)
-    (s5646 : signature.length = 5646)
+    (sigLength : sig.length = signature.length) (pk36 : publicKey.length = pkLen) (m36 : message.length = msgLen)
+    (s5646 : signature.length = sigLen)
     (wotsStack : stackReservation 32 + stackReservation 144 + stackReservation 648 ≤ memory.stackLimit)
     (stackMax : memory.stackLimit ≤ maxDynamicStack)
     (hashDef : keccakBytes (digestInputBytes (sig.take 18) (pk.take 18) (pk.drop 18) mBytes) = hash)

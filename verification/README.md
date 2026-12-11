@@ -18,6 +18,8 @@ One Lake project, one LeanCIL pin and one `gates.json`.
   `Gates/` proves each compiled method computes its function. A gate extracts its method with the methods it calls,
   so `Contracts.lean` states each callee's contract once, with a command that proves it in every gate that needs it. Gate proofs import the extracted program, so
   `leancil gates` checks them and `lake build` does not; so is `Hashing.lean`, which imports the `Keccak256` interface.
+- `Params.lean` names the byte sizes the statements use, such as `sigLen` and `layerSigLen`, as notations for their
+  numerals, each with a lemma tying it to the specification's parameters.
 - `interface/` is the interface of the assumed `Keccak256` contract, a Lake project of its own, and `contracts/` the
   contract it exports.
 - `Audit.lean` checks the axioms of everything `lake build` builds.

@@ -432,7 +432,7 @@ private theorem climb_fors (P : Bytes) (tree leaf c s : Nat) (value : Bytes) (pa
     through `forsNode` of tree `c` from the leaf of the opened secret. -/
 private theorem forsRoot_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (c : Nat)
     (index : BitVec 32) (part : List (BitVec 8)) (small : c < 16) (inside : index.toNat < 2 ^ A)
-    (long : part.length = 198) :
+    (long : part.length = forsPartLen) :
     (forsRoot P tree leaf c index part).map (·.toNat.toUInt8) =
       climb (forsNode (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat c)
         (forsNode (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat c 0 index.toNat
@@ -462,7 +462,7 @@ private theorem forsRoot_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : Bit
 /-- The FORS key `ForsPublicKey` writes is `forsPkFromSig` of the indices and the opening. -/
 theorem forsKey_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
     (opening : List (BitVec 8)) (count : indices.length = 16) (small : ∀ index ∈ indices, index.toNat < 2 ^ A)
-    (long : opening.length = 3168) :
+    (long : opening.length = forsOpeningLen) :
     (forsKey P tree leaf indices opening).map (·.toNat.toUInt8) =
       forsPkFromSig (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat (indices.map (·.toNat))
         (opening.map (·.toNat.toUInt8)) := by
@@ -544,7 +544,7 @@ private theorem digitSum_toNat (xs : List (BitVec 32)) (small : ∀ x ∈ xs, x.
 
 /-- `WotsPublicKey` accepts exactly when `wotsPkFromSig` does, and then writes the key `wotsPkFromSig` returns. -/
 theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
-    (M signature : List (BitVec 8)) (long : signature.length = 652) :
+    (M signature : List (BitVec 8)) (long : signature.length = layerSigLen) :
     wotsPkFromSig (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
         (signature.map (·.toNat.toUInt8)) =
       if (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32 then
@@ -649,12 +649,12 @@ theorem beq_map (xs ys : List (BitVec 8)) :
 private theorem height_small : ∀ layer : Fin 3, (height (BitVec.ofNat 32 layer)).toNat ≤ 18 := by decide
 
 private theorem layer_fits : ∀ layer : Fin 3,
-    (layerOffset (BitVec.ofNat 32 layer)).toNat + 652 + 18 * (height (BitVec.ofNat 32 layer)).toNat ≤ 5646 := by
+    (layerOffset (BitVec.ofNat 32 layer)).toNat + layerSigLen + 18 * (height (BitVec.ofNat 32 layer)).toNat ≤ sigLen := by
   decide
 
 /-- Layer `layer` of `verifyBytes` is the specification's `verifyLayer` on the layer's part of the signature. -/
 theorem verifyLayer_eq (P : List (BitVec 8)) (index : BitVec 32) (layer : Fin 3) (signature node : List (BitVec 8))
-    (long : signature.length = 5646) :
+    (long : signature.length = sigLen) :
     (verifyLayer P index (BitVec.ofNat 32 layer) signature node).map (·.map (·.toNat.toUInt8)) =
       leanSphincs.Spec.verifyLayer (P.map (·.toNat.toUInt8)) index.toNat layer (node.map (·.toNat.toUInt8))
         (((signature.map (·.toNat.toUInt8)).drop (N + K * (A + 1) * N + layer * (4 + V * N + 5 * N))).take
