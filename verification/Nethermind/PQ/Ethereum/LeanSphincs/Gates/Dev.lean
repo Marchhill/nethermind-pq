@@ -622,17 +622,39 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       · rw [bytesLength]; decide
       · rw [bytesLength]; (try dsimp only); omega
       · rw [bytesLength]; exact whole
-    cil_loop_finish
     have owned : ∀ id ∈ (forsFrame memory buffer indices opening roots home1 home2 part root tmp).owned,
         memory.nextIdentity ≤ id := by
       intro id member
       simp only [forsFrame, List.mem_cons, List.mem_nil_iff, or_false] at member
       rcases member with rfl | rfl | rfl <;> omega
+    cil_loop_finish
     all_goals first
+      | rfl
       | exact calledFrame_1.confined.after_leaveFrame owned
       | (show read (leaveFrame (forsFrame memory buffer indices opening roots home1 home2 part root tmp) called_1)
             keyAt 18 1 = _
          rw [(leaveFrame_preserves_memory_below _ _ _ owned).read keyAt keyOld 18 1, returned_1, forsKey]
          simp only [List.append_assoc])
+
+theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
+    (fun linked => forsContract.Holds linked fors) := by
+  rintro linked ⟨rest, rfl⟩ keccak
+  have thHolds := th_holds _ ⟨rest, rfl⟩ keccak
+  have waHolds := (writeAddress_holds).extend (linked := Extracted.program ++ rest) ⟨rest, rfl⟩
+  have climbHolds := climb_holds _ ⟨rest, rfl⟩ keccak
+  have found : (Extracted.program ++ rest)[fors]? = some forsBody := by
+    have own := fors.found
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp own).1]; exact own
+  rintro ⟨buffer, base, tree, leaf, indices, opening, openingAt, key, keyAt, P, idx, openingBytes⟩ memory
+    ⟨formed, valid, width, writable, address, long, prefixRead, room, iValid, iReadOnly, iContents, iLength, oValid,
+      oWidth, oReadOnly, oAddress, oLong, oRead, kValid, kWidth, kWritable, kAddress, kLength, kAccess, keyApart,
+      openingApart, openingKeyApart, indicesApart, stack, stackMax⟩
+  obtain ⟨fuel, final, ran, framed, post⟩ := fors_loop_runs memory buffer tree leaf indices opening key base
+    openingAt keyAt P openingBytes idx formed valid width writable address long prefixRead room iValid iReadOnly
+    iContents iLength oValid oWidth oReadOnly oAddress oLong oRead kValid kWidth kWritable kAddress kLength kAccess
+    keyApart openingApart openingKeyApart indicesApart stack stackMax rest found thHolds waHolds climbHolds
+  exact MethodContract.Holds.intro final () ⟨fuel, ran⟩ framed post
+
+#print axioms correctness
 
 end LeanSphincsProof.Fors
