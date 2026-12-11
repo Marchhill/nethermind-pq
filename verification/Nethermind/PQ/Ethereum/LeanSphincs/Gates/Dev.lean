@@ -290,9 +290,65 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     (by cil_lookup [wotsEntryFrame]) wotsKeccakSite.call
     (by cil_checked_step_normalized [CIL.truth, roValid, hashValid2]) (by rfl) ?_ ?_
   · have bytesLength := read_length whole
-    refine ⟨frameW2.wellFormed, roValid, rfl, rfl, rfl, ?_, ?_, hashValid2, rfl, rfl, rfl, by decide, hashAccW2⟩
+    refine ⟨frameW2.wellFormed, roValid, rfl, rfl, rfl, ?_, ?_, hashValid2, rfl, rfl, rfl, Nat.le_refl _, hashAccW2⟩
     · rw [bytesLength]
     · rw [bytesLength]; exact whole
+  intro mk outK callK
+  obtain ⟨_, invokedK⟩ := callK.invoked
+  have confinedK := callK.framed
+  have hashedK := callK.post
+  clear callK
+  dsimp only [Nethermind.PQ.Hashing.keccak256Contract] at hashedK confinedK ⊢
+  rw [keccak256Bytes_eq] at hashedK
+  have formedK := invoke_preserves_wellFormed _ _ _ _ _ _ _ frameW2.wellFormed invokedK
+  have homeBounds : ∀ id ∈ [home4.allocation, home6.allocation],
+      memory.nextIdentity ≤ id ∧ id < entered.nextIdentity := fun id member =>
+    frameSetup.fresh.2 id (by simpa [wotsEntry.frame] using member)
+  have h4 := homeBounds home4.allocation (by simp)
+  have h6 := homeBounds home6.allocation (by simp)
+  have enteredGrows : memory.nextIdentity ≤ entered.nextIdentity := Nat.le_of_lt (Nat.lt_of_le_of_lt h4.1 h4.2)
+  have hashNe4 : hashAt.allocation ≠ home4.allocation := Nat.ne_of_gt (fresh1 ▸ h4.2)
+  have hashNe6 : hashAt.allocation ≠ home6.allocation := Nat.ne_of_gt (fresh1 ▸ h6.2)
+  have frameK := frameW2.after_owned confinedK formedK (fresh := [(hashAt, 32)])
+    (fun entry member => ⟨entry, List.mem_append_left _ member, by simp [Within]⟩)
+    (fun entry member => by
+      simp only [List.mem_singleton] at member; subst member; dsimp only; rw [fresh1]; exact enteredGrows)
+    (fun index kind home slot entry member => by
+      simp only [List.mem_singleton] at member; subst member
+      rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp [wotsEntry.frame] at slot
+      all_goals (obtain ⟨-, rfl⟩ := slot; dsimp only; first | exact hashNe4.symm | exact hashNe6.symm))
+  have digitsAccW2 : access mw2 digitsAt 144 1 true = .ok () :=
+    write_preserves_access ww2 (write_preserves_access ww1
+      ((confined.access_write digitsAt (formed2.access_bound digitsRoom) 144 1).trans digitsRoom))
+  have digitsAccK : access mk digitsAt 144 1 true = .ok () :=
+    (confinedK.access_write digitsAt (frameW2.wellFormed.access_bound digitsAccW2) 144 1).trans digitsAccW2
+  have digitsValidK : SpanView.validate ⟨.address digitsAt, 36, 4, true⟩ mk = .ok () :=
+    SpanView.validate_of_access formedK (by simpa using digitsAccK) (by decide) (by decide)
+  have hashValidK : SpanView.validate ⟨.address hashAt, 32, 1, true⟩ mk = .ok () :=
+    SpanView.validate_of_access formedK (by simpa using read_access hashedK) (by decide) (by decide)
+  have hashROValidK : SpanView.validate ⟨.address hashAt, 32, 1, false⟩ mk = .ok () :=
+    SpanView.validate_of_access formedK (by simpa using read_access hashedK) (by decide) (by decide)
+  have readOnlyK : modelStep (some (.memory .spanReadOnly)) wotsBody 45
+      (wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4)
+      [.bufferSpan ⟨.address hashAt, 32, 1, true⟩] mk =
+      .ok (.next 46 [.bufferSpan ⟨.address hashAt, 32, 1, false⟩] (wotsEntryFrame memory buffer message signature
+        hashAt digitsAt home4 home6 t4) mk) := by
+    rw [modelStep_memory]
+    simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
+      Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, hashValidK, checkedAt,
+      Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure, SpanView.asReadOnly]
+  simp only [wotsEntryFrame] at readOnlyK
+  cil_loop_advance [hashValidK, hashROValidK, digitsValidK, readOnlyK]
+  cil_loop_call digitsHolds (⟨.address hashAt, 32, 1, false⟩, ⟨.address digitsAt, 36, 4, true⟩, digitsAt,
+      keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4))
+    at wotsDigitsSite [hashROValidK, digitsValidK]
+  case precondition.digitsMethod =>
+    refine ⟨formedK, hashROValidK, rfl, ⟨rfl, by simp [keccak_length], ?_⟩, by simp [keccak_length], digitsValidK, rfl,
+      rfl, rfl, by decide, fun i bound => ?_, fun _ eq => ?_⟩
+    · exact Contents.of_read formedK (by decide) (alignment := 1) (by simpa [elementBytes_one, keccak_length] using hashedK)
+    · simpa [Reference.element] using access_slice formedK digitsAccK (4 * (0 + i)) 4 (by decide) (by omega)
+    · cases eq
+      exact Or.inl (Nat.ne_of_lt (by rw [fresh2]; exact live1))
   all_goals sorry
 
 #print axioms wots_runs
