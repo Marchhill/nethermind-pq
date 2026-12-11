@@ -424,7 +424,8 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
             (by rw [below3.access digitsAt (formedD.access_bound digitsAccD)]; exact digitsAccD), fun index x found => ?_⟩
         have loaded := digitsContents index x found
         have old := formedD.access_bound (read_access loaded)
-        exact storeLocal_bytes_read storing digitsNe4 (by rw [below3.read _ old]; exact loaded)
+        exact storeLocal_bytes_read (r := digitsAt.element 4 index) storing digitsNe4
+          (by rw [below3.read _ old]; exact loaded)
     · obtain ⟨⟨i, tmp, value, j⟩, sm, frame⟩ := s
       obtain ⟨bounded, limit, endsRead, endsAccess, digitsAccess, digitsC⟩ := inv
       dsimp only at bounded limit endsRead endsAccess digitsAccess digitsC recurse ⊢
