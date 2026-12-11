@@ -65,10 +65,10 @@ specification, `Model`, `Contracts`, `Digest`, `Positions` or `Refinement` depen
 
 ## Pins
 
-- LeanCIL `bf6720a8ae6bf1dec1d21e3ee5e162a87d783801` (Lean 4.35.0, .NET SDK 11), the head of the branch
+- LeanCIL `783b78f4d1bc288c43c927087810d4ac86041c7c` (Lean 4.35.0, .NET SDK 11), the head of the branch
   `integration/nethermind-pq-leansphincs`: LeanCIL `main` with the open NethermindEth/LeanCIL#763, #764, #799, #809 and
-  #810 (contract imports and assumed contracts, for `Keccak256`), #800 (`SequenceEqual`) and #811 (calls preserve the
-  stack limit) merged in. The pin moves to
+  #810 (contract imports and assumed contracts, for `Keccak256`), #800 (`SequenceEqual`), #811 (calls preserve the
+  stack limit) and #755 (the Arm64 `Sha3` feature getters, which `main`'s Keccak reads) merged in. The pin moves to
   `main` once those merge.
 - ethereum/lean-sphincs `164608f`.
 - .NET SDK `11.0.100`, which builds the `Nethermind.PQ.dll` (SHA-256 in `gates.json`) that the gates and the `Keccak256`
