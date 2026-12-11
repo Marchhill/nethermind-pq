@@ -60,6 +60,17 @@ def wotsFrame (memory : Memory) (buffer message signature : SpanView) (hashAt di
     owned := [endsAt.allocation, digitsAt.allocation, hashAt.allocation, home4.allocation, home6.allocation],
     stackBytes := 0 + stackReservation 32 + stackReservation 144 + stackReservation 648 }
 
+/-- The frame before the loops: the hash and digits buffers, the last signature slice and the span arguments. -/
+def wotsEntryFrame (memory : Memory) (buffer message signature : SpanView) (hashAt digitsAt home4 home6 : Reference)
+    (tmp : SpanView) : Frame :=
+  { activation := memory.nextIdentity,
+    locals := [.span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address digitsAt, 36, 4, true⟩),
+      .span 1 true (some ⟨.null, 0, 1, true⟩), .span 1 false (some tmp), .bytes .word32 home4,
+      .span 1 true (some ⟨.null, 0, 1, true⟩), .bytes .word32 home6, .span 1 true (some buffer),
+      .span 1 false (some message), .span 1 false (some signature)],
+    owned := [digitsAt.allocation, hashAt.allocation, home4.allocation, home6.allocation],
+    stackBytes := 0 + stackReservation 32 + stackReservation 144 }
+
 /-- A state at a loop test of `WotsPublicKey`: `i`, the last signature slice, the chain value and `j`. -/
 abbrev WotsState (memory : Memory) (buffer message signature : SpanView) (base keyAt hashAt digitsAt endsAt home4 home6 : Reference) :=
   FrameState [(base.element 1 18, 1 * 670), (keyAt, 1 * 18)] memory
@@ -136,7 +147,7 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     digitsValid rfl rfl
   obtain ⟨s18, cut18, sv18, sw18, swr18, sa18, sl18⟩ := SpanView.slice_bytes_from valid address width writable 18
     (by omega)
-  have frame1 := (enter.frame [(base.element 1 18, 1 * 670), (keyAt, 1 * 18)]).after_confined (called := [])
+  have frame1 := (enter.frame [(base.element 1 18, 1 * 670)]).after_confined (called := [])
     (Confined.ofMemoryBelow below1 (Nat.le_refl _) (by rw [← fresh1]; exact Nat.le_of_lt live1)) formed1 (by simp)
     (by simp)
   have frame2 := frame1.after_confined (called := [])
@@ -158,6 +169,75 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
   case precondition.writeAddress =>
     refine ⟨frame2.wellFormed, frame2.caller_valid formed sv18, sw18, swr18, sa18, by omega, fun i bound => ?_⟩
     simpa [Reference.element, Nat.add_assoc] using access_slice frame2.wellFormed room2 i 1 (by omega) (by omega)
+  have roomC : access called (base.element 1 18) 670 1 true = .ok () :=
+    (calledFrame.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
+  obtain ⟨s40, cut40, sv40, sw40, swr40, sa40, sl40⟩ := SpanView.slice_bytes_from valid address width writable 40
+    (by omega)
+  have mReadC : read called messageAt 18 1 = .ok M :=
+    calledFrame.confined.read_apart formed mRead (fun entry member => by
+      simp only [List.mem_singleton] at member; subst member
+      exact apart_inside messageApart (by omega))
+  have acc40 : access called (base.element 1 40) 18 1 true = .ok () := by
+    simpa [Reference.element, Nat.add_assoc] using access_slice calledFrame.wellFormed roomC 22 18 (by omega) (by omega)
+  obtain ⟨mw1, ww1⟩ := write_succeeds acc40
+  have frameW1 := calledFrame.write ww1 ⟨(base.element 1 18, 1 * 670), by simp, by
+    simp [Within, Reference.element] <;> omega⟩ (by simpa [Reference.element] using baseOld)
+  have copy1 := copy_step (body := wotsBody) (pc := 26)
+    (frame := wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 ⟨.null, 0, 1, false⟩)
+    (slot := 8) rfl (calledFrame.caller_valid formed mValid) mWidth mReadOnly mAddress mLength (by decide)
+    (calledFrame.caller_valid formed sv40) sw40 swr40 sa40 (by omega) mReadC ww1
+  simp only [wotsEntryFrame] at copy1
+  obtain ⟨t4, t4Cut, t4Length, t4Width, t4Writable⟩ := SpanView.slice_succeeds signature mw1 0 4
+    (frameW1.caller_valid formed sValid) (by omega)
+  have t4Valid := SpanView.slice_valid _ _ _ _ _ t4Cut
+  have t4Store := storeLocal_span mw1 (some ⟨.null, 0, 1, false⟩) t4 1 false t4Valid (by rw [t4Width, sWidth])
+    (by rw [t4Writable, sReadOnly])
+  obtain ⟨s58, cut58, sv58, sw58, swr58, sa58, sl58⟩ := SpanView.slice_bytes_from valid address width writable 58
+    (by omega)
+  have t4Address : t4.reference = .address signatureAt := by
+    rw [SpanView.slice_reference _ _ _ _ _ signatureAt sAddress t4Cut]; simp
+  have counterRead : read mw1 signatureAt 4 1 = .ok (sigBytes.take 4) := by
+    have r0 := read_slice_bytes formed sRead 0 4 (by decide) (by decide)
+    simp only [Nat.add_zero, List.drop_zero] at r0
+    have rc := calledFrame.confined.read_apart formed r0 (fun entry member => by
+      simp only [List.mem_singleton] at member; subst member
+      exact (apart_inside signatureApart (s := 18) (n := 1 * 670) (by omega)).sub (start := 0) (count := 4) (by omega))
+    have mLen := read_length mRead
+    refine write_preserves_disjoint_read ww1 rc ?_
+    rcases signatureApart with h | h | h
+    · exact Or.inl (by simpa [Reference.element] using h)
+    · exact Or.inr (Or.inl (by dsimp only at h ⊢; simp only [Reference.element]; omega))
+    · exact Or.inr (Or.inr (by dsimp only at h ⊢; simp only [Reference.element]; omega))
+  have roomW1 : access mw1 (base.element 1 18) 670 1 true = .ok () :=
+    (frameW1.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
+  have acc58 : access mw1 (base.element 1 58) 4 1 true = .ok () := by
+    simpa [Reference.element, Nat.add_assoc] using access_slice frameW1.wellFormed roomW1 40 4 (by omega) (by omega)
+  obtain ⟨mw2, ww2⟩ := write_succeeds acc58
+  have frameW2 := frameW1.write ww2 ⟨(base.element 1 18, 1 * 670), by simp, by
+    simp [Within, Reference.element] <;> omega⟩ (by simpa [Reference.element] using baseOld)
+  have copy2 := copy_step (body := wotsBody) (pc := 36)
+    (frame := wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4)
+    (slot := 3) rfl t4Valid (by rw [t4Width, sWidth]) (by rw [t4Writable, sReadOnly]) t4Address t4Length
+    (by decide) (frameW1.caller_valid formed sv58) sw58 swr58 sa58 (by omega) counterRead ww2
+  simp only [wotsEntryFrame] at copy2
+  obtain ⟨s62, cut62, s62Length, s62Width, s62Writable⟩ := SpanView.slice_succeeds buffer mw2 0 62
+    (frameW2.caller_valid formed valid) (by omega)
+  have s62Valid := SpanView.slice_valid _ _ _ _ _ cut62
+  have readOnlyStep : modelStep (some (.memory .spanReadOnly)) wotsBody 41
+      (wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4) [.bufferSpan s62] mw2 =
+      .ok (.next 42 [.bufferSpan s62.asReadOnly] (wotsEntryFrame memory buffer message signature hashAt digitsAt home4
+        home6 t4) mw2) := by
+    rw [modelStep_memory]
+    simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
+      Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, s62Valid, checkedAt,
+      Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
+  simp only [wotsEntryFrame] at readOnlyStep
+  cil_loop_advance [cut40C, calledFrame.caller_valid formed valid, frameW1.caller_valid formed valid,
+    frameW2.caller_valid formed valid, frameW1.caller_valid formed sValid, frameW1.caller_slice formed cut58,
+    calledFrame.caller_slice formed cut40, width, writable, sWidth, sReadOnly, copy1, t4Cut, t4Store, copy2, cut62,
+    readOnlyStep, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega,
+    show 0 ≤ signature.length by omega, show 4 ≤ signature.length - 0 by omega,
+    show 0 ≤ buffer.length by omega, show 62 ≤ buffer.length - 0 by omega]
   all_goals sorry
 
 #print axioms wots_runs
