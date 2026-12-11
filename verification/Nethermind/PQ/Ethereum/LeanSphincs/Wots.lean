@@ -61,6 +61,7 @@ syntax "prove_wots " ident ident ident ident ident ident ident ident ident num :
 open Lean Elab Command in
 set_option hygiene false in
 set_option maxRecDepth 100000 in
+set_option maxHeartbeats 2000000 in
 elab_rules : command
   | `(prove_wots $holds $callee $body $thCallee $waCallee $digitsCallee $thGiven $waHolds $digitsHolds $keccak) => do
     let waTag := mkIdent (`precondition ++ waCallee.getId)
