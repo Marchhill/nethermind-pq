@@ -716,7 +716,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure, SpanView.asReadOnly]
   simp only [verifyFrame] at readOnlyI
   cil_loop_advance [storing8, readOnlyI, frameL8.caller_slice formed openingCut, frameL8.caller_valid formed sValid,
-    sWidth, sReadOnly, bufferValidL, nodeValidL, indicesROValidL, frameL8.load 7, frameL8.load 8]
+    sWidth, sReadOnly, bufferValidL, nodeValidL, indicesROValidL, frameL8.load 7, frameL8.load 8,
+    show 18 ≤ signature.length by omega, show 3168 ≤ signature.length - 18 by omega]
   have bufferRoomL : access mL8 (bufferAt.element 1 18) 310 1 true = .ok () := by
     simpa [Reference.element] using access_slice frameL8.wellFormed bufferAccL 18 310 (by decide) (by decide)
   refine CIL.Safety.loop_terminates_call forsHolds
@@ -1209,7 +1210,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     cil_loop_finish [verifyFrame, stays, show ¬ ((3 : Int) < 3) by decide, readOnlyE, nodeROValidS,
       frame.caller_slice formed rootCut, frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut),
       frame.caller_valid formed pValid, pWidth, pReadOnly, rootW, rootWr, rootAtS, rootLen, rootRead, nodeRead,
-      nodeLen, equal]
+      nodeLen, equal, show 18 ≤ publicKey.length by omega]
     all_goals first
       | exact ⟨framed, _, rfl, equal⟩
       | exact framed
