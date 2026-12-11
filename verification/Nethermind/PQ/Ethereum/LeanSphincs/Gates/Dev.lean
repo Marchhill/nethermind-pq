@@ -177,11 +177,13 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     calledFrame.confined.read_apart formed mRead (fun entry member => by
       simp only [List.mem_singleton] at member; subst member
       exact apart_inside messageApart (by omega))
-  have acc40 : access called (base.element 1 40) 18 1 true = .ok () := by
+  have mLen : M.length = 18 := read_length mRead
+  have acc40 : access called (base.element 1 40) M.length 1 true = .ok () := by
+    rw [mLen]
     simpa [Reference.element, Nat.add_assoc] using access_slice calledFrame.wellFormed roomC 22 18 (by omega) (by omega)
   obtain ⟨mw1, ww1⟩ := write_succeeds acc40
   have frameW1 := calledFrame.write ww1 ⟨(base.element 1 18, 1 * 670), by simp, by
-    simp [Within, Reference.element] <;> omega⟩ (by simpa [Reference.element] using baseOld)
+    simp [Within, Reference.element, mLen] <;> omega⟩ (by simpa [Reference.element] using baseOld)
   have copy1 := copy_step (body := wotsBody) (pc := 26)
     (frame := wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 ⟨.null, 0, 1, false⟩)
     (slot := 8) rfl (calledFrame.caller_valid formed mValid) mWidth mReadOnly mAddress mLength (by decide)
@@ -202,7 +204,6 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     have rc := calledFrame.confined.read_apart formed r0 (fun entry member => by
       simp only [List.mem_singleton] at member; subst member
       exact (apart_inside signatureApart (s := 18) (n := 1 * 670) (by omega)).sub (start := 0) (count := 4) (by omega))
-    have mLen := read_length mRead
     refine write_preserves_disjoint_read ww1 rc ?_
     rcases signatureApart with h | h | h
     · exact Or.inl (by simpa [Reference.element] using h)
@@ -210,11 +211,13 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     · exact Or.inr (Or.inr (by dsimp only at h ⊢; simp only [Reference.element]; omega))
   have roomW1 : access mw1 (base.element 1 18) 670 1 true = .ok () :=
     (frameW1.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
-  have acc58 : access mw1 (base.element 1 58) 4 1 true = .ok () := by
+  have cLen : (sigBytes.take 4).length = 4 := read_length counterRead
+  have acc58 : access mw1 (base.element 1 58) (sigBytes.take 4).length 1 true = .ok () := by
+    rw [cLen]
     simpa [Reference.element, Nat.add_assoc] using access_slice frameW1.wellFormed roomW1 40 4 (by omega) (by omega)
   obtain ⟨mw2, ww2⟩ := write_succeeds acc58
   have frameW2 := frameW1.write ww2 ⟨(base.element 1 18, 1 * 670), by simp, by
-    simp [Within, Reference.element] <;> omega⟩ (by simpa [Reference.element] using baseOld)
+    simp [Within, Reference.element, cLen] <;> omega⟩ (by simpa [Reference.element] using baseOld)
   have copy2 := copy_step (body := wotsBody) (pc := 36)
     (frame := wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4)
     (slot := 3) rfl t4Valid (by rw [t4Width, sWidth]) (by rw [t4Writable, sReadOnly]) t4Address t4Length
