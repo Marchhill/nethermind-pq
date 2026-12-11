@@ -720,9 +720,9 @@ theorem _root_.CIL.Safety.LoopFrame.write_owned {footprint : List (Reference × 
     (fun index kind home slot entry member => by
       simp only [List.mem_singleton] at member; subst member; exact apart index kind home slot)
 
-/-- Storing a 32-bit number to a byte home keeps the reads of storage in another allocation. -/
-theorem storeLocal_bytes_read {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.W32}
-    {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar (.i32 v)) = .ok (final, result))
+/-- Storing a number to a byte home keeps the reads of storage in another allocation. -/
+theorem storeLocal_bytes_read {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.Value}
+    {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar v) = .ok (final, result))
     {r : Reference} (apart : r.allocation ≠ home.allocation) {n : Nat} {bytes : List (BitVec 8)}
     (readable : read m r n 1 = .ok bytes) : read result r n 1 = .ok bytes := by
   unfold storeLocal at stored
@@ -731,14 +731,14 @@ theorem storeLocal_bytes_read {m result : Memory} {kind : CIL.LocalKind} {home :
     | solve | exact write_preserves_disjoint_read (checkedAt_ok (by assumption)) readable (Or.inl apart)
     | contradiction
     | cases ‹LocalSlot.bytes kind home = LocalSlot.bytes _ _›
-    | cases ‹Value.scalar (CIL.Value.i32 v) = Value.scalar _›
+    | cases ‹Value.scalar v = Value.scalar _›
     | cases stored
     | split at stored
     | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at stored
 
-/-- Storing a 32-bit number to a byte home keeps every write access. -/
-theorem storeLocal_bytes_access {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.W32}
-    {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar (.i32 v)) = .ok (final, result))
+/-- Storing a number to a byte home keeps every write access. -/
+theorem storeLocal_bytes_access {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.Value}
+    {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar v) = .ok (final, result))
     {r : Reference} {w : Nat} (ready : access m r w 1 true = .ok ()) : access result r w 1 true = .ok () := by
   unfold storeLocal at stored
   repeat' first
@@ -746,7 +746,7 @@ theorem storeLocal_bytes_access {m result : Memory} {kind : CIL.LocalKind} {home
     | solve | exact write_preserves_access (checkedAt_ok (by assumption)) ready
     | contradiction
     | cases ‹LocalSlot.bytes kind home = LocalSlot.bytes _ _›
-    | cases ‹Value.scalar (CIL.Value.i32 v) = Value.scalar _›
+    | cases ‹Value.scalar v = Value.scalar _›
     | cases stored
     | split at stored
     | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at stored

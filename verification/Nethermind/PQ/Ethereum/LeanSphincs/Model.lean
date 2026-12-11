@@ -202,4 +202,22 @@ theorem verifyLayers_succ (P : List (BitVec 8)) (index : BitVec 32) (signature n
     verifyLayers P index signature (n + 1) node = some after := by
   simp [verifyLayers, reached, layer]
 
+/-- With the lengths `verifyBytes` checks, it compares the node the layers reach with the root, and rejects when a
+    layer rejects. -/
+theorem verifyBytes_of_lengths (publicKey message signature : List (BitVec 8)) (pkLong : publicKey.length = 36)
+    (mLong : message.length = 36) (sigLong : signature.length = 5646) :
+    verifyBytes publicKey message signature =
+      match verifyLayers (publicKey.take 18) (leafIndex (keccakBytes (digestInputBytes (signature.take 18)
+          (publicKey.take 18) (publicKey.drop 18) message))) signature 3
+          (forsKey (publicKey.take 18)
+            (positionTree (leafIndex (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18)
+              (publicKey.drop 18) message))) 0#32)
+            (positionLeaf (leafIndex (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18)
+              (publicKey.drop 18) message))) 0#32)
+            (forsIndices (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18) (publicKey.drop 18)
+              message)) 16) ((signature.drop 18).take 3168)) with
+      | some node => node == publicKey.drop 18
+      | none => false := by
+  simp [verifyBytes, pkLong, mLong, sigLong]
+
 end LeanSphincsProof

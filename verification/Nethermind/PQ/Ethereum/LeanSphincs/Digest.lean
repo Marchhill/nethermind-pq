@@ -1,5 +1,6 @@
 import Nethermind.PQ.Ethereum.LeanSphincs.Contracts
 import CIL.Safety.StaticMemoryBelow
+import CIL.Safety.FrameStaticWorld
 
 /-!
 # `SplitDigest` and `WriteDigestInput`
@@ -234,6 +235,22 @@ elab_rules : command
           readOnly contents long valid' width' writable address fits room apart
         exact MethodContract.Holds.intro final (leafIndex bytes) ⟨fuel, ran⟩ framed ⟨written, rfl⟩))
 
+/-- `localloc` keeps every valid static binding: it only allocates a fresh home and zeroes it. -/
+theorem allocateStack_preserves_static_world {descriptors : List CIL.StaticDescriptor} {m result : Memory}
+    {frame after : Frame} {size : Nat} {initLocals : Bool} {r : ManagedReference} (formed : m.WellFormed)
+    (world : StaticWorldValid descriptors m) (h : allocateStack m frame size initLocals = .ok (r, after, result)) :
+    StaticWorldValid descriptors result := by
+  unfold allocateStack at h
+  repeat' first
+    | exact world
+    | solve | exact write_preserves_static_world _ _ _ _ _ _
+        (allocateHome_preserves_static_world _ _ _ _ _ _ formed world (by assumption)) (checkedAt_ok (by assumption))
+    | solve | exact allocateHome_preserves_static_world _ _ _ _ _ _ formed world (by assumption)
+    | contradiction
+    | cases h
+    | split at h
+    | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+
 /-- `get_Context`: a read-only span of the 40 bytes of `contextBytes`, without writing caller memory, given the static
     data it reads. -/
 def contextContract (descriptors : List CIL.StaticDescriptor) : MethodContract Unit Reference where
@@ -415,7 +432,7 @@ elab_rules : command
           simp only [List.length_append, rLength, pLength, oLength, List.length_singleton] at w5
           have stored5 : write mc (base.element 1 55) (numberBytes ((40#32 : W32).setWidth 8 |>.setWidth 32 : W32).toNat 1) 1
               = .ok m5 := by simpa [numberBytes] using w5
-          cil_contract_steps [(contextContract digestContextDescriptors), cValid, step_stind_narrow_of_write .i1 stored5]
+          cil_contract_steps [contextContract, cValid, step_stind_narrow_of_write .i1 stored5]
           have world5 : StaticWorldValid digestContextDescriptors m5 := world_after_write w5 cWorld
           cil_contract_call $contextHolds () [b5.formed, world5] with mc2 outc2 callc2
           obtain ⟨cValid2, cRead2, cWorld2⟩ := callc2.post
@@ -429,7 +446,7 @@ elab_rules : command
           have copy6 := copy_step (body := $body) (pc := 33) (frame := frame6) (slot := 0) rfl cValid2 rfl rfl rfl
             rfl (by simp) sv6 sw6 swr6 sa6 (by simp [sl6]; omega) cRead2 (by simpa [rLength, pLength, oLength] using w6)
           dsimp only [frame6, digestInputEntry.frame] at copy6
-          cil_contract_steps [(contextContract digestContextDescriptors), cValid2, cut6, bc2.valid, width, writable, show 56 ≤ input.length by omega,
+          cil_contract_steps [contextContract, cValid2, cut6, bc2.valid, width, writable, show 56 ≤ input.length by omega,
             copy6]
           -- message at 96
           obtain ⟨mv6, mr6⟩ := mSource.at (by decide) formed b6.framed
