@@ -3,6 +3,7 @@ import Nethermind.PQ.Ethereum.LeanSphincs.Wots
 import Nethermind.PQ.Ethereum.LeanSphincs.Fors
 import Nethermind.PQ.Ethereum.LeanSphincs.Digest
 import Nethermind.PQ.Ethereum.LeanSphincs.Positions
+import Nethermind.PQ.Ethereum.LeanSphincs.Refinement
 open CIL.Safety
 open CIL (W32 W64)
 namespace LeanSphincsProof.Verify
@@ -188,7 +189,7 @@ def layerInvariant (memory : Memory) (publicKey message signature p : SpanView)
       home9 home10 (leafIndex hash)) : Prop :=
   s.values.2.2.1.toNat ≤ 3 ∧ s.memory.stackLimit = memory.stackLimit ∧
     (∃ v, verifyLayers (pk.take 18) (leafIndex hash) sig s.values.2.2.1.toNat
-        (forsKey (pk.take 18) (positionTree (leafIndex hash) 0) (positionLeaf (leafIndex hash) 0)
+        (forsKey (pk.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
           (forsIndices hash 16) ((sig.drop 18).take 3168)) = some v ∧ read s.memory nodeAt 18 1 = .ok v) ∧
     read s.memory bufferAt 18 1 = .ok (pk.take 18) ∧ access s.memory bufferAt 688 1 true = .ok () ∧
     access s.memory nodeAt 18 1 true = .ok ()
@@ -447,17 +448,23 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     have partEq : (sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat) =
         (sig.drop (layerOffset (BitVec.ofNat 32 layer.toNat)).toNat).take
           (652 + 18 * (height (BitVec.ofNat 32 layer.toNat)).toNat) := by rw [ofNatLayer]
+    have t4 : ∀ (xs : List (BitVec 8)), (xs.take 652).take 4 = xs.take 4 := fun xs => by
+      simp [List.take_take]
     cases ok5
     · have accepted : ¬ (digitList (wotsHash (pk.take 18) layer (positionTree (leafIndex hash) layer)
         (positionLeaf (leafIndex hash) layer) v
         ((((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652).take 4)) 36).sum =
           340#32 := decide_eq_false_iff_not.mp okEq.symm
       have rejectedLayer : verifyLayer (pk.take 18) (leafIndex hash) (BitVec.ofNat 32 layer.toNat) sig v = none := by
+        have accepted4 := accepted
+        rw [t4] at accepted4
         rw [ofNatLayer]
         simp only [verifyLayer]
-        rw [if_neg (by simpa [List.take_take] using accepted)]
-      have none3 := verifyLayers_add_none _ _ _ _ (layer.toNat + 1) (by
-        simp [verifyLayers, reached, rejectedLayer]) (3 - (layer.toNat + 1))
+        rw [if_neg accepted4]
+      have none3 := verifyLayers_add_none (pk.take 18) (leafIndex hash) sig
+        (forsKey (pk.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
+          (forsIndices hash 16) ((sig.drop 18).take 3168)) (layer.toNat + 1)
+        (by simp only [verifyLayers, reached]; exact rejectedLayer) (3 - (layer.toNat + 1))
       rw [show layer.toNat + 1 + (3 - (layer.toNat + 1)) = 3 by omega] at none3
       have owned : ∀ id ∈ (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt
           home4 home7 home8 home9 home10 part').owned, memory.nextIdentity ≤ id := by
@@ -496,8 +503,8 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     have pathBytes : read m5 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 652 }
         (18 * (height layer).toNat) 1 =
         .ok (((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).drop 652) := by
-      have r0 := read_slice_bytes frame4.wellFormed partBytes 652 (18 * (height layer).toNat) (by decide)
-        (by simp; omega)
+      have r0 := read_slice_bytes frame4.wellFormed partBytes 652 (18 * (height layer).toNat) (by omega)
+        (by simp <;> omega)
       have r1 := confined5.read_apart frame4p.wellFormed r0 (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
@@ -538,7 +545,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     · refine ⟨formed5, bufferValid5, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix5,
         by simpa [Reference.element] using access_slice formed5 bufferAcc5 18 58 (by decide) (by decide),
         pathValid5, by rw [pathWidth, partWidth, sWidth], by rw [pathWritable, partWritable, sReadOnly], pathAt,
-        by rw [pathLength, partLength, lengthNat]; omega, pathBytes, nodeValid5, rfl, rfl, rfl, rfl, key5, nodeAcc5,
+        by dsimp only; rw [pathLength, partLength, lengthNat]; omega, pathBytes, nodeValid5, rfl, rfl, rfl, rfl, key5, nodeAcc5,
         heightNat, Or.inl (Nat.ne_of_gt nodeAfter), Or.inl (Nat.ne_of_lt sOldB), Or.inl (Nat.ne_of_lt sOldN),
         by rw [limit5]; exact Nat.le_trans (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)) wotsStack, by rw [limit5]; exact stackMax⟩
     intro m6 out6 call6
@@ -576,10 +583,11 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
               (positionLeaf (leafIndex hash) layer) v
               ((((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652).take 4)) 36)
             (((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652))) := by
+      have accepted4 := accepted
+      rw [t4] at accepted4
       rw [ofNatLayer]
       simp only [verifyLayer]
-      rw [if_pos (by simpa [List.take_take] using accepted)]
-      simp [List.take_take]
+      rw [if_pos accepted4, t4]
     have next := verifyLayers_succ _ _ _ _ _ _ _ reached layerStep
     have cs : (layer + 1).toNat = layer.toNat + 1 := by bv_omega
     have bufferAcc6 : access m6 bufferAt 688 1 true = .ok () :=
@@ -594,7 +602,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         · exact Or.inl (Nat.ne_of_lt nodeAfter))
     have limit6 : m6.stackLimit = memory.stackLimit := (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked6).trans limit5
     cil_loop_recurse recurse (positionTree (leafIndex hash) layer, positionLeaf (leafIndex hash) layer, layer + 1,
-      height layer, part') [verifyFrame, frame6.load 9]
+      height layer, part') [verifyFrame]
     case invariant =>
       dsimp only [layerInvariant]
       have st := ‹storeLocal m6 (.bytes CIL.LocalKind.word32 home9) _ = _›
@@ -648,13 +656,27 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       all_goals exact homesYoung _ (by simp)
     have framed := frame.confined.after_leaveFrame owned
     have nodeLen : v.length = 18 := read_length nodeRead
+    have rootValidS := frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut)
+    have equalStep : modelStep (some (.memory (.spanEqual 1))) verifyBody 154
+        (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
+          home9 home10 part)
+        [.bufferSpan root, .bufferSpan ⟨.address nodeAt, 18, 1, false⟩] sm =
+        .ok (.next 155 [.scalar (.i32 (if v == pk.drop 18 then 1 else 0))]
+          (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
+            home9 home10 part) sm) := by
+      rw [modelStep_memory]
+      simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
+        Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, spanEqualInstruction,
+        rootValidS, nodeROValidS, rootW, pWidth, rootAtS, rootLen18, rootRead, nodeRead, checkedAt, Except.mapError,
+        Bind.bind, Except.bind, Pure.pure, Except.pure]
+    simp only [verifyFrame] at equalStep
     have equal : (v == pk.drop 18) = verifyBytes pk mBytes sig := by
       rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef,
         show verifyLayers _ _ _ 3 _ = some v from reached]
     cil_loop_finish [verifyFrame, stays, show ¬ ((3 : Int) < 3) by decide, readOnlyE, nodeROValidS,
       frame.caller_slice formed rootCut, frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut),
       frame.caller_valid formed pValid, pWidth, pReadOnly, rootW, rootWr, rootAtS, rootLen, rootRead, nodeRead,
-      nodeLen, rootLen18, equal, show 18 ≤ publicKey.length by omega]
+      nodeLen, rootLen18, equal, equalStep, show 18 ≤ publicKey.length by omega]
     all_goals first
       | exact ⟨framed, _, rfl, equal⟩
       | exact framed
