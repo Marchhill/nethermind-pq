@@ -377,9 +377,59 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
   generalize totalDef : (digitList (keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4))
     36).sum = total
   by_cases ok : total = 340#32
-  · sorry
+  · have limitD : mD.stackLimit = memory.stackLimit := by
+      rw [invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedD, invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedK,
+        write_stackLimit ww2, write_stackLimit ww1, invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked,
+        allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1, frameSetup.stackLimit]
+    obtain ⟨endsAt, m3, allocated3, formed3, fresh3, offset3, below3, live3, endsRoom⟩ :=
+      allocate_stack (frame := wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4)
+        (size := 648) formedD (by decide) (by decide) (by simp only [wotsEntryFrame, limitD]; omega)
+        (by rw [limitD]; exact stackMax)
+    have endsValid : SpanView.validate ⟨.address endsAt, 648, 1, true⟩ m3 = .ok () :=
+      SpanView.validate_of_access formed3 (by simpa using endsRoom) (by decide) (by decide)
+    have endsStore := storeLocal_span m3 (some ⟨.null, 0, 1, true⟩) ⟨.address endsAt, 648, 1, true⟩ 1 true
+      endsValid rfl rfl
+    have frameE := (CIL.Safety.LoopFrame.mk (frameD.confined.widen
+        (large := [(base.element 1 18, 1 * 670), (keyAt, 1 * 18)]) (by simp)) frameD.wellFormed frameD.homes
+        frameD.snapshots).after_confined (called := [])
+      (Confined.ofMemoryBelow below3 (Nat.le_refl _) (by rw [← fresh3]; exact Nat.le_of_lt live3)) formed3
+      (by simp) (by simp)
+    refine loop_terminates_then
+      (outerHeader memory buffer message signature base keyAt hashAt digitsAt endsAt home4 home6)
+      (fun s => s.values.1.toNat ≤ 36 ∧ s.memory.stackLimit = memory.stackLimit ∧
+        (s.values.1.toNat = 0 ∨ read s.memory endsAt (18 * s.values.1.toNat) 1 =
+          .ok (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes
+            s.values.1.toNat)) ∧
+        access s.memory endsAt 648 1 true = .ok () ∧
+        Contents s.memory digitsAt 4 (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36))
+      (fun s => 36 - s.values.1.toNat) (fun outer => ?_) (fun s inv recurse => ?_)
+    · cil_loop_recurse outer ((0 : W32), t4, (⟨.null, 0, 1, true⟩ : SpanView), (0 : W32))
+        [initTrue, allocated3, endsValid, endsStore, ok]
+      all_goals sorry
+    · sorry
   · cil_loop_finish [ok]
-    all_goals sorry
+    have owned : ∀ id ∈ (wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4).owned,
+        memory.nextIdentity ≤ id := by
+      intro id member
+      simp only [wotsEntryFrame, List.mem_cons, List.mem_nil_iff, or_false] at member
+      rcases member with rfl | rfl | rfl | rfl
+      · rw [fresh2]; exact Nat.le_trans enteredGrows (Nat.le_of_lt hashBelow)
+      · rw [fresh1]; exact enteredGrows
+      · exact h4.1
+      · exact h6.1
+    have framedD := (frameD.confined.widen (large := [(base.element 1 18, 1 * 670), (keyAt, 1 * 18)])
+      (by simp)).after_leaveFrame owned
+    have rejected : wotsContract.Returns ⟨buffer, base, layer, tree, leaf, message, messageAt, signature, signatureAt,
+        key, keyAt, P, M, sigBytes⟩ memory
+        (leaveFrame (wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4) mD)
+        [.scalar (.i32 0)] :=
+      ⟨false, rfl, by simp only [wotsContract, WotsCall.digits, wotsHash]; rw [totalDef]; simp [ok],
+        fun h => by cases h⟩
+    all_goals first
+      | exact ⟨framedD, rejected⟩
+      | exact framedD
+      | exact rejected
+      | sorry
 
 #print axioms wots_runs
 
