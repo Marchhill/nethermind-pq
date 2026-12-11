@@ -757,7 +757,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
     List.map_take, List.map_drop, List.drop_drop, Fin.val_zero, Fin.val_one, Fin.val_two] at layer0 layer1 layer2 ⊢
   have rest2 : ((signature.map (·.toNat.toUInt8)).drop 4670).take 976 = (signature.map (·.toNat.toUInt8)).drop 4670 :=
     List.take_of_length_le (by simp [sigLong])
-  simp only [verifyLayers]
+  simp only [verifyLayers, Option.bind_some]
   generalize keyDef : forsKey (publicKey.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
     (forsIndices hash 16) ((signature.drop 18).take 3168) = key
   rw [keyDef] at *
@@ -767,7 +767,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
     rw [first] at spec
     simp only [Option.map_none] at spec
     simp only [Option.bind_none, ← spec]
-    rfl
+    all_goals rfl
   | some node0 =>
     have spec := layer0 key sigLong
     rw [first] at spec
@@ -780,7 +780,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
       rw [second] at spec1
       simp only [Option.map_none] at spec1
       simp only [Option.bind_none, ← spec1]
-      rfl
+      all_goals rfl
     | some node1 =>
       have spec1 := layer1 node0 sigLong
       rw [second] at spec1
@@ -793,7 +793,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
         rw [third, rest2] at spec2
         simp only [Option.map_none] at spec2
         simp only [Option.bind_none, ← spec2]
-        rfl
+        all_goals rfl
       | some node2 =>
         have spec2 := layer2 node1 sigLong
         rw [third, rest2] at spec2
