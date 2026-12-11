@@ -92,4 +92,58 @@ def climbNode (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type
   | 0, node => node
   | z + 1, node => climbStep P layer tree type keyPair position path z (climbNode P layer tree type keyPair position path z node)
 
+/-- The leaf position `ForsPublicKey` gives tree `c` opening its secret `index`: `(c << 10) + index`. -/
+def forsPosition (c : Nat) (index : BitVec 32) : BitVec 32 := (BitVec.ofNat 32 c <<< 10) + index
+
+/-- The root `ForsPublicKey` computes for tree `c` from its 198-byte part of the opening: `Th` of the secret at the
+    leaf, then `Climb` through the ten siblings that follow it. -/
+def forsRoot (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (c : Nat) (index : BitVec 32)
+    (part : List (BitVec 8)) : List (BitVec 8) :=
+  climbNode P 0#32 tree 3#32 leaf (forsPosition c index) (part.drop 18) 10
+    ((keccakBytes (P ++ addressBytes 0#32 tree 3#32 leaf 0#32 (forsPosition c index) ++ part.take 18)).take 18)
+
+/-- The roots of the first `count` FORS trees, 18 bytes each, in order. -/
+def forsRoots (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
+    (opening : List (BitVec 8)) (count : Nat) : List (BitVec 8) :=
+  ((List.range count).map fun c => forsRoot P tree leaf c (indices.getD c 0) ((opening.drop (198 * c)).take 198)).flatten
+
+theorem forsRoots_succ (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
+    (opening : List (BitVec 8)) (count : Nat) :
+    forsRoots P tree leaf indices opening (count + 1) = forsRoots P tree leaf indices opening count ++
+      forsRoot P tree leaf count (indices.getD count 0) ((opening.drop (198 * count)).take 198) := by
+  simp [forsRoots, List.range_succ]
+
+/-- The FORS key `ForsPublicKey` writes: `Th` of the 16 roots. -/
+def forsKey (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
+    (opening : List (BitVec 8)) : List (BitVec 8) :=
+  (keccakBytes (P ++ addressBytes 0#32 tree 4#32 leaf 0#32 0#32 ++ forsRoots P tree leaf indices opening 16)).take 18
+
+/-- The 32-byte hash `WotsPublicKey` takes its digits from: Keccak-256 of `P`, the encoding address, the message and
+    the counter. -/
+def wotsHash (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
+    (M counter : List (BitVec 8)) : List (BitVec 8) :=
+  keccakBytes (P ++ addressBytes layer tree 7#32 leaf 0#32 0#32 ++ M ++ counter)
+
+/-- One step of WOTS chain `i`, at position `j`: `Th` of the value at the chain address. -/
+def chainStep (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf i j : BitVec 32)
+    (value : List (BitVec 8)) : List (BitVec 8) :=
+  (keccakBytes (P ++ addressBytes layer tree 0#32 leaf i j ++ value)).take 18
+
+/-- The end of WOTS chain `i` from `value` at position `start`: the steps at positions `start` to 14. -/
+def chainEnd (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf i : BitVec 32) (start : Nat)
+    (value : List (BitVec 8)) : List (BitVec 8) :=
+  (List.range' start (15 - start)).foldl (fun value j => chainStep P layer tree leaf i (BitVec.ofNat 32 j) value) value
+
+/-- The ends of the first `count` WOTS chains, 18 bytes each, from the signature's values after its 4-byte counter
+    and the digits. -/
+def wotsEnds (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
+    (digits : List (BitVec 32)) (signature : List (BitVec 8)) (count : Nat) : List (BitVec 8) :=
+  ((List.range count).map fun i => chainEnd P layer tree leaf (BitVec.ofNat 32 i) (digits.getD i 0).toNat
+    ((signature.drop (4 + 18 * i)).take 18)).flatten
+
+/-- The one-time key `WotsPublicKey` writes: `Th` of the 36 chain ends at the WOTS key address. -/
+def wotsKey (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
+    (digits : List (BitVec 32)) (signature : List (BitVec 8)) : List (BitVec 8) :=
+  (keccakBytes (P ++ addressBytes layer tree 1#32 leaf 0#32 0#32 ++ wotsEnds P layer tree leaf digits signature 36)).take 18
+
 end LeanSphincsProof

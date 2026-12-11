@@ -6,6 +6,7 @@ import CIL.Safety.LoopFrames
 import CIL.Safety.SpanWrites
 import CIL.Safety.LoopCallerFacts
 import CIL.Safety.SpanViewLemmas
+import CIL.Safety.SpanContents
 import CIL.Safety.IndexedWriteLemmas
 import CIL.Safety.StackAllocationLemmas
 import Nethermind.PQ.Ethereum.LeanSphincs.Model
@@ -603,5 +604,326 @@ def climbContract : MethodContract ClimbCall Unit where
   footprint c := [(c.base.element 1 18, 1 * 58), (c.nodeAt, 1 * 18)]
   post c _ final _ := read final c.nodeAt 18 1 =
     .ok (climbNode c.P c.layer c.tree c.type c.keyPair c.position c.pathBytes c.height.toNat c.start)
+
+/-- The arguments of a `ForsPublicKey` call and the bytes and ints its spans hold. -/
+structure ForsCall where
+  buffer : SpanView
+  base : Reference
+  tree : CIL.W64
+  leaf : CIL.W32
+  indices : SpanView
+  opening : SpanView
+  openingAt : Reference
+  key : SpanView
+  keyAt : Reference
+  P : List (BitVec 8)
+  idx : List (BitVec 32)
+  openingBytes : List (BitVec 8)
+
+/-- `ForsPublicKey(buffer, tree, leaf, indices, opening, key)`: for a buffer of at least 328 bytes whose first 18
+    are `P`, 16 indices, a 3168-byte opening and an 18-byte key, apart from each other, writes `forsKey` to the key,
+    writing nothing but the key and bytes 18 to 327 of the buffer. -/
+def forsContract : MethodContract ForsCall Unit where
+  args c := [.bufferSpan c.buffer, .scalar (.i64 c.tree), .scalar (.i32 c.leaf), .bufferSpan c.indices,
+    .bufferSpan c.opening, .bufferSpan c.key]
+  results _ := []
+  pre c memory := memory.WellFormed ∧
+    c.buffer.validate memory = .ok () ∧ c.buffer.width = 1 ∧ c.buffer.writable = true ∧
+    c.buffer.reference = .address c.base ∧ 328 ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
+    access memory (c.base.element 1 18) 310 1 true = .ok () ∧
+    c.indices.validate memory = .ok () ∧ c.indices.writable = false ∧ SpanContents memory c.indices 4 c.idx ∧
+    c.idx.length = 16 ∧
+    c.opening.validate memory = .ok () ∧ c.opening.width = 1 ∧ c.opening.writable = false ∧
+    c.opening.reference = .address c.openingAt ∧ 3168 ≤ c.opening.length ∧
+    read memory c.openingAt 3168 1 = .ok c.openingBytes ∧
+    c.key.validate memory = .ok () ∧ c.key.width = 1 ∧ c.key.writable = true ∧
+    c.key.reference = .address c.keyAt ∧ c.key.length = 18 ∧ access memory c.keyAt 18 1 true = .ok () ∧
+    Apart c.keyAt 18 (c.base, 328) ∧ Apart c.openingAt 3168 (c.base, 328) ∧ Apart c.openingAt 3168 (c.keyAt, 18) ∧
+    (∀ entry ∈ [(c.base.element 1 18, 1 * 310), (c.keyAt, 1 * 18)], SpanApart c.indices entry) ∧
+    stackReservation 288 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack
+  footprint c := [(c.base.element 1 18, 1 * 310), (c.keyAt, 1 * 18)]
+  post c _ final _ := read final c.keyAt 18 1 = .ok (forsKey c.P c.tree c.leaf c.idx c.openingBytes)
+
+/-- The arguments of a `WotsPublicKey` call and the bytes its spans hold. -/
+structure WotsCall where
+  buffer : SpanView
+  base : Reference
+  layer : CIL.W32
+  tree : CIL.W64
+  leaf : CIL.W32
+  message : SpanView
+  messageAt : Reference
+  signature : SpanView
+  signatureAt : Reference
+  key : SpanView
+  keyAt : Reference
+  P : List (BitVec 8)
+  M : List (BitVec 8)
+  signatureBytes : List (BitVec 8)
+
+/-- The digits of a `WotsPublicKey` call: of the hash of its message and its signature's counter. -/
+def WotsCall.digits (c : WotsCall) : List (BitVec 32) :=
+  digitList (wotsHash c.P c.layer c.tree c.leaf c.M (c.signatureBytes.take 4)) 36
+
+/-- `WotsPublicKey(buffer, layer, tree, leaf, m, signature, key)`: for a buffer of at least 688 bytes whose first 18
+    are `P`, an 18-byte message, a 652-byte signature and an 18-byte key, the buffer apart from the others and the
+    signature apart from the key, returns whether the digits sum to 340 and, if they do, writes `wotsKey` to the key,
+    writing nothing but the key and bytes 18 to 687 of the buffer. The message may be the key. -/
+def wotsContract : MethodContract WotsCall Bool where
+  args c := [.bufferSpan c.buffer, .scalar (.i32 c.layer), .scalar (.i64 c.tree), .scalar (.i32 c.leaf),
+    .bufferSpan c.message, .bufferSpan c.signature, .bufferSpan c.key]
+  results ok := [.scalar (.i32 (if ok then 1#32 else 0#32))]
+  pre c memory := memory.WellFormed ∧
+    c.buffer.validate memory = .ok () ∧ c.buffer.width = 1 ∧ c.buffer.writable = true ∧
+    c.buffer.reference = .address c.base ∧ 688 ≤ c.buffer.length ∧ read memory c.base 18 1 = .ok c.P ∧
+    access memory (c.base.element 1 18) 670 1 true = .ok () ∧
+    c.message.validate memory = .ok () ∧ c.message.width = 1 ∧ c.message.writable = false ∧
+    c.message.reference = .address c.messageAt ∧ c.message.length = 18 ∧ read memory c.messageAt 18 1 = .ok c.M ∧
+    c.signature.validate memory = .ok () ∧ c.signature.width = 1 ∧ c.signature.writable = false ∧
+    c.signature.reference = .address c.signatureAt ∧ c.signature.length = 652 ∧
+    read memory c.signatureAt 652 1 = .ok c.signatureBytes ∧
+    c.key.validate memory = .ok () ∧ c.key.width = 1 ∧ c.key.writable = true ∧
+    c.key.reference = .address c.keyAt ∧ c.key.length = 18 ∧ access memory c.keyAt 18 1 true = .ok () ∧
+    Apart c.keyAt 18 (c.base, 688) ∧ Apart c.messageAt 18 (c.base, 688) ∧ Apart c.signatureAt 652 (c.base, 688) ∧
+    Apart c.signatureAt 652 (c.keyAt, 18) ∧
+    stackReservation 32 + stackReservation 144 + stackReservation 648 ≤ memory.stackLimit ∧
+    memory.stackLimit ≤ maxDynamicStack
+  footprint c := [(c.base.element 1 18, 1 * 670), (c.keyAt, 1 * 18)]
+  post c _ final ok := ok = decide (c.digits.sum = 340#32) ∧
+    (ok = true → read final c.keyAt 18 1 = .ok (wotsKey c.P c.layer c.tree c.leaf c.digits c.signatureBytes))
+
+/-- A call confined to the frame's footprint and to storage the loop's frame allocated, above the caller's watermark
+    and in no byte home of the frame, keeps the frame facts. -/
+theorem _root_.CIL.Safety.LoopFrame.after_owned {footprint called fresh : List (Reference × Nat)} {caller current after : Memory}
+    {kinds : List CIL.LocalKind} {slots : List LocalSlot} {known : Nat → Option CIL.Value}
+    (frame : LoopFrame footprint caller current kinds slots known)
+    (framed : Confined called current after) (formed : after.WellFormed)
+    (covered : ∀ entry ∈ called, ∃ outer ∈ fresh ++ footprint, Within entry outer)
+    (young : ∀ entry ∈ fresh, caller.nextIdentity ≤ entry.1.allocation)
+    (apart : ∀ (index : Nat) (kind : CIL.LocalKind) (home : Reference), slots[index]? = some (.bytes kind home) →
+      ∀ entry ∈ called, home.allocation ≠ entry.1.allocation) :
+    LoopFrame footprint caller after kinds slots known :=
+  ⟨((frame.confined.widen (large := fresh ++ footprint) fun _ member => List.mem_append_right _ member).trans
+      (framed.widen_within covered)).forget_fresh young,
+    formed, frame.homes.after_confined framed frame.wellFormed,
+    frame.snapshots.after_confined framed frame.wellFormed fun index _ kind home _ slot entry member =>
+      Or.inl (apart index kind home slot entry member)⟩
+
+/-- Storing a 32-bit number to a byte home keeps the reads of storage in another allocation. -/
+theorem storeLocal_bytes_read {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.W32}
+    {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar (.i32 v)) = .ok (final, result))
+    {r : Reference} (apart : r.allocation ≠ home.allocation) {n : Nat} {bytes : List (BitVec 8)}
+    (readable : read m r n 1 = .ok bytes) : read result r n 1 = .ok bytes := by
+  unfold storeLocal at stored
+  repeat' first
+    | exact readable
+    | solve | exact write_preserves_disjoint_read (checkedAt_ok (by assumption)) readable (Or.inl apart)
+    | contradiction
+    | cases ‹LocalSlot.bytes kind home = LocalSlot.bytes _ _›
+    | cases ‹Value.scalar (CIL.Value.i32 v) = Value.scalar _›
+    | cases stored
+    | split at stored
+    | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at stored
+
+/-- Storing a 32-bit number to a byte home keeps every write access. -/
+theorem storeLocal_bytes_access {m result : Memory} {kind : CIL.LocalKind} {home : Reference} {v : CIL.W32}
+    {final : LocalSlot} (stored : storeLocal m (.bytes kind home) (.scalar (.i32 v)) = .ok (final, result))
+    {r : Reference} {w : Nat} (ready : access m r w 1 true = .ok ()) : access result r w 1 true = .ok () := by
+  unfold storeLocal at stored
+  repeat' first
+    | exact ready
+    | solve | exact write_preserves_access (checkedAt_ok (by assumption)) ready
+    | contradiction
+    | cases ‹LocalSlot.bytes kind home = LocalSlot.bytes _ _›
+    | cases ‹Value.scalar (CIL.Value.i32 v) = Value.scalar _›
+    | cases stored
+    | split at stored
+    | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at stored
+
+/-- `localloc` keeps the stack limit. -/
+theorem allocateStack_stackLimit {m result : Memory} {frame after : Frame} {size : Nat} {initLocals : Bool}
+    {r : ManagedReference} (h : allocateStack m frame size initLocals = .ok (r, after, result)) :
+    result.stackLimit = m.stackLimit := by
+  unfold allocateStack at h
+  repeat' first
+    | rfl
+    | solve | exact (write_stackLimit (checkedAt_ok (by assumption))).trans (allocateHome_stackLimit (by assumption))
+    | solve | exact allocateHome_stackLimit (by assumption)
+    | contradiction
+    | cases h
+    | split at h
+    | simp only [Bind.bind, Except.bind, Pure.pure, Except.pure] at h
+
+/-- The digit the loop body computes is `digit`. -/
+theorem digitsStep_eq (bytes : List (BitVec 8)) (k : BitVec 32)
+    (half : (k.sshiftRight 1).toNat < bytes.length) (halved : (k.sshiftRight 1).toNat = k.toNat / 2) :
+    ((BitVec.setWidth 32 (bytes[(BitVec.sshiftRight k 1).toNat]'half)).sshiftRight
+        (BitVec.toNat (4 - 4 * (k &&& 1) &&& 31 : BitVec 32) % 32) &&& 15) = digit bytes k.toNat := by
+  have amount : BitVec.toNat (4 - 4 * (k &&& 1) &&& 31 : BitVec 32) % 32 = 4 - 4 * (k.toNat % 2) := by
+    have one : (k &&& 1).toNat = k.toNat % 2 := by
+      rw [BitVec.toNat_and, show BitVec.toNat (1 : BitVec 32) = 2 ^ 1 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    have scaled : (4 - 4 * (k &&& 1) : BitVec 32).toNat = 4 - 4 * (k.toNat % 2) := by
+      have := Nat.mod_lt k.toNat (show 0 < 2 by decide)
+      bv_omega
+    rw [BitVec.toNat_and, scaled, show BitVec.toNat (31 : BitVec 32) = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    have := Nat.mod_lt k.toNat (show 0 < 2 by decide)
+    omega
+  have positive : (BitVec.setWidth 32 (bytes[(BitVec.sshiftRight k 1).toNat]'half)).msb = false := by
+    rw [BitVec.msb_eq_decide]; simp; omega
+  rw [amount, BitVec.sshiftRight_eq_of_msb_false positive]
+  apply BitVec.eq_of_toNat_eq
+  have fetched : bytes[(BitVec.sshiftRight k 1).toNat]'half = bytes.getD (k.toNat / 2) 0 := by
+    simp [List.getD_eq_getElem?_getD, ← halved, List.getElem?_eq_getElem half]
+  rw [fetched]
+  rw [BitVec.toNat_and, show BitVec.toNat (15 : BitVec 32) = 2 ^ 4 - 1 from rfl,
+    Nat.and_two_pow_sub_one_eq_mod]
+  simp only [digit, BitVec.toNat_ushiftRight, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  have small := (bytes.getD (k.toNat / 2) 0).isLt
+  rw [Nat.mod_eq_of_lt (show (bytes.getD (k.toNat / 2) 0).toNat < 2 ^ 32 by omega)]
+  have bounded : (bytes.getD (k.toNat / 2) 0).toNat >>> (4 - 4 * (k.toNat % 2)) % 2 ^ 4 < 2 ^ 32 :=
+    Nat.lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide)
+  rw [Nat.mod_eq_of_lt bounded]
+
+abbrev DigitsState (initial : Memory) (hash digits : SpanView) (base home0 home1 home2 : Reference) :=
+  FrameState [(base, 4 * 36)] initial
+    [.word32, .word32, .word32, .span 1 false, .span 4 true] (CIL.W32 × CIL.W32 × CIL.W32)
+    (fun _ => [.bytes .word32 home0, .bytes .word32 home1, .bytes .word32 home2,
+      .span 1 false (some hash), .span 4 true (some digits)])
+    fun s => [some (.i32 s.1), some (.i32 s.2.1), some (.i32 s.2.2), none, none]
+
+def digitsInvariant (initial : Memory) (hash digits : SpanView) (base home0 home1 home2 : Reference)
+    (bytes : List (BitVec 8)) (state : DigitsState initial hash digits base home0 home1 home2) : Prop :=
+  Filled state.memory base 4 (digitList bytes state.values.2.1.toNat) (36 - state.values.2.1.toNat) ∧
+    state.values.1 = (digitList bytes state.values.2.1.toNat).sum ∧ state.values.2.1.toNat ≤ 36
+
+/-- `Digits(hash, digits)`: for a read-only hash of at least 18 bytes and a span of at least 36 ints at `base` apart
+    from it, with write authority over them, writes `digitList` of the hash to the 36 ints, returns their sum and
+    changes no other caller byte. -/
+def digitsContract : MethodContract (SpanView × SpanView × Reference × List (BitVec 8)) W32 where
+  args := fun (hash, digits, _, _) => [.bufferSpan hash, .bufferSpan digits]
+  results sum := [.scalar (.i32 sum)]
+  pre := fun (hash, digits, base, bytes) memory => memory.WellFormed ∧ hash.validate memory = .ok () ∧
+    hash.writable = false ∧ SpanContents memory hash 1 bytes ∧ 18 ≤ bytes.length ∧
+    digits.validate memory = .ok () ∧ digits.width = 4 ∧ digits.writable = true ∧
+    digits.reference = .address base ∧ 36 ≤ digits.length ∧ Writable memory base 4 0 36 ∧
+    SpanApart hash (base, 4 * 36)
+  footprint := fun (_, _, base, _) => [(base, 4 * 36)]
+  post := fun (_, _, base, bytes) _ final sum => Contents final base 4 (digitList bytes 36) ∧
+    sum = (digitList bytes 36).sum
+
+/-- `prove_digits holds callee body` proves `holds : digitsContract.Holds Extracted.program callee` for the gate's
+    extraction, where `callee` and `body` are bound to `Digits`. `callee` must not be named `digits`. -/
+syntax "prove_digits " ident ident ident : command
+
+open Lean Elab Command in
+set_option hygiene false in
+elab_rules : command
+  | `(prove_digits $holds $callee $body) => do
+    elabCommand (← `(
+      bind_entry digitsEntry (initial : Memory) (hash digits : SpanView)
+          (formed : initial.WellFormed) (valid : hash.validate initial = .ok ())
+          (width : hash.width = 1) (readOnly : hash.writable = false)
+          (valid' : digits.validate initial = .ok ())
+          (width' : digits.width = 4) (writable : digits.writable = true) := $body
+        with [.bufferSpan hash, .bufferSpan digits] from initial
+        allocating formed simplifying [valid, width, readOnly, valid', width', writable]))
+    elabCommand (← `(
+      bind_loop digitsLoop := $body))
+    elabCommand (← `(
+      bind_cutpoint digitsHeader (initial : Memory) (hash digits : SpanView) (base home0 home1 home2 : Reference)
+          (state : DigitsState initial hash digits base home0 home1 home2) :=
+        $body at digitsLoop.latch matching (· matches .blt _)
+        with digitsEntry.frame initial hash digits home0 home1 home2,
+          [.scalar (.i32 36#32), .scalar (.i32 state.values.2.1)], state.memory))
+    elabCommand (← `(
+      theorem digits_runs (initial : Memory) (hash digits : SpanView) (bytes : List (BitVec 8)) (base : Reference)
+          (formed : initial.WellFormed) (valid : hash.validate initial = .ok ())
+          (readOnly : hash.writable = false) (contents : SpanContents initial hash 1 bytes)
+          (long : 18 ≤ bytes.length)
+          (valid' : digits.validate initial = .ok ()) (width' : digits.width = 4) (writable : digits.writable = true)
+          (address : digits.reference = .address base) (fits : 36 ≤ digits.length)
+          (room : Writable initial base 4 0 36) (apart : SpanApart hash (base, 4 * 36)) :
+          ∃ fuel final, invoke Extracted.program fuel $callee [.bufferSpan hash, .bufferSpan digits] initial =
+              .ok (final, [.scalar (.i32 (digitList bytes 36).sum)]) ∧
+            Contents final base 4 (digitList bytes 36) ∧ Confined [(base, 4 * 36)] initial final := by
+        obtain ⟨home0, home1, home2, entered, enter⟩ :=
+          digitsEntry.checked initial hash digits formed valid contents.elementWidth readOnly valid' width' writable
+        have old : base.allocation < initial.nextIdentity := by
+          obtain ⟨reference, length, w, mode⟩ := digits
+          simp only at address
+          subst address
+          exact formed.form_bound (SpanView.validate_reference_valid valid' (by simp at fits; omega))
+        have span : CheckedSpan initial hash 1 false bytes := ⟨valid, readOnly, contents⟩
+        refine invoke_loop_induction $(mkIdent (callee.getId ++ `found)) ?_ enter.setup (digitsHeader initial hash digits base home0 home1 home2)
+          (digitsInvariant initial hash digits base home0 home1 home2 bytes) (fun s => 36 - s.values.2.1.toNat)
+          (fun start => ?_) ?_
+        · cil_checked_side [valid, valid']
+        · cil_loop_recurse start (0, 0, 0)
+          case invariant => exact ⟨by simpa [digitList] using Filled.start room, by simp [digitList], by simp⟩
+        rintro ⟨⟨s, k, d⟩, m, frame⟩ ⟨filled, summed, bounded⟩ recurse
+        dsimp only at filled summed bounded
+        by_cases exit : k.toNat = 36
+        · obtain rfl : k = 36#32 := BitVec.eq_of_toNat_eq exit
+          have stays : ¬ (36#32 : CIL.W32).toInt < (36#32 : CIL.W32).toInt := Int.lt_irrefl _
+          cil_loop_finish [stays, summed]
+        · have lower : k.toNat < 36 := by omega
+          have checked := span.within formed frame
+          have halved : (k.sshiftRight 1).toNat = k.toNat / 2 := by
+            have positive : k.msb = false := by
+              rw [BitVec.msb_eq_decide]; simp; omega
+            simp [BitVec.sshiftRight_eq_of_msb_false positive, BitVec.toNat_ushiftRight,
+              Nat.shiftRight_eq_div_pow]
+          have half : (k.sshiftRight 1).toNat < bytes.length := by omega
+          have inHash : (k.sshiftRight 1).toNat < hash.length := contents.length ▸ half
+          obtain ⟨read, readItem, loaded⟩ := checked.contents.load checked.valid (width := 1) (by decide)
+            (List.getElem?_eq_getElem half)
+          have stores := fun v : CIL.W32 => frame.store 2 (.i32 v) rfl
+          obtain ⟨upd, hstore, hframe, hbelow⟩ : ∃ upd : CIL.W32 → Memory,
+              (∀ v, storeLocal m (.bytes .word32 home2) (.scalar (.i32 v)) = .ok (.bytes .word32 home2, upd v)) ∧
+              (∀ v, LoopFrame [(base, 4 * 36)] initial (upd v)
+                [.word32, .word32, .word32, .span 1 false, .span 4 true]
+                [.bytes .word32 home0, .bytes .word32 home1, .bytes .word32 home2,
+                  .span 1 false (some hash), .span 4 true (some digits)]
+                (knownLocals [some (.i32 s), some (.i32 k), some (.i32 v), none, none])) ∧
+              ∀ v, MemoryBelow initial.nextIdentity m (upd v) :=
+            ⟨fun v => (stores v).choose, fun v => (stores v).choose_spec.1,
+              fun v => (stores v).choose_spec.2.1, fun v => (stores v).choose_spec.2.2⟩
+          have frame2 := hframe ((BitVec.setWidth 32 (bytes[(BitVec.sshiftRight k 1).toNat]'half)).sshiftRight
+              (BitVec.toNat (4 - 4 * (k &&& 1) &&& 31 : CIL.W32) % 32) &&& 15)
+          have filled2 := filled.after_below (hbelow ((BitVec.setWidth 32 (bytes[(BitVec.sshiftRight k 1).toNat]'half)).sshiftRight
+              (BitVec.toNat (4 - 4 * (k &&& 1) &&& 31 : CIL.W32) % 32) &&& 15)) old
+          obtain ⟨m1, target, stored, pushed⟩ := filled2.write_next (by omega) ((BitVec.setWidth 32 (bytes[(BitVec.sshiftRight k 1).toNat]'half)).sshiftRight
+              (BitVec.toNat (4 - 4 * (k &&& 1) &&& 31 : CIL.W32) % 32) &&& 15)
+          simp only [digitList, List.length_map, List.length_range] at target stored
+          have frame1 := frame2.write_element stored (List.mem_singleton_self _) lower old
+          have itemGen : ∀ M : Memory, digits.validate M = .ok () →
+              form M (base.element 4 k.toNat) = .ok (base.element 4 k.toNat) →
+              digits.element M k.toNat = .ok (base.element 4 k.toNat) := fun M ok made => by
+            simp only [Reference.element] at made
+            simp [SpanView.element, ok, address, width', show k.toNat < digits.length by omega,
+              Reference.element, made, Nat.mul_comm, Bind.bind, Except.bind]
+          have itemAt := itemGen _ (frame2.caller_valid formed valid') (access_reference_valid _ _ _ _ _ target)
+          have succ : (k + 1).toNat = k.toNat + 1 := by rw [BitVec.toNat_add]; simp; omega
+          cil_loop_recurse recurse (s + ((BitVec.setWidth 32 (bytes[(BitVec.sshiftRight k 1).toNat]'half)).sshiftRight
+              (BitVec.toNat (4 - 4 * (k &&& 1) &&& 31 : CIL.W32) % 32) &&& 15), k + 1, ((BitVec.setWidth 32 (bytes[(BitVec.sshiftRight k 1).toNat]'half)).sshiftRight
+              (BitVec.toNat (4 - 4 * (k &&& 1) &&& 31 : CIL.W32) % 32) &&& 15))
+            [hstore, frame2, itemAt, int_lt (count := 36#32) (by decide) (by simpa using lower), readItem,
+              inHash, contents.elementWidth, loaded, width', writable, checked.valid,
+              show k.toNat < digits.length by omega, step_stind_narrow_of_write .i4 stored]
+          all_goals simp only [digitsInvariant, digitsStep_eq bytes k half halved, succ]
+          case invariant =>
+            rw [show 36 - (k.toNat + 1) = 36 - k.toNat - 1 by omega]
+            refine ⟨?_, ?_, by omega⟩
+            · rw [digitsStep_eq bytes k half halved] at pushed
+              simpa [digitList, List.range_succ] using pushed
+            · simp [digitList, List.range_succ, summed]
+          case measure => omega))
+    elabCommand (← `(
+      theorem $holds : digitsContract.Holds Extracted.program $callee := by
+        rintro ⟨hash, digits, base, bytes⟩ initial
+          ⟨formed, valid, readOnly, contents, long, valid', width', writable, address, fits, room, apart⟩
+        obtain ⟨fuel, final, ran, written, framed⟩ := digits_runs initial hash digits bytes base formed valid readOnly
+          contents long valid' width' writable address fits room apart
+        exact MethodContract.Holds.intro final (digitList bytes 36).sum ⟨fuel, ran⟩ framed ⟨written, rfl⟩))
 
 end LeanSphincsProof
