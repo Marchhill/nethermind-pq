@@ -254,6 +254,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       · exact Or.inr (Or.inl (BitVec.eq_of_toNat_eq e))
       · exact Or.inr (Or.inr (BitVec.eq_of_toNat_eq e))
     have heightNat : (height layer).toNat ≤ 18 := by rcases cases3 with rfl | rfl | rfl <;> decide
+    have heightPos : 0 < (height layer).toNat := by rcases cases3 with rfl | rfl | rfl <;> decide
     have offsetNat : (layerOffset layer).toNat + (652 + height layer * 18 : W32).toNat ≤ 5646 := by
       rcases cases3 with rfl | rfl | rfl <;> decide
     have lengthNat : (652 + height layer * 18 : W32).toNat = 652 + 18 * (height layer).toNat := by
@@ -477,11 +478,13 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         · exact digestNew
         all_goals exact homesYoung _ (by simp)
       have framed := frame5.confined.after_leaveFrame owned
+      have rejected : false = verifyBytes pk mBytes sig := by
+        rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef, none3] <;> rfl
       cil_loop_finish
       all_goals first
-        | exact ⟨framed, false, rfl, by rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef, none3]⟩
+        | exact ⟨framed, false, rfl, rejected⟩
         | exact framed
-        | exact ⟨false, rfl, by rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef, none3]⟩
+        | exact ⟨false, rfl, rejected⟩
     have accepted : (digitList (wotsHash (pk.take 18) layer (positionTree (leafIndex hash) layer)
         (positionLeaf (leafIndex hash) layer) v
         ((((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652).take 4)) 36).sum =
@@ -601,7 +604,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         · exact Or.inl (Nat.ne_of_lt nodeAfter))
     have limit6 : m6.stackLimit = memory.stackLimit := (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked6).trans limit5
     cil_loop_recurse recurse (positionTree (leafIndex hash) layer, positionLeaf (leafIndex hash) layer, layer + 1,
-      height layer, part') [verifyFrame]
+      height layer, part') [verifyFrame, frame6.load 9]
     case invariant =>
       dsimp only [layerInvariant]
       have st := ‹storeLocal m6 (.bytes CIL.LocalKind.word32 home9) _ = _›
@@ -678,8 +681,10 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       nodeLen, rootLen18, equal, equalStep, show 18 ≤ publicKey.length by omega]
     all_goals first
       | exact ⟨framed, _, rfl, equal⟩
+      | exact ⟨framed, _, rfl, rfl⟩
       | exact framed
       | exact ⟨_, rfl, equal⟩
+      | exact ⟨_, rfl, rfl⟩
 
 set_option profiler true in
 set_option profiler.threshold 20000 in
