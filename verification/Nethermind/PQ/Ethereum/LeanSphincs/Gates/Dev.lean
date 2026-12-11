@@ -180,6 +180,8 @@ private theorem word_eq_iff (n k : Nat) (bound : n < 2 ^ 31) (small : k < 2 ^ 31
     rwa [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
   · intro same; rw [same]
 
+set_option profiler true in
+set_option profiler.threshold 20000 in
 set_option maxHeartbeats 10000000 in
 theorem verify_runs (c : VerifyCall) (memory : Memory)
     (permitted : (verifyContract digestContextDescriptors).pre c memory) (rest : CIL.Program)
