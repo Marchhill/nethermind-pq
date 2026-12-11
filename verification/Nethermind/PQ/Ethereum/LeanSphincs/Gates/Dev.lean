@@ -241,6 +241,58 @@ theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre
     readOnlyStep, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega,
     show 0 ≤ signature.length by omega, show 4 ≤ signature.length - 0 by omega,
     show 0 ≤ buffer.length by omega, show 62 ≤ buffer.length - 0 by omega]
+  have roomW2 : access mw2 (base.element 1 18) 670 1 true = .ok () :=
+    (frameW2.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
+  have rP2 : read mw2 base 18 1 = .ok P :=
+    frameW2.confined.read_apart formed prefixRead (fun entry member => by
+      simp only [List.mem_singleton] at member; subst member
+      exact Or.inr (Or.inl (by simp [Reference.element])))
+  have addrW := (returned.after_write_apart ww1 (Or.inr (Or.inl (by
+    dsimp only; simp only [Reference.element, addressBytes_length]; omega)))).after_write_apart ww2
+    (Or.inr (Or.inl (by dsimp only; simp only [Reference.element, addressBytes_length]; omega)))
+  have rAddr : read mw2 { base with offset := base.offset + 18 } 22 1 = .ok (addressBytes layer tree 7 leaf 0 0) := by
+    have r := addrW.read frameW2.wellFormed (by decide)
+      (access_slice_zero frameW2.wellFormed roomW2 _ (by rw [addressBytes_length]; decide)
+        (by rw [addressBytes_length]; decide))
+    rw [addressBytes_length] at r
+    simpa [elementBytes_one, Reference.element] using r
+  have rMsg : read mw2 { base with offset := base.offset + (18 + 22) } 18 1 = .ok M := by
+    have r := write_readback _ _ _ _ _ ww1
+    rw [mLen] at r
+    have r2 := write_preserves_disjoint_read ww2 r (Or.inr (Or.inl (by simp [Reference.element])))
+    simpa [Reference.element] using r2
+  have rCnt : read mw2 { base with offset := base.offset + (18 + 22 + 18) } 4 1 = .ok (sigBytes.take 4) := by
+    have r := write_readback _ _ _ _ _ ww2
+    rw [cLen] at r
+    simpa [Reference.element] using r
+  have whole := read_append_of_wellFormed frameW2.wellFormed (read_append_of_wellFormed frameW2.wellFormed
+    (read_append_of_wellFormed frameW2.wellFormed rP2 rAddr) rMsg) rCnt
+  have s62Address : s62.reference = .address base := by
+    rw [SpanView.slice_reference _ _ _ _ _ base address cut62]; simp
+  have roEq : s62.asReadOnly = (⟨.address base, 62, 1, false⟩ : SpanView) := by
+    obtain ⟨r, l, w, wr⟩ := s62
+    simp only at s62Address s62Length s62Width
+    subst s62Address s62Length s62Width
+    rw [width]; rfl
+  have roValid : (⟨.address base, 62, 1, false⟩ : SpanView).validate mw2 = .ok () := by
+    rw [← roEq]; first | exact s62Valid | simpa [SpanView.validate, SpanView.asReadOnly] using s62Valid
+  have hashAcc2 : access m2 hashAt 32 1 true = .ok () := by
+    rw [below2.access hashAt live1]; exact hashRoom
+  have hashAccW2 : access mw2 hashAt 32 1 true = .ok () :=
+    write_preserves_access ww2 (write_preserves_access ww1
+      ((confined.access_write hashAt (formed2.access_bound hashAcc2) 32 1).trans hashAcc2))
+  have hashValid2 : SpanView.validate ⟨.address hashAt, 32, 1, true⟩ mw2 = .ok () :=
+    SpanView.validate_of_access frameW2.wellFormed (by simpa using hashAccW2) (by decide) (by decide)
+  rw [roEq]
+  refine CIL.Safety.loop_terminates_call keccakHolds
+    (⟨⟨.address base, 62, 1, false⟩, ⟨.address hashAt, 32, 1, true⟩, base, hashAt,
+      P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4⟩ : Nethermind.PQ.Hashing.Keccak256Call)
+    (by cil_lookup [wotsEntryFrame]) wotsKeccakSite.call
+    (by cil_checked_step_normalized [CIL.truth, roValid, hashValid2]) (by rfl) ?_ ?_
+  · have bytesLength := read_length whole
+    refine ⟨frameW2.wellFormed, roValid, rfl, rfl, rfl, ?_, ?_, hashValid2, rfl, rfl, rfl, by decide, hashAccW2⟩
+    · rw [bytesLength]
+    · rw [bytesLength]; exact whole
   all_goals sorry
 
 #print axioms wots_runs
