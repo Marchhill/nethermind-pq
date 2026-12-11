@@ -620,7 +620,7 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       refine ⟨frameW.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, kvW, kWidth, kWritable, kAddress,
         by omega, kAccessW, by rw [stackW]; exact Nat.le_trans (by decide) stack, by rw [stackW]; exact stackMax⟩
       · rw [bytesLength]; decide
-      · rw [bytesLength]; dsimp only; omega
+      · rw [bytesLength]; (try dsimp only); omega
       · rw [bytesLength]; exact whole
     cil_loop_finish
     have owned : ∀ id ∈ (forsFrame memory buffer indices opening roots home1 home2 part root tmp).owned,
@@ -628,7 +628,11 @@ theorem fors_loop_runs (memory : Memory) (buffer : SpanView) (tree : W64) (leaf 
       intro id member
       simp only [forsFrame, List.mem_cons, List.mem_nil_iff, or_false] at member
       rcases member with rfl | rfl | rfl <;> omega
-    rw [(leaveFrame_preserves_memory_below _ _ _ owned).read keyAt keyOld 18 1, returned_1, forsKey]
-    simp only [List.append_assoc]
+    all_goals first
+      | exact calledFrame_1.confined.after_leaveFrame owned
+      | (show read (leaveFrame (forsFrame memory buffer indices opening roots home1 home2 part root tmp) called_1)
+            keyAt 18 1 = _
+         rw [(leaveFrame_preserves_memory_below _ _ _ owned).read keyAt keyOld 18 1, returned_1, forsKey]
+         simp only [List.append_assoc])
 
 end LeanSphincsProof.Fors
