@@ -704,8 +704,10 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   have readOnlyI : modelStep (some (.memory .spanReadOnly)) verifyBody 84
       (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
         home9 home10 ⟨.null, 0, 1, false⟩)
-      [.bufferSpan ⟨.address indicesAt, 16, 4, true⟩] mL8 =
-      .ok (.next 85 [.bufferSpan ⟨.address indicesAt, 16, 4, false⟩]
+      [.bufferSpan ⟨.address indicesAt, 16, 4, true⟩, .scalar (.i32 (positionLeaf (leafIndex hash) 0)),
+        .scalar (.i64 (positionTree (leafIndex hash) 0)), .bufferSpan ⟨.address bufferAt, 688, 1, true⟩] mL8 =
+      .ok (.next 85 [.bufferSpan ⟨.address indicesAt, 16, 4, false⟩, .scalar (.i32 (positionLeaf (leafIndex hash) 0)),
+        .scalar (.i64 (positionTree (leafIndex hash) 0)), .bufferSpan ⟨.address bufferAt, 688, 1, true⟩]
         (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
           home9 home10 ⟨.null, 0, 1, false⟩) mL8) := by
     rw [modelStep_memory]
