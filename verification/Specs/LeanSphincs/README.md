@@ -1,7 +1,7 @@
 # leanSPHINCS specification
 
 `Keccak.lean`, `Shake.lean` and `Spec.lean` are `formal/Scheme/` of
-[ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs) at 164608f, under its MIT or Apache-2.0 licence
+[ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs) at b8baf1b, under its MIT or Apache-2.0 licence
 (`LICENSE-MIT`, `LICENSE-APACHE`). Upstream builds on Lean 4.36, Mathlib and VCVio; this project builds on LeanCIL's
 Lean 4.35 without either, so `scripts/vendor-lean-sphincs-spec.py` makes these edits and no others:
 

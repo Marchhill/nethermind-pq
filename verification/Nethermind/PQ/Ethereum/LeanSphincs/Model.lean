@@ -2,9 +2,9 @@ import Specs.LeanSphincs.Keccak
 import Nethermind.PQ.Ethereum.LeanSphincs.Params
 
 /-!
-# `LeanSphincsN18Core`, as words
+# `LeanSphincsN20Core`, as words
 
-The scalar helpers of `Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core`, written over the words they compute
+The scalar helpers of `Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core`, written over the words they compute
 with, in the wrapping arithmetic of `int`, `uint` and `ulong` and with the shift counts masked as the IL masks them.
 Each gate proves that the compiled method computes the function of the same name here; `Refinement.lean` relates these
 functions to the vendored specification.
@@ -12,11 +12,11 @@ functions to the vendored specification.
 
 namespace LeanSphincsProof
 
-/-- `Height(int)`: the height of a layer's trees, 18 at the top layer and 5 below it. -/
-def height (layer : BitVec 32) : BitVec 32 := if layer = 2#32 then 18#32 else 5#32
+/-- `Height(int)`: the height of a layer's trees, 20 at the top layer and 5 below it. -/
+def height (layer : BitVec 32) : BitVec 32 := if layer = 2#32 then 20#32 else 5#32
 
 /-- `LayerOffset(int)`: `N + ForsBytes + layer * (WotsBytes + LowHeight * N)`. -/
-def layerOffset (layer : BitVec 32) : BitVec 32 := layer * 742#32 + 3186#32
+def layerOffset (layer : BitVec 32) : BitVec 32 := layer * 904#32 + 3760#32
 
 /-- The index shifted to a layer's trees, `index >> (LowHeight * layer)`. -/
 def layerIndex (index layer : BitVec 32) : BitVec 32 := index >>> ((5#32 * layer) &&& 31#32)
@@ -56,8 +56,8 @@ def forsIndices (hash : List (BitVec 8)) (count : Nat) : List (BitVec (8 * 4)) :
 
 /-- The hypertree index that `SplitDigest(ReadOnlySpan<byte>, Span<int>)` returns. -/
 def leafIndex (hash : List (BitVec 8)) : BitVec 32 :=
-  BitVec.ofNat 32 (((hash.getD 20 0).toNat * 65536 + (hash.getD 21 0).toNat * 256 + (hash.getD 22 0).toNat) %
-    2 ^ 23 * 32 + (hash.getD 23 0).toNat % 32)
+  BitVec.ofNat 32 (((hash.getD 22 0).toNat * 16777216 + (hash.getD 23 0).toNat * 65536 +
+    (hash.getD 24 0).toNat * 256 + (hash.getD 25 0).toNat) % 2 ^ 25 * 32 + (hash.getD 26 0).toNat % 32)
 
 /-- The 22 bytes `WriteAddress(Span<byte>, int, ulong, int, uint, uint, uint)` writes: the layer and type as one byte
     each, the tree as eight big-endian bytes, and the last three words as four each. -/
@@ -65,13 +65,13 @@ def addressBytes (layer : BitVec 32) (tree : BitVec 64) (type keyPair word2 word
   [layer.setWidth 8] ++ bigEndian tree 8 8 ++ [type.setWidth 8] ++ bigEndian (keyPair.setWidth 64) 4 4 ++
     bigEndian (word2.setWidth 64) 4 4 ++ bigEndian (word3.setWidth 64) 4 4
 
-/-- `Context`: the 40-byte domain string of the parameter set, UTF-8. -/
+/-- `Context`: the 18-byte domain string of the parameter set, UTF-8. -/
 def contextBytes : List (BitVec 8) :=
-  "leanSPHINCS:n18:h5.5.18:k16a10w16v36T340".toUTF8.toList.map (BitVec.ofNat 8 ·.toNat)
+  "leanSPHINCS:160-v1".toUTF8.toList.map (BitVec.ofNat 8 ·.toNat)
 
-/-- `WriteDigestInput`: `r ‖ P ‖ root ‖ 0x00 ‖ 0x28 ‖ Context ‖ message`, the 132 bytes the digest hashes. -/
+/-- `WriteDigestInput`: `r ‖ P ‖ root ‖ 0x00 ‖ 0x12 ‖ Context ‖ message`, the 120 bytes the digest hashes. -/
 def digestInputBytes (rs ps os ms : List (BitVec 8)) : List (BitVec 8) :=
-  rs ++ ps ++ os ++ [0#8, 40#8] ++ contextBytes ++ ms
+  rs ++ ps ++ os ++ [0#8, 18#8] ++ contextBytes ++ ms
 
 /-- The 32 bytes of the Keccak-256 digest of `bytes`, as the specification computes it. -/
 def keccakBytes (bytes : List (BitVec 8)) : List (BitVec 8) :=
@@ -92,10 +92,10 @@ theorem keccak_length (bytes : List (BitVec 8)) : (keccakBytes bytes).length = 3
     and the two children, `node` on the left when bit `z` of `position` is clear. -/
 def climbStep (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type keyPair position : BitVec 32)
     (path : List (BitVec 8)) (z : Nat) (node : List (BitVec 8)) : List (BitVec 8) :=
-  let sibling := (path.drop (18 * z)).take 18
+  let sibling := (path.drop (20 * z)).take 20
   let children := if (position >>> z) &&& 1#32 = 0#32 then node ++ sibling else sibling ++ node
   (keccakBytes
-    (P ++ addressBytes layer tree type keyPair (BitVec.ofNat 32 (z + 1)) (position >>> (z + 1)) ++ children)).take 18
+    (P ++ addressBytes layer tree type keyPair (BitVec.ofNat 32 (z + 1)) (position >>> (z + 1)) ++ children)).take 20
 
 /-- The node `Climb` holds after `height` steps from `node`. -/
 def climbNode (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type keyPair position : BitVec 32)
@@ -110,10 +110,10 @@ def forsPosition (c : Nat) (index : BitVec 32) : BitVec 32 := (BitVec.ofNat 32 c
     leaf, then `Climb` through the ten siblings that follow it. -/
 def forsRoot (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (c : Nat) (index : BitVec 32)
     (part : List (BitVec 8)) : List (BitVec 8) :=
-  climbNode P 0#32 tree 3#32 leaf (forsPosition c index) (part.drop 18) 10
-    ((keccakBytes (P ++ addressBytes 0#32 tree 3#32 leaf 0#32 (forsPosition c index) ++ part.take 18)).take 18)
+  climbNode P 0#32 tree 3#32 leaf (forsPosition c index) (part.drop 20) 10
+    ((keccakBytes (P ++ addressBytes 0#32 tree 3#32 leaf 0#32 (forsPosition c index) ++ part.take 20)).take 20)
 
-/-- The roots of the first `count` FORS trees, 18 bytes each, in order. -/
+/-- The roots of the first `count` FORS trees, 20 bytes each, in order. -/
 def forsRoots (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
     (opening : List (BitVec 8)) (count : Nat) : List (BitVec 8) :=
   ((List.range count).map fun c => forsRoot P tree leaf c (indices.getD c 0) ((opening.drop (forsPartLen * c)).take forsPartLen)).flatten
@@ -124,10 +124,10 @@ theorem forsRoots_succ (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 3
       forsRoot P tree leaf count (indices.getD count 0) ((opening.drop (forsPartLen * count)).take forsPartLen) := by
   simp [forsRoots, List.range_succ]
 
-/-- The FORS key `ForsPublicKey` writes: `Th` of the 16 roots. -/
+/-- The FORS key `ForsPublicKey` writes: `Th` of the 17 roots. -/
 def forsKey (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
     (opening : List (BitVec 8)) : List (BitVec 8) :=
-  (keccakBytes (P ++ addressBytes 0#32 tree 4#32 leaf 0#32 0#32 ++ forsRoots P tree leaf indices opening 16)).take 18
+  (keccakBytes (P ++ addressBytes 0#32 tree 4#32 leaf 0#32 0#32 ++ forsRoots P tree leaf indices opening 17)).take 20
 
 /-- The 32-byte hash `WotsPublicKey` takes its digits from: Keccak-256 of `P`, the encoding address, the message and
     the counter. -/
@@ -138,34 +138,34 @@ def wotsHash (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf 
 /-- One step of WOTS chain `i`, at position `j`: `Th` of the value at the chain address. -/
 def chainStep (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf i j : BitVec 32)
     (value : List (BitVec 8)) : List (BitVec 8) :=
-  (keccakBytes (P ++ addressBytes layer tree 0#32 leaf i j ++ value)).take 18
+  (keccakBytes (P ++ addressBytes layer tree 0#32 leaf i j ++ value)).take 20
 
 /-- The end of WOTS chain `i` from `value` at position `start`: the steps at positions `start` to 14. -/
 def chainEnd (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf i : BitVec 32) (start : Nat)
     (value : List (BitVec 8)) : List (BitVec 8) :=
   (List.range' start (15 - start)).foldl (fun value j => chainStep P layer tree leaf i (BitVec.ofNat 32 j) value) value
 
-/-- The ends of the first `count` WOTS chains, 18 bytes each, from the signature's values after its 4-byte counter
+/-- The ends of the first `count` WOTS chains, 20 bytes each, from the signature's values after its 4-byte counter
     and the digits. -/
 def wotsEnds (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
     (digits : List (BitVec 32)) (signature : List (BitVec 8)) (count : Nat) : List (BitVec 8) :=
   ((List.range count).map fun i => chainEnd P layer tree leaf (BitVec.ofNat 32 i) (digits.getD i 0).toNat
-    ((signature.drop (4 + 18 * i)).take 18)).flatten
+    ((signature.drop (4 + 20 * i)).take 20)).flatten
 
-/-- The one-time key `WotsPublicKey` writes: `Th` of the 36 chain ends at the WOTS key address. -/
+/-- The one-time key `WotsPublicKey` writes: `Th` of the 40 chain ends at the WOTS key address. -/
 def wotsKey (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
     (digits : List (BitVec 32)) (signature : List (BitVec 8)) : List (BitVec 8) :=
-  (keccakBytes (P ++ addressBytes layer tree 1#32 leaf 0#32 0#32 ++ wotsEnds P layer tree leaf digits signature 36)).take 18
+  (keccakBytes (P ++ addressBytes layer tree 1#32 leaf 0#32 0#32 ++ wotsEnds P layer tree leaf digits signature 40)).take 20
 
 /-- The node after layer `layer` of the hypertree from `node`: the WOTS key the layer's part of the signature signs
-    `node` to, climbed through the path that follows it, or `none` when the part's digits do not sum to 340. -/
+    `node` to, climbed through the path that follows it, or `none` when the part's digits do not sum to 375. -/
 def verifyLayer (P : List (BitVec 8)) (index layer : BitVec 32) (signature node : List (BitVec 8)) :
     Option (List (BitVec 8)) :=
   let tree := positionTree index layer
   let leaf := positionLeaf index layer
-  let part := (signature.drop (layerOffset layer).toNat).take (layerSigLen + 18 * (height layer).toNat)
-  let digits := digitList (wotsHash P layer tree leaf node (part.take 4)) 36
-  if digits.sum = 340#32 then
+  let part := (signature.drop (layerOffset layer).toNat).take (layerSigLen + 20 * (height layer).toNat)
+  let digits := digitList (wotsHash P layer tree leaf node (part.take 4)) 40
+  if digits.sum = 375#32 then
     some (climbNode P layer tree 2#32 0#32 leaf (part.drop layerSigLen) (height layer).toNat
       (wotsKey P layer tree leaf digits (part.take layerSigLen)))
   else none
@@ -181,12 +181,12 @@ def verifyLayers (P : List (BitVec 8)) (index : BitVec 32) (signature : List (Bi
     FORS key of the digest through the three layers to the key's root. -/
 def verifyBytes (publicKey message signature : List (BitVec 8)) : Bool :=
   if publicKey.length ≠ pkLen ∨ message.length ≠ msgLen ∨ signature.length ≠ sigLen then false else
-    let P := publicKey.take 18
-    let root := publicKey.drop 18
-    let hash := keccakBytes (digestInputBytes (signature.take 18) P root message)
+    let P := publicKey.take 20
+    let root := publicKey.drop 20
+    let hash := keccakBytes (digestInputBytes (signature.take 20) P root message)
     let index := leafIndex hash
-    let key := forsKey P (positionTree index 0#32) (positionLeaf index 0#32) (forsIndices hash 16)
-      ((signature.drop 18).take forsOpeningLen)
+    let key := forsKey P (positionTree index 0#32) (positionLeaf index 0#32) (forsIndices hash 17)
+      ((signature.drop 20).take forsOpeningLen)
     match verifyLayers P index signature 3 key with
     | some node => node == root
     | none => false
@@ -214,16 +214,16 @@ theorem verifyLayers_succ (P : List (BitVec 8)) (index : BitVec 32) (signature n
 theorem verifyBytes_of_lengths (publicKey message signature : List (BitVec 8)) (pkLong : publicKey.length = pkLen)
     (mLong : message.length = msgLen) (sigLong : signature.length = sigLen) :
     verifyBytes publicKey message signature =
-      match verifyLayers (publicKey.take 18) (leafIndex (keccakBytes (digestInputBytes (signature.take 18)
-          (publicKey.take 18) (publicKey.drop 18) message))) signature 3
-          (forsKey (publicKey.take 18)
-            (positionTree (leafIndex (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18)
-              (publicKey.drop 18) message))) 0#32)
-            (positionLeaf (leafIndex (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18)
-              (publicKey.drop 18) message))) 0#32)
-            (forsIndices (keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18) (publicKey.drop 18)
-              message)) 16) ((signature.drop 18).take forsOpeningLen)) with
-      | some node => node == publicKey.drop 18
+      match verifyLayers (publicKey.take 20) (leafIndex (keccakBytes (digestInputBytes (signature.take 20)
+          (publicKey.take 20) (publicKey.drop 20) message))) signature 3
+          (forsKey (publicKey.take 20)
+            (positionTree (leafIndex (keccakBytes (digestInputBytes (signature.take 20) (publicKey.take 20)
+              (publicKey.drop 20) message))) 0#32)
+            (positionLeaf (leafIndex (keccakBytes (digestInputBytes (signature.take 20) (publicKey.take 20)
+              (publicKey.drop 20) message))) 0#32)
+            (forsIndices (keccakBytes (digestInputBytes (signature.take 20) (publicKey.take 20) (publicKey.drop 20)
+              message)) 17) ((signature.drop 20).take forsOpeningLen)) with
+      | some node => node == publicKey.drop 20
       | none => false := by
   simp [verifyBytes, pkLong, mLong, sigLong]
 

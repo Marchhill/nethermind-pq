@@ -8,46 +8,46 @@ open CIL (W32 W64)
 namespace LeanSphincsProof.Verify
 
 bind_method verify verifyBody :=
-  "System.Boolean Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::Verify(System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)"
+  "System.Boolean Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::Verify(System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)"
 bind_callee writeDigestInput writeDigestInputBody :=
-  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WriteDigestInput(System.Span`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)"
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::WriteDigestInput(System.Span`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)"
   from verifyBody
 bind_callee context contextBody := call 0 from writeDigestInputBody [0]
 bind_callee splitDigest splitDigestBody :=
-  "System.UInt32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::SplitDigest(System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Int32>)"
+  "System.UInt32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::SplitDigest(System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Int32>)"
   from verifyBody
 bind_callee treeMethod treeBody :=
-  "System.UInt64 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::PositionTree(System.UInt32,System.Int32)"
+  "System.UInt64 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::PositionTree(System.UInt32,System.Int32)"
   from verifyBody [0]
 bind_callee leafMethod leafBody :=
-  "System.UInt32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::PositionLeaf(System.UInt32,System.Int32)"
+  "System.UInt32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::PositionLeaf(System.UInt32,System.Int32)"
   from verifyBody [0]
 bind_callee heightMethod heightBody :=
-  "System.Int32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::Height(System.Int32)"
+  "System.Int32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::Height(System.Int32)"
   from verifyBody
 bind_callee layerOffsetMethod layerOffsetBody :=
-  "System.Int32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::LayerOffset(System.Int32)"
+  "System.Int32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::LayerOffset(System.Int32)"
   from verifyBody
 bind_callee fors forsBody :=
-  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::ForsPublicKey(System.Span`1<System.Byte>,System.UInt64,System.UInt32,System.ReadOnlySpan`1<System.Int32>,System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Byte>)"
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::ForsPublicKey(System.Span`1<System.Byte>,System.UInt64,System.UInt32,System.ReadOnlySpan`1<System.Int32>,System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Byte>)"
   from verifyBody
 bind_callee wots wotsBody :=
-  "System.Boolean Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WotsPublicKey(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.UInt32,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Byte>)"
+  "System.Boolean Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::WotsPublicKey(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.UInt32,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Byte>)"
   from verifyBody
 bind_callee climb climbBody :=
-  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::Climb(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.Int32,System.UInt32,System.UInt32,System.ReadOnlySpan`1<System.Byte>,System.Int32,System.Span`1<System.Byte>)"
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::Climb(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.Int32,System.UInt32,System.UInt32,System.ReadOnlySpan`1<System.Byte>,System.Int32,System.Span`1<System.Byte>)"
   from verifyBody
 bind_callee th thBody :=
-  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::Th(System.ReadOnlySpan`1<System.Byte>,System.Int32,System.Span`1<System.Byte>)"
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::Th(System.ReadOnlySpan`1<System.Byte>,System.Int32,System.Span`1<System.Byte>)"
   from forsBody [0]
 bind_callee writeAddress writeAddressBody :=
-  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WriteAddress(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.Int32,System.UInt32,System.UInt32,System.UInt32)"
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::WriteAddress(System.Span`1<System.Byte>,System.Int32,System.UInt64,System.Int32,System.UInt32,System.UInt32,System.UInt32)"
   from forsBody [0]
 bind_callee digitsMethod digitsBody :=
-  "System.Int32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::Digits(System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Int32>)"
+  "System.Int32 Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::Digits(System.ReadOnlySpan`1<System.Byte>,System.Span`1<System.Int32>)"
   from wotsBody
 bind_callee writeBigEndian writeBigEndianBody :=
-  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WriteBigEndian(System.Span`1<System.Byte>,System.UInt64,System.Int32)"
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::WriteBigEndian(System.Span`1<System.Byte>,System.UInt64,System.Int32)"
   from writeAddressBody [0]
 
 bind_entry verifyEntry (memory : Memory) (publicKey message signature : SpanView) (formed : memory.WellFormed)
@@ -103,10 +103,10 @@ def verifyContract (descriptors : List CIL.StaticDescriptor) : MethodContract Ve
       c.publicKey.reference = .address c.publicKeyAt ∧ read memory c.publicKeyAt c.publicKey.length 1 = .ok c.pk ∧
       c.message.reference = .address c.messageAt ∧ read memory c.messageAt c.message.length 1 = .ok c.m ∧
       c.signature.reference = .address c.signatureAt ∧ read memory c.signatureAt c.signature.length 1 = .ok c.sig ∧
-      stackReservation 132 + stackReservation 32 + stackReservation 64 + stackReservation verifyBufLen +
-        stackReservation 18 ≤ memory.stackLimit ∧
-      stackReservation 32 + stackReservation 144 + stackReservation 648 ≤ memory.stackLimit ∧
-      stackReservation 288 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack)
+      stackReservation 120 + stackReservation 32 + stackReservation 68 + stackReservation verifyBufLen +
+        stackReservation 20 ≤ memory.stackLimit ∧
+      stackReservation 32 + stackReservation 160 + stackReservation 800 ≤ memory.stackLimit ∧
+      stackReservation 340 ≤ memory.stackLimit ∧ memory.stackLimit ≤ maxDynamicStack)
   footprint _ := []
   post c _ _ ok := ok = verifyBytes c.pk c.m c.sig
 
@@ -115,30 +115,30 @@ def verifyContract (descriptors : List CIL.StaticDescriptor) : MethodContract Ve
 def verifyPrefixFrame (memory : Memory) (publicKey message signature p : SpanView)
     (digestAt hashAt indicesAt home4 home7 home8 home9 home10 : Reference) : Frame :=
   { activation := memory.nextIdentity,
-    locals := [.span 1 false (some p), .span 1 true (some ⟨.address digestAt, 132, 1, true⟩),
-      .span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address indicesAt, 16, 4, true⟩),
+    locals := [.span 1 false (some p), .span 1 true (some ⟨.address digestAt, 120, 1, true⟩),
+      .span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address indicesAt, 17, 4, true⟩),
       .bytes .word32 home4, .span 1 true (some ⟨.null, 0, 1, true⟩), .span 1 true (some ⟨.null, 0, 1, true⟩),
       .bytes .word64 home7, .bytes .word32 home8, .bytes .word32 home9, .bytes .word32 home10,
       .span 1 false (some ⟨.null, 0, 1, false⟩), .span 1 false (some publicKey), .span 1 false (some message),
       .span 1 false (some signature)],
     owned := [indicesAt.allocation, hashAt.allocation, digestAt.allocation, home4.allocation, home7.allocation,
       home8.allocation, home9.allocation, home10.allocation],
-    stackBytes := 0 + stackReservation 132 + stackReservation 32 + stackReservation 64 }
+    stackBytes := 0 + stackReservation 120 + stackReservation 32 + stackReservation 68 }
 
 /-- The frame of `Verify` from its key buffers on, with the layer's part of the signature. -/
 def verifyFrame (memory : Memory) (publicKey message signature p : SpanView)
     (digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8 home9 home10 : Reference) (part : SpanView) : Frame :=
   { activation := memory.nextIdentity,
-    locals := [.span 1 false (some p), .span 1 true (some ⟨.address digestAt, 132, 1, true⟩),
-      .span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address indicesAt, 16, 4, true⟩),
+    locals := [.span 1 false (some p), .span 1 true (some ⟨.address digestAt, 120, 1, true⟩),
+      .span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address indicesAt, 17, 4, true⟩),
       .bytes .word32 home4, .span 1 true (some ⟨.address bufferAt, verifyBufLen, 1, true⟩),
-      .span 1 true (some ⟨.address nodeAt, 18, 1, true⟩), .bytes .word64 home7, .bytes .word32 home8,
+      .span 1 true (some ⟨.address nodeAt, 20, 1, true⟩), .bytes .word64 home7, .bytes .word32 home8,
       .bytes .word32 home9, .bytes .word32 home10, .span 1 false (some part), .span 1 false (some publicKey),
       .span 1 false (some message), .span 1 false (some signature)],
     owned := [nodeAt.allocation, bufferAt.allocation, indicesAt.allocation, hashAt.allocation, digestAt.allocation,
       home4.allocation, home7.allocation, home8.allocation, home9.allocation, home10.allocation],
-    stackBytes := 0 + stackReservation 132 + stackReservation 32 + stackReservation 64 + stackReservation verifyBufLen +
-      stackReservation 18 }
+    stackBytes := 0 + stackReservation 120 + stackReservation 32 + stackReservation 68 + stackReservation verifyBufLen +
+      stackReservation 20 }
 
 /-- A state at `Verify`'s layer test: the tree, the leaf, the layer, the height and the layer's part. -/
 abbrev VerifyState (memory : Memory) (publicKey message signature p : SpanView)
@@ -189,11 +189,11 @@ def layerInvariant (memory : Memory) (publicKey message signature p : SpanView)
     (s : VerifyState memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
       home9 home10 (leafIndex hash)) : Prop :=
   s.values.2.2.1.toNat ≤ 3 ∧ s.memory.stackLimit = memory.stackLimit ∧
-    (∃ v, verifyLayers (pk.take 18) (leafIndex hash) sig s.values.2.2.1.toNat
-        (forsKey (pk.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
-          (forsIndices hash 16) ((sig.drop 18).take forsOpeningLen)) = some v ∧ read s.memory nodeAt 18 1 = .ok v) ∧
-    read s.memory bufferAt 18 1 = .ok (pk.take 18) ∧ access s.memory bufferAt verifyBufLen 1 true = .ok () ∧
-    access s.memory nodeAt 18 1 true = .ok ()
+    (∃ v, verifyLayers (pk.take 20) (leafIndex hash) sig s.values.2.2.1.toNat
+        (forsKey (pk.take 20) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
+          (forsIndices hash 17) ((sig.drop 20).take forsOpeningLen)) = some v ∧ read s.memory nodeAt 20 1 = .ok v) ∧
+    read s.memory bufferAt 20 1 = .ok (pk.take 20) ∧ access s.memory bufferAt verifyBufLen 1 true = .ok () ∧
+    access s.memory nodeAt 20 1 true = .ok ()
 
 set_option maxHeartbeats 40000000 in
 theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ rest)[verify]? = some verifyBody)
@@ -213,11 +213,11 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     (sReadOnly : signature.writable = false) (sAddress : signature.reference = .address signatureAt)
     (sRead : read memory signatureAt signature.length 1 = .ok sig)
     (pkLength : pk.length = publicKey.length) (mLength : mBytes.length = message.length)
-    (sigLength : sig.length = signature.length) (pk36 : publicKey.length = pkLen) (m36 : message.length = msgLen)
-    (s5646 : signature.length = sigLen)
-    (wotsStack : stackReservation 32 + stackReservation 144 + stackReservation 648 ≤ memory.stackLimit)
+    (sigLength : sig.length = signature.length) (pk40 : publicKey.length = pkLen) (m40 : message.length = msgLen)
+    (s6772 : signature.length = sigLen)
+    (wotsStack : stackReservation 32 + stackReservation 160 + stackReservation 800 ≤ memory.stackLimit)
     (stackMax : memory.stackLimit ≤ maxDynamicStack)
-    (hashDef : keccakBytes (digestInputBytes (sig.take 18) (pk.take 18) (pk.drop 18) mBytes) = hash)
+    (hashDef : keccakBytes (digestInputBytes (sig.take 20) (pk.take 20) (pk.drop 20) mBytes) = hash)
     (nodeYoung : memory.nextIdentity ≤ nodeAt.allocation) (bufferYoung : memory.nextIdentity ≤ bufferAt.allocation)
     (indicesYoung : memory.nextIdentity ≤ indicesAt.allocation) (hashYoung : memory.nextIdentity ≤ hashAt.allocation)
     (digestNew : memory.nextIdentity ≤ digestAt.allocation)
@@ -253,11 +253,11 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       · exact Or.inl (BitVec.eq_of_toNat_eq e)
       · exact Or.inr (Or.inl (BitVec.eq_of_toNat_eq e))
       · exact Or.inr (Or.inr (BitVec.eq_of_toNat_eq e))
-    have heightNat : (height layer).toNat ≤ 18 := by rcases cases3 with rfl | rfl | rfl <;> decide
+    have heightNat : (height layer).toNat ≤ 20 := by rcases cases3 with rfl | rfl | rfl <;> decide
     have heightPos : 0 < (height layer).toNat := by rcases cases3 with rfl | rfl | rfl <;> decide
-    have offsetNat : (layerOffset layer).toNat + (652 + height layer * 18 : W32).toNat ≤ 5646 := by
+    have offsetNat : (layerOffset layer).toNat + (804 + height layer * 20 : W32).toNat ≤ 6772 := by
       rcases cases3 with rfl | rfl | rfl <;> decide
-    have lengthNat : (652 + height layer * 18 : W32).toNat = 652 + 18 * (height layer).toNat := by
+    have lengthNat : (804 + height layer * 20 : W32).toNat = 804 + 20 * (height layer).toNat := by
       rcases cases3 with rfl | rfl | rfl <;> decide
     have ofNatLayer : BitVec.ofNat 32 layer.toNat = layer := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     have load4 := frame.load 4
@@ -348,8 +348,8 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     have bufferAcc4 := carryAccess bufferAccS
     have nodeAcc4 := carryAccess nodeAccS
     obtain ⟨part', partCut, partLength, partWidth, partWritable⟩ :=
-      SpanView.slice_succeeds signature memory (layerOffset layer).toNat (652 + height layer * 18 : W32).toNat sValid
-        (by rw [s5646]; omega)
+      SpanView.slice_succeeds signature memory (layerOffset layer).toNat (804 + height layer * 20 : W32).toNat sValid
+        (by rw [s6772]; omega)
     have partCut4 := frame4.caller_slice formed partCut
     have partValid := frame4.caller_valid formed (SpanView.slice_valid _ _ _ _ _ partCut)
     have partStore := storeLocal_span m4 (some part) part' 1 false partValid (by rw [partWidth, sWidth])
@@ -357,21 +357,21 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     have partAt : part'.reference = .address { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat } := by
       rw [SpanView.slice_reference _ _ _ _ _ signatureAt sAddress partCut]; simp [sWidth]
     have frame4p := frame4.set_local 11 (.span 1 false (some part'))
-    have bufferValid4 : SpanView.validate ⟨.address bufferAt, 688, 1, true⟩ m4 = .ok () :=
+    have bufferValid4 : SpanView.validate ⟨.address bufferAt, 842, 1, true⟩ m4 = .ok () :=
       SpanView.validate_of_access frame4.wellFormed (by simpa using bufferAcc4) (by decide) (by decide)
-    have nodeValid4 : SpanView.validate ⟨.address nodeAt, 18, 1, true⟩ m4 = .ok () :=
+    have nodeValid4 : SpanView.validate ⟨.address nodeAt, 20, 1, true⟩ m4 = .ok () :=
       SpanView.validate_of_access frame4.wellFormed (by simpa using nodeAcc4) (by decide) (by decide)
-    have nodeROValid4 : SpanView.validate ⟨.address nodeAt, 18, 1, false⟩ m4 = .ok () :=
+    have nodeROValid4 : SpanView.validate ⟨.address nodeAt, 20, 1, false⟩ m4 = .ok () :=
       SpanView.validate_of_access frame4.wellFormed (by simpa using nodeAcc4) (by decide) (by decide)
     have readOnlyN : modelStep (some (.memory .spanReadOnly)) verifyBody 120
         (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
           home9 home10 part')
-        [.bufferSpan ⟨.address nodeAt, 18, 1, true⟩, .scalar (.i32 (positionLeaf (leafIndex hash) layer)),
+        [.bufferSpan ⟨.address nodeAt, 20, 1, true⟩, .scalar (.i32 (positionLeaf (leafIndex hash) layer)),
           .scalar (.i64 (positionTree (leafIndex hash) layer)), .scalar (.i32 layer),
-          .bufferSpan ⟨.address bufferAt, 688, 1, true⟩] m4 =
-        .ok (.next 121 [.bufferSpan ⟨.address nodeAt, 18, 1, false⟩,
+          .bufferSpan ⟨.address bufferAt, 842, 1, true⟩] m4 =
+        .ok (.next 121 [.bufferSpan ⟨.address nodeAt, 20, 1, false⟩,
           .scalar (.i32 (positionLeaf (leafIndex hash) layer)), .scalar (.i64 (positionTree (leafIndex hash) layer)),
-          .scalar (.i32 layer), .bufferSpan ⟨.address bufferAt, 688, 1, true⟩]
+          .scalar (.i32 layer), .bufferSpan ⟨.address bufferAt, 842, 1, true⟩]
           (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
             home9 home10 part') m4) := by
       rw [modelStep_memory]
@@ -380,40 +380,40 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure, SpanView.asReadOnly]
     simp only [verifyFrame] at readOnlyN
     obtain ⟨wotsSig, wotsCut, wotsLength, wotsWidth, wotsWritable⟩ :=
-      SpanView.slice_succeeds part' memory 0 652 (SpanView.slice_valid _ _ _ _ _ partCut) (by rw [partLength, lengthNat]; omega)
+      SpanView.slice_succeeds part' memory 0 804 (SpanView.slice_valid _ _ _ _ _ partCut) (by rw [partLength, lengthNat]; omega)
     have wotsCut4 := frame4p.caller_slice formed wotsCut
     have wotsValid4 := frame4p.caller_valid formed (SpanView.slice_valid _ _ _ _ _ wotsCut)
     cil_loop_advance [verifyFrame, sValid, frame4.caller_valid formed sValid, sWidth, sReadOnly, partCut4, partStore,
       frame4.load 10, frame4.load 9, frame4.load 7, frame4.load 8, bufferValid4, nodeValid4, readOnlyN, wotsCut4,
       frame4p.caller_valid formed (SpanView.slice_valid _ _ _ _ _ partCut), partWidth, partWritable, nodeROValid4,
-      show (layerOffset layer).toNat ≤ signature.length by rw [s5646]; omega,
-      show (652 + height layer * 18 : W32).toNat ≤ signature.length - (layerOffset layer).toNat by rw [s5646]; omega,
-      show 652 ≤ part'.length by rw [partLength, lengthNat]; omega, show 0 ≤ part'.length by omega,
-      show 652 ≤ part'.length - 0 by rw [partLength, lengthNat]; omega]
+      show (layerOffset layer).toNat ≤ signature.length by rw [s6772]; omega,
+      show (804 + height layer * 20 : W32).toNat ≤ signature.length - (layerOffset layer).toNat by rw [s6772]; omega,
+      show 804 ≤ part'.length by rw [partLength, lengthNat]; omega, show 0 ≤ part'.length by omega,
+      show 804 ≤ part'.length - 0 by rw [partLength, lengthNat]; omega]
     have wotsAt : wotsSig.reference = .address { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat } := by
       rw [SpanView.slice_reference _ _ _ _ _ _ partAt wotsCut]; simp [partWidth, sWidth]
     have partBytes : read m4 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat }
-        (652 + 18 * (height layer).toNat) 1 =
-        .ok ((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)) := by
-      have r0 := read_slice_bytes formed sRead (layerOffset layer).toNat (652 + 18 * (height layer).toNat) (by omega)
-        (by rw [s5646, ← lengthNat]; omega)
+        (804 + 20 * (height layer).toNat) 1 =
+        .ok ((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)) := by
+      have r0 := read_slice_bytes formed sRead (layerOffset layer).toNat (804 + 20 * (height layer).toNat) (by omega)
+        (by rw [s6772, ← lengthNat]; omega)
       exact frame4.confined.read_apart formed r0 (fun _ member => by simp at member)
-    have wotsBytes : read m4 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat } 652 1 =
-        .ok (((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652) := by
-      simpa using read_slice_bytes frame4.wellFormed partBytes 0 652 (by decide) (by simp <;> omega)
-    have nodeLen : v.length = 18 := read_length nodeRead
+    have wotsBytes : read m4 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat } 804 1 =
+        .ok (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804) := by
+      simpa using read_slice_bytes frame4.wellFormed partBytes 0 804 (by decide) (by simp <;> omega)
+    have nodeLen : v.length = 20 := read_length nodeRead
     refine CIL.Safety.loop_terminates_call wotsHolds
-      (⟨⟨.address bufferAt, 688, 1, true⟩, bufferAt, layer, positionTree (leafIndex hash) layer,
-        positionLeaf (leafIndex hash) layer, ⟨.address nodeAt, 18, 1, false⟩, nodeAt, wotsSig,
-        { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat }, ⟨.address nodeAt, 18, 1, true⟩,
-        nodeAt, pk.take 18, v, ((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652⟩ :
+      (⟨⟨.address bufferAt, 842, 1, true⟩, bufferAt, layer, positionTree (leafIndex hash) layer,
+        positionLeaf (leafIndex hash) layer, ⟨.address nodeAt, 20, 1, false⟩, nodeAt, wotsSig,
+        { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat }, ⟨.address nodeAt, 20, 1, true⟩,
+        nodeAt, pk.take 20, v, ((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804⟩ :
           WotsCall)
       (by cil_lookup [verifyFrame]) verifyWotsSite.call
       (by cil_checked_step_normalized [CIL.truth, bufferValid4, nodeROValid4, wotsValid4, nodeValid4, wotsWidth,
         wotsWritable, partWidth, partWritable, sWidth, sReadOnly])
       (by rfl) ?_ ?_
     · refine ⟨frame4p.wellFormed, bufferValid4, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix4,
-        by simpa [Reference.element] using access_slice frame4.wellFormed bufferAcc4 18 670 (by decide) (by decide),
+        by simpa [Reference.element] using access_slice frame4.wellFormed bufferAcc4 20 822 (by decide) (by decide),
         nodeROValid4, rfl, rfl, rfl, rfl, node4, wotsValid4, by rw [wotsWidth, partWidth, sWidth],
         by rw [wotsWritable, partWritable, sReadOnly], wotsAt, wotsLength, wotsBytes, nodeValid4, rfl, rfl, rfl, rfl,
         nodeAcc4, Or.inl (Nat.ne_of_gt nodeAfter), Or.inl (Nat.ne_of_gt nodeAfter), Or.inl (Nat.ne_of_lt sOldB),
@@ -426,12 +426,12 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     dsimp only [wotsContract, WotsCall.digits] at post5 confined5 ⊢
     obtain ⟨okEq, keyRead⟩ := post5
     have formed5 := invoke_preserves_wellFormed _ _ _ _ _ _ _ frame4p.wellFormed invoked5
-    have frame5 := frame4p.after_owned confined5 formed5 (fresh := [(bufferAt, 688), (nodeAt, 18)])
+    have frame5 := frame4p.after_owned confined5 formed5 (fresh := [(bufferAt, 842), (nodeAt, 20)])
       (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
-        · exact ⟨(bufferAt, 688), by simp, by simp [Within, Reference.element] <;> omega⟩
-        · exact ⟨(nodeAt, 18), by simp, by simp [Within]⟩)
+        · exact ⟨(bufferAt, 842), by simp, by simp [Within, Reference.element] <;> omega⟩
+        · exact ⟨(nodeAt, 20), by simp, by simp [Within]⟩)
       (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
@@ -445,25 +445,25 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         rcases member with rfl | rfl
         · simpa [Reference.element] using (bufferNe home homeIn).symm
         · exact (nodeNe home homeIn).symm)
-    have partEq : (sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat) =
+    have partEq : (sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat) =
         (sig.drop (layerOffset (BitVec.ofNat 32 layer.toNat)).toNat).take
-          (652 + 18 * (height (BitVec.ofNat 32 layer.toNat)).toNat) := by rw [ofNatLayer]
-    have t4 : ∀ (xs : List (BitVec 8)), (xs.take 652).take 4 = xs.take 4 := fun xs => by
+          (804 + 20 * (height (BitVec.ofNat 32 layer.toNat)).toNat) := by rw [ofNatLayer]
+    have t4 : ∀ (xs : List (BitVec 8)), (xs.take 804).take 4 = xs.take 4 := fun xs => by
       simp [List.take_take]
     cases ok5
-    · have accepted : ¬ (digitList (wotsHash (pk.take 18) layer (positionTree (leafIndex hash) layer)
+    · have accepted : ¬ (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
         (positionLeaf (leafIndex hash) layer) v
-        ((((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652).take 4)) 36).sum =
-          340#32 := decide_eq_false_iff_not.mp okEq.symm
-      have rejectedLayer : verifyLayer (pk.take 18) (leafIndex hash) (BitVec.ofNat 32 layer.toNat) sig v = none := by
+        ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40).sum =
+          375#32 := decide_eq_false_iff_not.mp okEq.symm
+      have rejectedLayer : verifyLayer (pk.take 20) (leafIndex hash) (BitVec.ofNat 32 layer.toNat) sig v = none := by
         have accepted4 := accepted
         rw [t4] at accepted4
         rw [ofNatLayer]
         simp only [verifyLayer]
         rw [if_neg accepted4]
-      have none3 := verifyLayers_add_none (pk.take 18) (leafIndex hash) sig
-        (forsKey (pk.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
-          (forsIndices hash 16) ((sig.drop 18).take 3168)) (layer.toNat + 1)
+      have none3 := verifyLayers_add_none (pk.take 20) (leafIndex hash) sig
+        (forsKey (pk.take 20) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
+          (forsIndices hash 17) ((sig.drop 20).take 3740)) (layer.toNat + 1)
         (verifyLayers_succ_none _ _ _ _ _ _ reached rejectedLayer) (3 - (layer.toNat + 1))
       rw [show layer.toNat + 1 + (3 - (layer.toNat + 1)) = 3 by omega] at none3
       have owned : ∀ id ∈ (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt
@@ -485,67 +485,67 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         | exact ⟨framed, false, rfl, rejected⟩
         | exact framed
         | exact ⟨false, rfl, rejected⟩
-    have accepted : (digitList (wotsHash (pk.take 18) layer (positionTree (leafIndex hash) layer)
+    have accepted : (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
         (positionLeaf (leafIndex hash) layer) v
-        ((((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652).take 4)) 36).sum =
-        340#32 := of_decide_eq_true okEq.symm
+        ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40).sum =
+        375#32 := of_decide_eq_true okEq.symm
     have key5 := keyRead rfl
     clear keyRead okEq
     have limit5 : m5.stackLimit = memory.stackLimit := (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked5).trans limit4
-    have bufferAcc5 : access m5 bufferAt 688 1 true = .ok () :=
-      (confined5.access_write bufferAt (frame4.wellFormed.access_bound bufferAcc4) 688 1).trans bufferAcc4
-    have nodeAcc5 : access m5 nodeAt 18 1 true = .ok () :=
-      (confined5.access_write nodeAt (frame4.wellFormed.access_bound nodeAcc4) 18 1).trans nodeAcc4
-    have prefix5 : read m5 bufferAt 18 1 = .ok (pk.take 18) :=
+    have bufferAcc5 : access m5 bufferAt 842 1 true = .ok () :=
+      (confined5.access_write bufferAt (frame4.wellFormed.access_bound bufferAcc4) 842 1).trans bufferAcc4
+    have nodeAcc5 : access m5 nodeAt 20 1 true = .ok () :=
+      (confined5.access_write nodeAt (frame4.wellFormed.access_bound nodeAcc4) 20 1).trans nodeAcc4
+    have prefix5 : read m5 bufferAt 20 1 = .ok (pk.take 20) :=
       confined5.read_apart frame4p.wellFormed prefix4 (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
         · exact Or.inr (Or.inl (by simp [Reference.element]))
         · exact Or.inl (Nat.ne_of_lt nodeAfter))
-    have pathBytes : read m5 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 652 }
-        (18 * (height layer).toNat) 1 =
-        .ok (((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).drop 652) := by
-      have r0 := read_slice_bytes frame4.wellFormed partBytes 652 (18 * (height layer).toNat) (by omega)
+    have pathBytes : read m5 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 804 }
+        (20 * (height layer).toNat) 1 =
+        .ok (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804) := by
+      have r0 := read_slice_bytes frame4.wellFormed partBytes 804 (20 * (height layer).toNat) (by omega)
         (by simp <;> omega)
       have r1 := confined5.read_apart frame4p.wellFormed r0 (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
         · exact Or.inl (by simpa [Reference.element] using Nat.ne_of_lt sOldB)
         · exact Or.inl (Nat.ne_of_lt sOldN))
-      have dropLen : (((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).drop 652).length =
-          18 * (height layer).toNat := by simp; omega
+      have dropLen : (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804).length =
+          20 * (height layer).toNat := by simp; omega
       simpa [List.take_of_length_le (Nat.le_of_eq dropLen)] using r1
-    have bufferValid5 : SpanView.validate ⟨.address bufferAt, 688, 1, true⟩ m5 = .ok () :=
+    have bufferValid5 : SpanView.validate ⟨.address bufferAt, 842, 1, true⟩ m5 = .ok () :=
       SpanView.validate_of_access formed5 (by simpa using bufferAcc5) (by decide) (by decide)
-    have nodeValid5 : SpanView.validate ⟨.address nodeAt, 18, 1, true⟩ m5 = .ok () :=
+    have nodeValid5 : SpanView.validate ⟨.address nodeAt, 20, 1, true⟩ m5 = .ok () :=
       SpanView.validate_of_access formed5 (by simpa using nodeAcc5) (by decide) (by decide)
     obtain ⟨path, pathCut, pathLength, pathWidth, pathWritable⟩ :=
-      SpanView.slice_succeeds part' memory 652 (part'.length - 652) (SpanView.slice_valid _ _ _ _ _ partCut)
+      SpanView.slice_succeeds part' memory 804 (part'.length - 804) (SpanView.slice_valid _ _ _ _ _ partCut)
         (by rw [partLength, lengthNat]; omega)
     have pathAt : path.reference =
-        .address { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 652 } := by
+        .address { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 804 } := by
       rw [SpanView.slice_reference _ _ _ _ _ _ partAt pathCut]; simp [partWidth, sWidth]
     have pathValid5 := frame5.caller_valid formed (SpanView.slice_valid _ _ _ _ _ pathCut)
     cil_loop_advance [verifyFrame, frame5.load 9, frame5.load 7, frame5.load 8, frame5.load 10, bufferValid5,
       nodeValid5, frame5.caller_slice formed pathCut, frame5.caller_valid formed (SpanView.slice_valid _ _ _ _ _ partCut),
-      partWidth, partWritable, show 652 ≤ part'.length by rw [partLength, lengthNat]; omega]
+      partWidth, partWritable, show 804 ≤ part'.length by rw [partLength, lengthNat]; omega]
     refine CIL.Safety.loop_terminates_call climbHolds
-      (⟨⟨.address bufferAt, 688, 1, true⟩, bufferAt, layer, positionTree (leafIndex hash) layer, 2#32, 0#32,
+      (⟨⟨.address bufferAt, 842, 1, true⟩, bufferAt, layer, positionTree (leafIndex hash) layer, 2#32, 0#32,
         positionLeaf (leafIndex hash) layer, path,
-        { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 652 }, height layer,
-        ⟨.address nodeAt, 18, 1, true⟩, nodeAt, pk.take 18,
-        ((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).drop 652,
-        wotsKey (pk.take 18) layer (positionTree (leafIndex hash) layer) (positionLeaf (leafIndex hash) layer)
-          (digitList (wotsHash (pk.take 18) layer (positionTree (leafIndex hash) layer)
+        { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 804 }, height layer,
+        ⟨.address nodeAt, 20, 1, true⟩, nodeAt, pk.take 20,
+        ((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804,
+        wotsKey (pk.take 20) layer (positionTree (leafIndex hash) layer) (positionLeaf (leafIndex hash) layer)
+          (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
             (positionLeaf (leafIndex hash) layer) v
-            ((((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652).take 4)) 36)
-          (((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652)⟩ : ClimbCall)
+            ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40)
+          (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804)⟩ : ClimbCall)
       (by cil_lookup [verifyFrame]) verifyClimbSite.call
       (by cil_checked_step_normalized [CIL.truth, bufferValid5, pathValid5, nodeValid5, pathWidth, pathWritable,
         partWidth, partWritable, sWidth, sReadOnly])
       (by rfl) ?_ ?_
     · refine ⟨formed5, bufferValid5, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix5,
-        by simpa [Reference.element] using access_slice formed5 bufferAcc5 18 58 (by decide) (by decide),
+        by simpa [Reference.element] using access_slice formed5 bufferAcc5 20 62 (by decide) (by decide),
         pathValid5, by rw [pathWidth, partWidth, sWidth], by rw [pathWritable, partWritable, sReadOnly], pathAt,
         by dsimp only; rw [pathLength, partLength, lengthNat]; omega, pathBytes, nodeValid5, rfl, rfl, rfl, rfl, key5, nodeAcc5,
         heightNat, Or.inl (Nat.ne_of_gt nodeAfter), Or.inl (Nat.ne_of_lt sOldB), Or.inl (Nat.ne_of_lt sOldN),
@@ -557,12 +557,12 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     clear call6
     dsimp only [climbContract] at climbed confined6 ⊢
     have formed6 := invoke_preserves_wellFormed _ _ _ _ _ _ _ formed5 invoked6
-    have frame6 := frame5.after_owned confined6 formed6 (fresh := [(bufferAt, 688), (nodeAt, 18)])
+    have frame6 := frame5.after_owned confined6 formed6 (fresh := [(bufferAt, 842), (nodeAt, 20)])
       (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
-        · exact ⟨(bufferAt, 688), by simp, by simp [Within, Reference.element] <;> omega⟩
-        · exact ⟨(nodeAt, 18), by simp, by simp [Within]⟩)
+        · exact ⟨(bufferAt, 842), by simp, by simp [Within, Reference.element] <;> omega⟩
+        · exact ⟨(nodeAt, 20), by simp, by simp [Within]⟩)
       (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
@@ -576,15 +576,15 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         rcases member with rfl | rfl
         · simpa [Reference.element] using (bufferNe home homeIn).symm
         · exact (nodeNe home homeIn).symm)
-    have layerStep : verifyLayer (pk.take 18) (leafIndex hash) (BitVec.ofNat 32 layer.toNat) sig v =
-        some (climbNode (pk.take 18) layer (positionTree (leafIndex hash) layer) 2#32 0#32
+    have layerStep : verifyLayer (pk.take 20) (leafIndex hash) (BitVec.ofNat 32 layer.toNat) sig v =
+        some (climbNode (pk.take 20) layer (positionTree (leafIndex hash) layer) 2#32 0#32
           (positionLeaf (leafIndex hash) layer)
-          (((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).drop 652) (height layer).toNat
-          (wotsKey (pk.take 18) layer (positionTree (leafIndex hash) layer) (positionLeaf (leafIndex hash) layer)
-            (digitList (wotsHash (pk.take 18) layer (positionTree (leafIndex hash) layer)
+          (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804) (height layer).toNat
+          (wotsKey (pk.take 20) layer (positionTree (leafIndex hash) layer) (positionLeaf (leafIndex hash) layer)
+            (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
               (positionLeaf (leafIndex hash) layer) v
-              ((((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652).take 4)) 36)
-            (((sig.drop (layerOffset layer).toNat).take (652 + 18 * (height layer).toNat)).take 652))) := by
+              ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40)
+            (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804))) := by
       have accepted4 := accepted
       rw [t4] at accepted4
       rw [ofNatLayer]
@@ -592,11 +592,11 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       rw [if_pos accepted4, t4]
     have next := verifyLayers_succ _ _ _ _ _ _ _ reached layerStep
     have cs : (layer + 1).toNat = layer.toNat + 1 := by bv_omega
-    have bufferAcc6 : access m6 bufferAt 688 1 true = .ok () :=
-      (confined6.access_write bufferAt (formed5.access_bound bufferAcc5) 688 1).trans bufferAcc5
-    have nodeAcc6 : access m6 nodeAt 18 1 true = .ok () :=
-      (confined6.access_write nodeAt (formed5.access_bound nodeAcc5) 18 1).trans nodeAcc5
-    have prefix6 : read m6 bufferAt 18 1 = .ok (pk.take 18) :=
+    have bufferAcc6 : access m6 bufferAt 842 1 true = .ok () :=
+      (confined6.access_write bufferAt (formed5.access_bound bufferAcc5) 842 1).trans bufferAcc5
+    have nodeAcc6 : access m6 nodeAt 20 1 true = .ok () :=
+      (confined6.access_write nodeAt (formed5.access_bound nodeAcc5) 20 1).trans nodeAcc5
+    have prefix6 : read m6 bufferAt 20 1 = .ok (pk.take 20) :=
       confined6.read_apart formed5 prefix5 (fun entry member => by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
         rcases member with rfl | rfl
@@ -624,24 +624,24 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     have layer3 : layer = (3 : W32) := BitVec.eq_of_toNat_eq (by simp; omega)
     subst layer3
     have stays : ¬ (3 : W32).toInt < (3 : W32).toInt := Int.lt_irrefl _
-    obtain ⟨root, rootCut, rootLen, rootW, rootWr⟩ := SpanView.slice_succeeds publicKey memory 18 (publicKey.length - 18) pValid (by omega)
-    have rootLen18 : root.length = 18 := by rw [rootLen]; omega
-    have rootAtS : root.reference = .address { publicKeyAt with offset := publicKeyAt.offset + 18 } := by
+    obtain ⟨root, rootCut, rootLen, rootW, rootWr⟩ := SpanView.slice_succeeds publicKey memory 20 (publicKey.length - 20) pValid (by omega)
+    have rootLen20 : root.length = 20 := by rw [rootLen]; omega
+    have rootAtS : root.reference = .address { publicKeyAt with offset := publicKeyAt.offset + 20 } := by
       rw [SpanView.slice_reference _ _ _ _ _ publicKeyAt pAddress rootCut]; simp [pWidth]
-    have rootRead : read sm { publicKeyAt with offset := publicKeyAt.offset + 18 } 18 1 = .ok (pk.drop 18) := by
-      have r0 := read_slice_bytes formed pRead 18 18 (by decide) (by omega)
-      have e : (pk.drop 18).take 18 = pk.drop 18 := List.take_of_length_le (by simp; omega)
+    have rootRead : read sm { publicKeyAt with offset := publicKeyAt.offset + 20 } 20 1 = .ok (pk.drop 20) := by
+      have r0 := read_slice_bytes formed pRead 20 20 (by decide) (by omega)
+      have e : (pk.drop 20).take 20 = pk.drop 20 := List.take_of_length_le (by simp; omega)
       rw [e] at r0
       exact frame.confined.read_apart formed r0 (fun _ member => by simp at member)
-    have nodeValidS : SpanView.validate ⟨.address nodeAt, 18, 1, true⟩ sm = .ok () :=
+    have nodeValidS : SpanView.validate ⟨.address nodeAt, 20, 1, true⟩ sm = .ok () :=
       SpanView.validate_of_access frame.wellFormed (by simpa using nodeAccS) (by decide) (by decide)
-    have nodeROValidS : SpanView.validate ⟨.address nodeAt, 18, 1, false⟩ sm = .ok () :=
+    have nodeROValidS : SpanView.validate ⟨.address nodeAt, 20, 1, false⟩ sm = .ok () :=
       SpanView.validate_of_access frame.wellFormed (by simpa using nodeAccS) (by decide) (by decide)
     have readOnlyE : modelStep (some (.memory .spanReadOnly)) verifyBody 150
         (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
           home9 home10 part)
-        [.bufferSpan ⟨.address nodeAt, 18, 1, true⟩] sm =
-        .ok (.next 151 [.bufferSpan ⟨.address nodeAt, 18, 1, false⟩]
+        [.bufferSpan ⟨.address nodeAt, 20, 1, true⟩] sm =
+        .ok (.next 151 [.bufferSpan ⟨.address nodeAt, 20, 1, false⟩]
           (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
             home9 home10 part) sm) := by
       rw [modelStep_memory]
@@ -661,28 +661,28 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       · exact digestNew
       all_goals exact homesYoung _ (by simp)
     have framed := frame.confined.after_leaveFrame owned
-    have nodeLen : v.length = 18 := read_length nodeRead
+    have nodeLen : v.length = 20 := read_length nodeRead
     have rootValidS := frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut)
     have equalStep : modelStep (some (.memory (.spanEqual 1))) verifyBody 154
         (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
           home9 home10 part)
-        [.bufferSpan root, .bufferSpan ⟨.address nodeAt, 18, 1, false⟩] sm =
-        .ok (.next 155 [.scalar (.i32 (if v == pk.drop 18 then 1 else 0))]
+        [.bufferSpan root, .bufferSpan ⟨.address nodeAt, 20, 1, false⟩] sm =
+        .ok (.next 155 [.scalar (.i32 (if v == pk.drop 20 then 1 else 0))]
           (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
             home9 home10 part) sm) := by
       rw [modelStep_memory]
       simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
         Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, spanEqualInstruction,
-        rootValidS, nodeROValidS, rootW, pWidth, rootAtS, rootLen18, rootRead, nodeRead, checkedAt, Except.mapError,
+        rootValidS, nodeROValidS, rootW, pWidth, rootAtS, rootLen20, rootRead, nodeRead, checkedAt, Except.mapError,
         Bind.bind, Except.bind, Pure.pure, Except.pure]
     simp only [verifyFrame] at equalStep
-    have equal : (v == pk.drop 18) = verifyBytes pk mBytes sig := by
+    have equal : (v == pk.drop 20) = verifyBytes pk mBytes sig := by
       rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef,
         show verifyLayers _ _ _ 3 _ = some v from reached]
     cil_loop_finish [verifyFrame, stays, show ¬ ((3 : Int) < 3) by decide, readOnlyE, nodeROValidS,
       frame.caller_slice formed rootCut, frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut),
       frame.caller_valid formed pValid, pWidth, pReadOnly, rootW, rootWr, rootAtS, rootLen, rootRead, nodeRead,
-      nodeLen, rootLen18, equal, equalStep, show 18 ≤ publicKey.length by omega]
+      nodeLen, rootLen20, equal, equalStep, show 20 ≤ publicKey.length by omega]
     all_goals first
       | exact ⟨framed, _, rfl, equal⟩
       | exact ⟨framed, _, rfl, rfl⟩
@@ -728,44 +728,44 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     frameSetup.fresh.2 id (by simpa [verifyEntry.frame] using member)
   have owned0 : ∀ id ∈ (verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10).owned,
       memory.nextIdentity ≤ id := fun id member => (frameSetup.fresh.2 id member).1
-  by_cases pk36 : publicKey.length = 36
+  by_cases pk40 : publicKey.length = 40
   rotate_left
-  · have differ : BitVec.ofNat 32 publicKey.length ≠ 36#32 := fun same =>
-      pk36 ((word_eq_iff _ 36 pBound (by decide)).mp same)
+  · have differ : BitVec.ofNat 32 publicKey.length ≠ 40#32 := fun same =>
+      pk40 ((word_eq_iff _ 40 pBound (by decide)).mp same)
     have framed := (enter.frame []).confined.after_leaveFrame owned0
     cil_loop_finish [differ, (enter.frame []).caller_valid formed pValid]
     all_goals first
-      | exact ⟨framed, false, rfl, by simp [verifyBytes, pkLength, pk36]⟩
+      | exact ⟨framed, false, rfl, by simp [verifyBytes, pkLength, pk40]⟩
       | exact framed
-      | exact ⟨false, rfl, by simp [verifyBytes, pkLength, pk36]⟩
-  by_cases m36 : message.length = 36
+      | exact ⟨false, rfl, by simp [verifyBytes, pkLength, pk40]⟩
+  by_cases m40 : message.length = 40
   rotate_left
-  · have differ : BitVec.ofNat 32 message.length ≠ 36#32 := fun same =>
-      m36 ((word_eq_iff _ 36 mBound (by decide)).mp same)
+  · have differ : BitVec.ofNat 32 message.length ≠ 40#32 := fun same =>
+      m40 ((word_eq_iff _ 40 mBound (by decide)).mp same)
     have framed := (enter.frame []).confined.after_leaveFrame owned0
-    cil_loop_finish [pk36, differ, (enter.frame []).caller_valid formed pValid,
+    cil_loop_finish [pk40, differ, (enter.frame []).caller_valid formed pValid,
       (enter.frame []).caller_valid formed mValid]
     all_goals first
-      | exact ⟨framed, false, rfl, by simp [verifyBytes, mLength, m36]⟩
+      | exact ⟨framed, false, rfl, by simp [verifyBytes, mLength, m40]⟩
       | exact framed
-      | exact ⟨false, rfl, by simp [verifyBytes, mLength, m36]⟩
-  by_cases s5646 : signature.length = 5646
+      | exact ⟨false, rfl, by simp [verifyBytes, mLength, m40]⟩
+  by_cases s6772 : signature.length = 6772
   rotate_left
-  · have differ : BitVec.ofNat 32 signature.length ≠ 5646#32 := fun same =>
-      s5646 ((word_eq_iff _ 5646 sBound (by decide)).mp same)
+  · have differ : BitVec.ofNat 32 signature.length ≠ 6772#32 := fun same =>
+      s6772 ((word_eq_iff _ 6772 sBound (by decide)).mp same)
     have framed := (enter.frame []).confined.after_leaveFrame owned0
-    cil_loop_finish [pk36, m36, differ, (enter.frame []).caller_valid formed pValid,
+    cil_loop_finish [pk40, m40, differ, (enter.frame []).caller_valid formed pValid,
       (enter.frame []).caller_valid formed mValid, (enter.frame []).caller_valid formed sValid]
     all_goals first
-      | exact ⟨framed, false, rfl, by simp [verifyBytes, sigLength, s5646]⟩
+      | exact ⟨framed, false, rfl, by simp [verifyBytes, sigLength, s6772]⟩
       | exact framed
-      | exact ⟨false, rfl, by simp [verifyBytes, sigLength, s5646]⟩
+      | exact ⟨false, rfl, by simp [verifyBytes, sigLength, s6772]⟩
   obtain ⟨pAddress, pRead, mAddress, mRead, sAddress, sRead, ownStack, wotsStack, forsStack, stackMax⟩ :=
-    accepted pk36 m36 s5646
+    accepted pk40 m40 s6772
   have baseFrame := enter.frame []
   have worldE : StaticWorldValid digestContextDescriptors entered :=
     enterFrame_preserves_static_world _ _ _ _ _ _ formed world enter.setup
-  obtain ⟨p, pCut, pLen, pW, pWr⟩ := SpanView.slice_succeeds publicKey memory 0 18 pValid (by omega)
+  obtain ⟨p, pCut, pLen, pW, pWr⟩ := SpanView.slice_succeeds publicKey memory 0 20 pValid (by omega)
   have pValidM := SpanView.slice_valid _ _ _ _ _ pCut
   have pAt : p.reference = .address publicKeyAt := by
     rw [SpanView.slice_reference _ _ _ _ _ publicKeyAt pAddress pCut]; simp
@@ -777,20 +777,20 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     allocate_stack (frame := { verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10 with
         locals := (verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10).locals.set 0
           (.span 1 false (some p)) })
-      (size := 132) enteredFormed (by decide) (by decide)
+      (size := 120) enteredFormed (by decide) (by decide)
       (by simp only [verifyEntry.frame, frameSetup.stackLimit]; omega) (by rw [frameSetup.stackLimit]; exact stackMax)
-  have digestValid : SpanView.validate ⟨.address digestAt, 132, 1, true⟩ m1 = .ok () :=
+  have digestValid : SpanView.validate ⟨.address digestAt, 120, 1, true⟩ m1 = .ok () :=
     SpanView.validate_of_access formed1 (by simpa using digestRoom) (by decide) (by decide)
-  have digestStore := storeLocal_span m1 (some ⟨.null, 0, 1, true⟩) ⟨.address digestAt, 132, 1, true⟩ 1 true
+  have digestStore := storeLocal_span m1 (some ⟨.null, 0, 1, true⟩) ⟨.address digestAt, 120, 1, true⟩ 1 true
     digestValid rfl rfl
   obtain ⟨hashAt, m2, allocated2, formed2, fresh2, offset2, below2, live2, hashRoom⟩ :=
     allocate_stack (frame := { verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10 with
         locals := ((verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10).locals.set 0
-          (.span 1 false (some p))).set 1 (.span 1 true (some ⟨.address digestAt, 132, 1, true⟩)),
+          (.span 1 false (some p))).set 1 (.span 1 true (some ⟨.address digestAt, 120, 1, true⟩)),
         owned := digestAt.allocation ::
           (verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10).owned,
         stackBytes := (verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10).stackBytes +
-          stackReservation 132 })
+          stackReservation 120 })
       (size := 32) formed1 (by decide) (by decide)
       (by simp only [verifyEntry.frame, allocateStack_stackLimit allocated1, frameSetup.stackLimit]; omega)
       (by rw [allocateStack_stackLimit allocated1, frameSetup.stackLimit]; exact stackMax)
@@ -801,20 +801,20 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   obtain ⟨indicesAt, m3, allocated3, formed3, fresh3, offset3, below3, live3, indicesRoom⟩ :=
     allocate_stack (frame := { verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10 with
         locals := (((verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10).locals.set 0
-          (.span 1 false (some p))).set 1 (.span 1 true (some ⟨.address digestAt, 132, 1, true⟩))).set 2
+          (.span 1 false (some p))).set 1 (.span 1 true (some ⟨.address digestAt, 120, 1, true⟩))).set 2
           (.span 1 true (some ⟨.address hashAt, 32, 1, true⟩)),
         owned := hashAt.allocation :: digestAt.allocation ::
           (verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10).owned,
         stackBytes := (verifyEntry.frame memory publicKey message signature home4 home7 home8 home9 home10).stackBytes +
-          stackReservation 132 + stackReservation 32 })
-      (size := 64) formed2 (by decide) (by decide)
+          stackReservation 120 + stackReservation 32 })
+      (size := 68) formed2 (by decide) (by decide)
       (by simp only [verifyEntry.frame, allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1,
         frameSetup.stackLimit]; omega)
       (by rw [allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1, frameSetup.stackLimit]
           exact stackMax)
-  have indicesValid : SpanView.validate ⟨.address indicesAt, 16, 4, true⟩ m3 = .ok () :=
+  have indicesValid : SpanView.validate ⟨.address indicesAt, 17, 4, true⟩ m3 = .ok () :=
     SpanView.validate_of_access formed3 (by simpa using indicesRoom) (by decide) (by decide)
-  have indicesStore := storeLocal_span m3 (some ⟨.null, 0, 4, true⟩) ⟨.address indicesAt, 16, 4, true⟩ 4 true
+  have indicesStore := storeLocal_span m3 (some ⟨.null, 0, 4, true⟩) ⟨.address indicesAt, 17, 4, true⟩ 4 true
     indicesValid rfl rfl
   simp only [verifyEntry.frame, List.set] at allocated1 allocated2 allocated3
   have world3 : StaticWorldValid digestContextDescriptors m3 :=
@@ -843,47 +843,47 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   have sOld : signatureAt.allocation < memory.nextIdentity := formed.access_bound (read_access sRead)
   have digestNew : memory.nextIdentity ≤ digestAt.allocation := digestYoung ▸ enteredGrows
   -- the arguments of `WriteDigestInput`
-  obtain ⟨sR, sRCut, sRLen, sRW, sRWr⟩ := SpanView.slice_succeeds signature memory 0 18 sValid (by omega)
-  obtain ⟨root, rootCut, rootLen, rootW, rootWr⟩ := SpanView.slice_succeeds publicKey memory 18 18 pValid (by omega)
+  obtain ⟨sR, sRCut, sRLen, sRW, sRWr⟩ := SpanView.slice_succeeds signature memory 0 20 sValid (by omega)
+  obtain ⟨root, rootCut, rootLen, rootW, rootWr⟩ := SpanView.slice_succeeds publicKey memory 20 20 pValid (by omega)
   have sRAt : sR.reference = .address signatureAt := by
     rw [SpanView.slice_reference _ _ _ _ _ signatureAt sAddress sRCut]; simp
-  have rootAt : root.reference = .address { publicKeyAt with offset := publicKeyAt.offset + 18 } := by
+  have rootAt : root.reference = .address { publicKeyAt with offset := publicKeyAt.offset + 20 } := by
     rw [SpanView.slice_reference _ _ _ _ _ publicKeyAt pAddress rootCut]; simp [pWidth]
   have readsKept : ∀ {r : Reference} {n : Nat} {bytes : List (BitVec 8)}, r.allocation < memory.nextIdentity →
       read memory r n 1 = .ok bytes → read m3 r n 1 = .ok bytes := fun old r0 =>
     frame3.confined.read_apart formed r0 (fun _ member => by simp at member)
-  have sRRead : read m3 signatureAt 18 1 = .ok (sig.take 18) := by
-    have r0 := read_slice_bytes formed sRead 0 18 (by decide) (by omega)
+  have sRRead : read m3 signatureAt 20 1 = .ok (sig.take 20) := by
+    have r0 := read_slice_bytes formed sRead 0 20 (by decide) (by omega)
     simpa using readsKept sOld r0
-  have pRead18 : read m3 publicKeyAt 18 1 = .ok (pk.take 18) := by
-    have r0 := read_slice_bytes formed pRead 0 18 (by decide) (by omega)
+  have pRead18 : read m3 publicKeyAt 20 1 = .ok (pk.take 20) := by
+    have r0 := read_slice_bytes formed pRead 0 20 (by decide) (by omega)
     simpa using readsKept pkOld r0
-  have rootRead : read m3 { publicKeyAt with offset := publicKeyAt.offset + 18 } 18 1 = .ok (pk.drop 18) := by
-    have r0 := read_slice_bytes formed pRead 18 18 (by decide) (by omega)
-    rw [show (pk.drop 18).take 18 = pk.drop 18 from List.take_of_length_le (by simp; omega)] at r0
+  have rootRead : read m3 { publicKeyAt with offset := publicKeyAt.offset + 20 } 20 1 = .ok (pk.drop 20) := by
+    have r0 := read_slice_bytes formed pRead 20 20 (by decide) (by omega)
+    rw [show (pk.drop 20).take 20 = pk.drop 20 from List.take_of_length_le (by simp; omega)] at r0
     exact readsKept pkOld r0
-  have mRead3 : read m3 messageAt 36 1 = .ok mBytes := by
-    rw [← m36]; exact readsKept mOld mRead
-  have digestOld : ∀ {r : Reference}, r.allocation < memory.nextIdentity → ∀ n, Apart r n (digestAt, 1 * 132) :=
+  have mRead3 : read m3 messageAt 40 1 = .ok mBytes := by
+    rw [← m40]; exact readsKept mOld mRead
+  have digestOld : ∀ {r : Reference}, r.allocation < memory.nextIdentity → ∀ n, Apart r n (digestAt, 1 * 120) :=
     fun old _ => Or.inl (Nat.ne_of_lt (Nat.lt_of_lt_of_le old digestNew))
-  have sRSource : Source m3 sR signatureAt 18 (sig.take 18) digestAt 132 :=
+  have sRSource : Source m3 sR signatureAt 20 (sig.take 20) digestAt 120 :=
     ⟨frame3.caller_valid formed (SpanView.slice_valid _ _ _ _ _ sRCut), by rw [sRW, sWidth],
-      by rw [sRWr, sReadOnly], sRAt, sRLen, sRRead, digestOld sOld 18⟩
-  have pSource : Source m3 p publicKeyAt 18 (pk.take 18) digestAt 132 :=
+      by rw [sRWr, sReadOnly], sRAt, sRLen, sRRead, digestOld sOld 20⟩
+  have pSource : Source m3 p publicKeyAt 20 (pk.take 20) digestAt 120 :=
     ⟨frame3.caller_valid formed pValidM, by rw [pW, pWidth], by rw [pWr, pReadOnly], pAt, pLen, pRead18,
-      digestOld pkOld 18⟩
-  have rootSource : Source m3 root { publicKeyAt with offset := publicKeyAt.offset + 18 } 18 (pk.drop 18) digestAt 132 :=
+      digestOld pkOld 20⟩
+  have rootSource : Source m3 root { publicKeyAt with offset := publicKeyAt.offset + 20 } 20 (pk.drop 20) digestAt 120 :=
     ⟨frame3.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut), by rw [rootW, pWidth],
       by rw [rootWr, pReadOnly], rootAt, rootLen, rootRead,
-      digestOld (r := { publicKeyAt with offset := publicKeyAt.offset + 18 }) pkOld 18⟩
-  have mSource : Source m3 message messageAt 36 mBytes digestAt 132 :=
-    ⟨frame3.caller_valid formed mValid, mWidth, mReadOnly, mAddress, m36, mRead3, digestOld mOld 36⟩
-  have digestAcc3 : access m3 digestAt 132 1 true = .ok () := by
+      digestOld (r := { publicKeyAt with offset := publicKeyAt.offset + 20 }) pkOld 20⟩
+  have mSource : Source m3 message messageAt 40 mBytes digestAt 120 :=
+    ⟨frame3.caller_valid formed mValid, mWidth, mReadOnly, mAddress, m40, mRead3, digestOld mOld 40⟩
+  have digestAcc3 : access m3 digestAt 120 1 true = .ok () := by
     rw [below3.access digestAt (Nat.lt_trans live1 (by rw [← fresh2]; exact live2)), below2.access digestAt live1]
     exact digestRoom
-  have digestValid3 : SpanView.validate ⟨.address digestAt, 132, 1, true⟩ m3 = .ok () :=
+  have digestValid3 : SpanView.validate ⟨.address digestAt, 120, 1, true⟩ m3 = .ok () :=
     SpanView.validate_of_access formed3 (by simpa using digestAcc3) (by decide) (by decide)
-  cil_loop_advance [initTrue, pk36, m36, s5646, pCutE, pStore, allocated1, digestValid, digestStore, allocated2,
+  cil_loop_advance [initTrue, pk40, m40, s6772, pCutE, pStore, allocated1, digestValid, digestStore, allocated2,
     hashValid, hashStore, allocated3, indicesValid, indicesStore, frame3.caller_slice formed sRCut,
     frame3.caller_slice formed rootCut, frame3.caller_valid formed pValid, frame3.caller_valid formed sValid,
     frame3.caller_valid formed mValid, digestValid3, pWidth, sWidth, mWidth, pReadOnly, sReadOnly, mReadOnly]
@@ -897,8 +897,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     all_goals (obtain ⟨-, rfl⟩ := slot
                exact Nat.ne_of_lt (Nat.lt_of_lt_of_le (homeBounds _ (by simp)).2 young))
   refine CIL.Safety.loop_terminates_call wdHolds
-    (⟨⟨.address digestAt, 132, 1, true⟩, digestAt, sR, signatureAt, sig.take 18, p, publicKeyAt, pk.take 18, root,
-      { publicKeyAt with offset := publicKeyAt.offset + 18 }, pk.drop 18, message, messageAt, mBytes⟩ : DigestInputCall)
+    (⟨⟨.address digestAt, 120, 1, true⟩, digestAt, sR, signatureAt, sig.take 20, p, publicKeyAt, pk.take 20, root,
+      { publicKeyAt with offset := publicKeyAt.offset + 20 }, pk.drop 20, message, messageAt, mBytes⟩ : DigestInputCall)
     (by cil_lookup [verifyPrefixFrame]) verifyWriteDigestSite.call
     (by cil_checked_step_normalized [CIL.truth, verifyPrefixFrame, digestValid3,
       frame3.caller_valid formed (SpanView.slice_valid _ _ _ _ _ sRCut), frame3.caller_valid formed pValidM,
@@ -913,7 +913,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   clear callW
   dsimp only [writeDigestInputContract] at writtenW confinedW ⊢
   have formedW := invoke_preserves_wellFormed _ _ _ _ _ _ _ frame3.wellFormed invokedW
-  have frameW := frame3.after_owned confinedW formedW (fresh := [(digestAt, 1 * 132)])
+  have frameW := frame3.after_owned confinedW formedW (fresh := [(digestAt, 1 * 120)])
     (fun entry member => ⟨entry, List.mem_append_left _ member, by simp [Within]⟩)
     (fun entry member => by simp only [List.mem_singleton] at member; subst member; exact digestNew)
     (fun index kind home slot entry member => by
@@ -925,35 +925,35 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   have hashOld3 : hashAt.allocation < m3.nextIdentity := Nat.lt_trans live2 (by rw [← fresh3]; exact live3)
   have hashAcc3 : access m3 hashAt 32 1 true = .ok () := by
     rw [below3.access hashAt live2]; exact hashRoom
-  have indicesAcc3 : access m3 indicesAt 64 1 true = .ok () := indicesRoom
+  have indicesAcc3 : access m3 indicesAt 68 1 true = .ok () := indicesRoom
   have keptW : ∀ {r : Reference} {n : Nat}, r.allocation ≠ digestAt.allocation → r.allocation < m3.nextIdentity →
       access m3 r n 1 true = .ok () → access mW r n 1 true = .ok () := fun _ old acc =>
     (confinedW.access_write _ old _ 1).trans acc
   have hashAccW : access mW hashAt 32 1 true = .ok () :=
     (confinedW.access_write hashAt hashOld3 32 1).trans hashAcc3
-  have indicesAccW : access mW indicesAt 64 1 true = .ok () :=
-    (confinedW.access_write indicesAt (formed3.access_bound indicesAcc3) 64 1).trans indicesAcc3
-  have digestAccW : access mW digestAt 132 1 true = .ok () :=
-    (confinedW.access_write digestAt (formed3.access_bound digestAcc3) 132 1).trans digestAcc3
-  have inputLength : (digestInputBytes (sig.take 18) (pk.take 18) (pk.drop 18) mBytes).length = 132 := by
+  have indicesAccW : access mW indicesAt 68 1 true = .ok () :=
+    (confinedW.access_write indicesAt (formed3.access_bound indicesAcc3) 68 1).trans indicesAcc3
+  have digestAccW : access mW digestAt 120 1 true = .ok () :=
+    (confinedW.access_write digestAt (formed3.access_bound digestAcc3) 120 1).trans digestAcc3
+  have inputLength : (digestInputBytes (sig.take 20) (pk.take 20) (pk.drop 20) mBytes).length = 120 := by
     obtain ⟨_, _, _, _, _, _, _, contextRead, _⟩ := context_holds () memory ⟨formed, world⟩
-    have context : contextBytes.length = 40 := read_length contextRead
+    have context : contextBytes.length = 18 := read_length contextRead
     simp only [digestInputBytes, List.length_append, List.length_take, List.length_drop, context, List.length_cons,
-      List.length_nil, sigLength, pkLength, mLength, s5646, pk36, m36] <;> omega
-  have inputRead : read mW digestAt 132 1 = .ok (digestInputBytes (sig.take 18) (pk.take 18) (pk.drop 18) mBytes) := by
+      List.length_nil, sigLength, pkLength, mLength, s6772, pk40, m40] <;> omega
+  have inputRead : read mW digestAt 120 1 = .ok (digestInputBytes (sig.take 20) (pk.take 20) (pk.drop 20) mBytes) := by
     have r := writtenW.read formedW (by decide) (by rw [inputLength]; simpa using digestAccW)
     rw [inputLength] at r
     simpa [elementBytes_one] using r
-  have digestROValid : SpanView.validate ⟨.address digestAt, 132, 1, false⟩ mW = .ok () :=
+  have digestROValid : SpanView.validate ⟨.address digestAt, 120, 1, false⟩ mW = .ok () :=
     SpanView.validate_of_access formedW (by simpa using read_access inputRead) (by decide) (by decide)
-  have digestValidW : SpanView.validate ⟨.address digestAt, 132, 1, true⟩ mW = .ok () :=
+  have digestValidW : SpanView.validate ⟨.address digestAt, 120, 1, true⟩ mW = .ok () :=
     SpanView.validate_of_access formedW (by simpa using digestAccW) (by decide) (by decide)
   have hashValidW : SpanView.validate ⟨.address hashAt, 32, 1, true⟩ mW = .ok () :=
     SpanView.validate_of_access formedW (by simpa using hashAccW) (by decide) (by decide)
   have readOnlyW : modelStep (some (.memory .spanReadOnly)) verifyBody 49
       (verifyPrefixFrame memory publicKey message signature p digestAt hashAt indicesAt home4 home7 home8 home9 home10)
-      [.bufferSpan ⟨.address digestAt, 132, 1, true⟩] mW =
-      .ok (.next 50 [.bufferSpan ⟨.address digestAt, 132, 1, false⟩]
+      [.bufferSpan ⟨.address digestAt, 120, 1, true⟩] mW =
+      .ok (.next 50 [.bufferSpan ⟨.address digestAt, 120, 1, false⟩]
         (verifyPrefixFrame memory publicKey message signature p digestAt hashAt indicesAt home4 home7 home8 home9 home10)
         mW) := by
     rw [modelStep_memory]
@@ -963,8 +963,8 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   simp only [verifyPrefixFrame] at readOnlyW
   cil_loop_advance [readOnlyW, hashValidW, digestValidW]
   refine CIL.Safety.loop_terminates_call keccakHolds
-    (⟨⟨.address digestAt, 132, 1, false⟩, ⟨.address hashAt, 32, 1, true⟩, digestAt, hashAt,
-      digestInputBytes (sig.take 18) (pk.take 18) (pk.drop 18) mBytes⟩ : Nethermind.PQ.Hashing.Keccak256Call)
+    (⟨⟨.address digestAt, 120, 1, false⟩, ⟨.address hashAt, 32, 1, true⟩, digestAt, hashAt,
+      digestInputBytes (sig.take 20) (pk.take 20) (pk.drop 20) mBytes⟩ : Nethermind.PQ.Hashing.Keccak256Call)
     (by cil_lookup [verifyPrefixFrame]) verifyKeccakSite.call
     (by cil_checked_step_normalized [CIL.truth, digestROValid, hashValidW]) (by rfl) ?_ ?_
   · exact ⟨formedW, digestROValid, rfl, rfl, rfl, inputLength.symm, by rw [inputLength]; exact inputRead, hashValidW,
@@ -985,11 +985,11 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (fun index kind home slot entry member => by
       simp only [List.mem_singleton] at member; subst member
       exact homeApart hashAt (by rw [digestYoung]; exact Nat.le_of_lt hashAfter) index kind home slot)
-  generalize hashDef : keccakBytes (digestInputBytes (sig.take 18) (pk.take 18) (pk.drop 18) mBytes) = hash at hashedK
+  generalize hashDef : keccakBytes (digestInputBytes (sig.take 20) (pk.take 20) (pk.drop 20) mBytes) = hash at hashedK
   have hashLength : hash.length = 32 := hashDef ▸ keccak_length _
-  have indicesAccK : access mK indicesAt 64 1 true = .ok () :=
-    (confinedK.access_write indicesAt (formedW.access_bound indicesAccW) 64 1).trans indicesAccW
-  have indicesValidK : SpanView.validate ⟨.address indicesAt, 16, 4, true⟩ mK = .ok () :=
+  have indicesAccK : access mK indicesAt 68 1 true = .ok () :=
+    (confinedK.access_write indicesAt (formedW.access_bound indicesAccW) 68 1).trans indicesAccW
+  have indicesValidK : SpanView.validate ⟨.address indicesAt, 17, 4, true⟩ mK = .ok () :=
     SpanView.validate_of_access formedK (by simpa using indicesAccK) (by decide) (by decide)
   have hashValidK : SpanView.validate ⟨.address hashAt, 32, 1, true⟩ mK = .ok () :=
     SpanView.validate_of_access formedK (by simpa using read_access hashedK) (by decide) (by decide)
@@ -1008,7 +1008,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   simp only [verifyPrefixFrame] at readOnlyK
   cil_loop_advance [hashValidK, hashROValidK, indicesValidK, readOnlyK]
   refine CIL.Safety.loop_terminates_call splitHolds
-    ((⟨.address hashAt, 32, 1, false⟩, ⟨.address indicesAt, 16, 4, true⟩, indicesAt, hash) :
+    ((⟨.address hashAt, 32, 1, false⟩, ⟨.address indicesAt, 17, 4, true⟩, indicesAt, hash) :
       SpanView × SpanView × Reference × List (BitVec 8))
     (by cil_lookup [verifyPrefixFrame]) verifySplitSite.call
     (by cil_checked_step_normalized [CIL.truth, hashROValidK, indicesValidK]) (by rfl) ?_ ?_
@@ -1028,7 +1028,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   subst indexEq
   have formedS := invoke_preserves_wellFormed _ _ _ _ _ _ _ formedK invokedS
   have indicesYoung : memory.nextIdentity ≤ indicesAt.allocation := Nat.le_trans hashYoung (Nat.le_of_lt indicesAfter)
-  have frameS := frameK.after_owned confinedS formedS (fresh := [(indicesAt, 4 * 16)])
+  have frameS := frameK.after_owned confinedS formedS (fresh := [(indicesAt, 4 * 17)])
     (fun entry member => ⟨entry, List.mem_append_left _ member, by simp [Within]⟩)
     (fun entry member => by simp only [List.mem_singleton] at member; subst member; exact indicesYoung)
     (fun index kind home slot entry member => by
@@ -1042,28 +1042,28 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   obtain ⟨bufferAt, m4, allocated4, formed4, fresh4, offset4, below4, live4, bufferRoom⟩ :=
     allocate_stack (frame := verifyPrefixFrame memory publicKey message signature p digestAt hashAt indicesAt home4 home7
         home8 home9 home10)
-      (size := 688) frameI.wellFormed (by decide) (by decide)
+      (size := 842) frameI.wellFormed (by decide) (by decide)
       (by simp only [verifyPrefixFrame, limitI]; omega) (by rw [limitI]; exact stackMax)
-  have bufferValid : SpanView.validate ⟨.address bufferAt, 688, 1, true⟩ m4 = .ok () :=
+  have bufferValid : SpanView.validate ⟨.address bufferAt, 842, 1, true⟩ m4 = .ok () :=
     SpanView.validate_of_access formed4 (by simpa using bufferRoom) (by decide) (by decide)
-  have bufferStore := storeLocal_span m4 (some ⟨.null, 0, 1, true⟩) ⟨.address bufferAt, 688, 1, true⟩ 1 true
+  have bufferStore := storeLocal_span m4 (some ⟨.null, 0, 1, true⟩) ⟨.address bufferAt, 842, 1, true⟩ 1 true
     bufferValid rfl rfl
   obtain ⟨nodeAt, m5, allocated5, formed5, fresh5, offset5, below5, live5, nodeRoom⟩ :=
     allocate_stack (frame := { verifyPrefixFrame memory publicKey message signature p digestAt hashAt indicesAt home4
         home7 home8 home9 home10 with
         locals := (verifyPrefixFrame memory publicKey message signature p digestAt hashAt indicesAt home4 home7 home8 home9
-          home10).locals.set 5 (.span 1 true (some ⟨.address bufferAt, 688, 1, true⟩)),
+          home10).locals.set 5 (.span 1 true (some ⟨.address bufferAt, 842, 1, true⟩)),
         owned := bufferAt.allocation :: (verifyPrefixFrame memory publicKey message signature p digestAt hashAt indicesAt
           home4 home7 home8 home9 home10).owned,
         stackBytes := (verifyPrefixFrame memory publicKey message signature p digestAt hashAt indicesAt home4 home7 home8
-          home9 home10).stackBytes + stackReservation 688 })
-      (size := 18) formed4 (by decide) (by decide)
+          home9 home10).stackBytes + stackReservation 842 })
+      (size := 20) formed4 (by decide) (by decide)
       (by simp only [verifyPrefixFrame, allocateStack_stackLimit allocated4, limitI]; omega)
       (by rw [allocateStack_stackLimit allocated4, limitI]; exact stackMax)
   simp only [verifyPrefixFrame, List.set] at allocated4 allocated5
-  have nodeValid : SpanView.validate ⟨.address nodeAt, 18, 1, true⟩ m5 = .ok () :=
+  have nodeValid : SpanView.validate ⟨.address nodeAt, 20, 1, true⟩ m5 = .ok () :=
     SpanView.validate_of_access formed5 (by simpa using nodeRoom) (by decide) (by decide)
-  have nodeStore := storeLocal_span m5 (some ⟨.null, 0, 1, true⟩) ⟨.address nodeAt, 18, 1, true⟩ 1 true
+  have nodeStore := storeLocal_span m5 (some ⟨.null, 0, 1, true⟩) ⟨.address nodeAt, 20, 1, true⟩ 1 true
     nodeValid rfl rfl
   have frame4 := frameI.after_confined (called := [])
     (Confined.ofMemoryBelow below4 (Nat.le_refl _) (by rw [← fresh4]; exact Nat.le_of_lt live4)) formed4 (by simp)
@@ -1071,24 +1071,24 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   have frame5 := frame4.after_confined (called := [])
     (Confined.ofMemoryBelow below5 (Nat.le_refl _) (by rw [← fresh5]; exact Nat.le_of_lt live5)) formed5 (by simp)
     (by simp)
-  have indicesAccS : access mS indicesAt 64 1 true = .ok () :=
-    (confinedS.access_write indicesAt (formedK.access_bound indicesAccK) 64 1).trans indicesAccK
+  have indicesAccS : access mS indicesAt 68 1 true = .ok () :=
+    (confinedS.access_write indicesAt (formedK.access_bound indicesAccK) 68 1).trans indicesAccK
   have indicesAccI := storeLocal_bytes_access storing4 indicesAccS
   have bufferAfter : indicesAt.allocation < bufferAt.allocation := by
     rw [fresh4]; exact frameI.wellFormed.access_bound indicesAccI
   have nodeAfter : bufferAt.allocation < nodeAt.allocation := by rw [fresh5]; exact live4
   have bufferYoung : memory.nextIdentity ≤ bufferAt.allocation := Nat.le_trans indicesYoung (Nat.le_of_lt bufferAfter)
   have nodeYoung : memory.nextIdentity ≤ nodeAt.allocation := Nat.le_trans bufferYoung (Nat.le_of_lt nodeAfter)
-  have bufferAcc5 : access m5 bufferAt 688 1 true = .ok () := by rw [below5.access bufferAt live4]; exact bufferRoom
-  have bufferValid5 : SpanView.validate ⟨.address bufferAt, 688, 1, true⟩ m5 = .ok () :=
+  have bufferAcc5 : access m5 bufferAt 842 1 true = .ok () := by rw [below5.access bufferAt live4]; exact bufferRoom
+  have bufferValid5 : SpanView.validate ⟨.address bufferAt, 842, 1, true⟩ m5 = .ok () :=
     SpanView.validate_of_access formed5 (by simpa using bufferAcc5) (by decide) (by decide)
   -- `p.CopyTo(buffer)`
-  have pRead5 : read m5 publicKeyAt 18 1 = .ok (pk.take 18) := by
-    have r0 := read_slice_bytes formed pRead 0 18 (by decide) (by omega)
+  have pRead5 : read m5 publicKeyAt 20 1 = .ok (pk.take 20) := by
+    have r0 := read_slice_bytes formed pRead 0 20 (by decide) (by omega)
     simpa using frame5.confined.read_apart formed r0 (fun _ member => by simp at member)
-  obtain ⟨mC, wC⟩ := write_succeeds (show access m5 bufferAt (pk.take 18).length 1 true = .ok () by
-    rw [show (pk.take 18).length = 18 by simp; omega]
-    exact access_slice_zero formed5 bufferAcc5 18 (by decide) (by decide))
+  obtain ⟨mC, wC⟩ := write_succeeds (show access m5 bufferAt (pk.take 20).length 1 true = .ok () by
+    rw [show (pk.take 20).length = 20 by simp; omega]
+    exact access_slice_zero formed5 bufferAcc5 20 (by decide) (by decide))
   have pValid5 := frame5.caller_valid formed pValidM
   have copyP := copy_step (body := verifyBody) (pc := 71)
     (frame := verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
@@ -1106,14 +1106,14 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     rw [digestYoung]; exact Nat.le_of_lt (Nat.lt_trans hashAfter indicesAfter)
   have bufferE : entered.nextIdentity ≤ bufferAt.allocation := Nat.le_trans indicesE (Nat.le_of_lt bufferAfter)
   have nodeE : entered.nextIdentity ≤ nodeAt.allocation := Nat.le_trans bufferE (Nat.le_of_lt nodeAfter)
-  have frameC := frame5.write_owned wC (owner := bufferAt) (size := 688)
+  have frameC := frame5.write_owned wC (owner := bufferAt) (size := 842)
     ⟨rfl, Nat.le_refl _, by dsimp only; simp; omega⟩ bufferYoung
     (fun index kind home slot => (homeApart bufferAt bufferE index kind home slot))
-  have prefixC : read mC bufferAt 18 1 = .ok (pk.take 18) := by
+  have prefixC : read mC bufferAt 20 1 = .ok (pk.take 20) := by
     have r := write_readback _ _ _ _ _ wC
-    rwa [show (pk.take 18).length = 18 by simp; omega] at r
+    rwa [show (pk.take 20).length = 20 by simp; omega] at r
   have indicesOldI : indicesAt.allocation < mI.nextIdentity := frameI.wellFormed.access_bound indicesAccI
-  have indicesC : Contents mC indicesAt 4 (forsIndices hash 16) := fun index x found => by
+  have indicesC : Contents mC indicesAt 4 (forsIndices hash 17) := fun index x found => by
     have r1 := storeLocal_bytes_read (r := indicesAt.element 4 index) storing4
       (by simpa [Reference.element] using homeNe indicesAt indicesE home4 (by simp)) (indicesContents index x found)
     have r2 : read m4 (indicesAt.element 4 index) 4 1 = .ok (numberBytes x.toNat 4) := by
@@ -1124,11 +1124,11 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       rw [below5.read _ (by simpa [Reference.element] using old5)]
       exact r2
     exact write_preserves_disjoint_read wC r3 (Or.inl (by simpa [Reference.element] using Nat.ne_of_lt bufferAfter))
-  have nodeAccC : access mC nodeAt 18 1 true = .ok () := write_preserves_access wC nodeRoom
-  have bufferAccC : access mC bufferAt 688 1 true = .ok () := write_preserves_access wC bufferAcc5
-  have indicesAccC : access mC indicesAt 64 1 true = .ok () := by
-    have a4 : access m4 indicesAt 64 1 true = .ok () := by rw [below4.access indicesAt indicesOldI]; exact indicesAccI
-    have a5 : access m5 indicesAt 64 1 true = .ok () := by
+  have nodeAccC : access mC nodeAt 20 1 true = .ok () := write_preserves_access wC nodeRoom
+  have bufferAccC : access mC bufferAt 842 1 true = .ok () := write_preserves_access wC bufferAcc5
+  have indicesAccC : access mC indicesAt 68 1 true = .ok () := by
+    have a4 : access m4 indicesAt 68 1 true = .ok () := by rw [below4.access indicesAt indicesOldI]; exact indicesAccI
+    have a5 : access m5 indicesAt 68 1 true = .ok () := by
       rw [below5.access indicesAt (Nat.lt_of_lt_of_le indicesOldI (by rw [← fresh4]; exact Nat.le_of_lt live4))]
       exact a4
     exact write_preserves_access wC a5
@@ -1187,37 +1187,37 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   have bufferAccL := carryAccess bufferOldC bufferAccC
   have nodeAccL := carryAccess nodeOldC nodeAccC
   have prefixL := carryRead bufferE bufferOldC prefixC
-  have indicesL : Contents mL8 indicesAt 4 (forsIndices hash 16) := fun index x found =>
+  have indicesL : Contents mL8 indicesAt 4 (forsIndices hash 17) := fun index x found =>
     carryRead (r := indicesAt.element 4 index) (by simpa [Reference.element] using indicesE)
       (by simpa [Reference.element] using indicesOldC) (indicesC index x found)
   have indicesAccL := carryAccess indicesOldC indicesAccC
   have limitL : mL8.stackLimit = memory.stackLimit := by
     rw [storeLocal_stackLimit storing8, invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedL,
       storeLocal_stackLimit storing7, invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedT, limitC]
-  have bufferValidL : SpanView.validate ⟨.address bufferAt, 688, 1, true⟩ mL8 = .ok () :=
+  have bufferValidL : SpanView.validate ⟨.address bufferAt, 842, 1, true⟩ mL8 = .ok () :=
     SpanView.validate_of_access frameL8.wellFormed (by simpa using bufferAccL) (by decide) (by decide)
-  have nodeValidL : SpanView.validate ⟨.address nodeAt, 18, 1, true⟩ mL8 = .ok () :=
+  have nodeValidL : SpanView.validate ⟨.address nodeAt, 20, 1, true⟩ mL8 = .ok () :=
     SpanView.validate_of_access frameL8.wellFormed (by simpa using nodeAccL) (by decide) (by decide)
-  have indicesValidL : SpanView.validate ⟨.address indicesAt, 16, 4, true⟩ mL8 = .ok () :=
+  have indicesValidL : SpanView.validate ⟨.address indicesAt, 17, 4, true⟩ mL8 = .ok () :=
     SpanView.validate_of_access frameL8.wellFormed (by simpa using indicesAccL) (by decide) (by decide)
-  have indicesROValidL : SpanView.validate ⟨.address indicesAt, 16, 4, false⟩ mL8 = .ok () :=
+  have indicesROValidL : SpanView.validate ⟨.address indicesAt, 17, 4, false⟩ mL8 = .ok () :=
     SpanView.validate_of_access frameL8.wellFormed (by simpa using indicesAccL) (by decide) (by decide)
   obtain ⟨opening, openingCut, openingLen, openingW, openingWr⟩ :=
-    SpanView.slice_succeeds signature memory 18 3168 sValid (by omega)
-  have openingAt : opening.reference = .address { signatureAt with offset := signatureAt.offset + 18 } := by
+    SpanView.slice_succeeds signature memory 20 3740 sValid (by omega)
+  have openingAt : opening.reference = .address { signatureAt with offset := signatureAt.offset + 20 } := by
     rw [SpanView.slice_reference _ _ _ _ _ signatureAt sAddress openingCut]; simp [sWidth]
   have openingValidL := frameL8.caller_valid formed (SpanView.slice_valid _ _ _ _ _ openingCut)
-  have openingRead : read mL8 { signatureAt with offset := signatureAt.offset + 18 } 3168 1 =
-      .ok ((sig.drop 18).take 3168) := by
-    have r0 := read_slice_bytes formed sRead 18 3168 (by decide) (by omega)
+  have openingRead : read mL8 { signatureAt with offset := signatureAt.offset + 20 } 3740 1 =
+      .ok ((sig.drop 20).take 3740) := by
+    have r0 := read_slice_bytes formed sRead 20 3740 (by decide) (by omega)
     exact frameL8.confined.read_apart formed r0 (fun _ member => by simp at member)
   have readOnlyI : modelStep (some (.memory .spanReadOnly)) verifyBody 84
       (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
         home9 home10 ⟨.null, 0, 1, false⟩)
-      [.bufferSpan ⟨.address indicesAt, 16, 4, true⟩, .scalar (.i32 (positionLeaf (leafIndex hash) 0)),
-        .scalar (.i64 (positionTree (leafIndex hash) 0)), .bufferSpan ⟨.address bufferAt, 688, 1, true⟩] mL8 =
-      .ok (.next 85 [.bufferSpan ⟨.address indicesAt, 16, 4, false⟩, .scalar (.i32 (positionLeaf (leafIndex hash) 0)),
-        .scalar (.i64 (positionTree (leafIndex hash) 0)), .bufferSpan ⟨.address bufferAt, 688, 1, true⟩]
+      [.bufferSpan ⟨.address indicesAt, 17, 4, true⟩, .scalar (.i32 (positionLeaf (leafIndex hash) 0)),
+        .scalar (.i64 (positionTree (leafIndex hash) 0)), .bufferSpan ⟨.address bufferAt, 842, 1, true⟩] mL8 =
+      .ok (.next 85 [.bufferSpan ⟨.address indicesAt, 17, 4, false⟩, .scalar (.i32 (positionLeaf (leafIndex hash) 0)),
+        .scalar (.i64 (positionTree (leafIndex hash) 0)), .bufferSpan ⟨.address bufferAt, 842, 1, true⟩]
         (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
           home9 home10 ⟨.null, 0, 1, false⟩) mL8) := by
     rw [modelStep_memory]
@@ -1227,13 +1227,13 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   simp only [verifyFrame] at readOnlyI
   cil_loop_advance [storing8, readOnlyI, frameL8.caller_slice formed openingCut, frameL8.caller_valid formed sValid,
     sWidth, sReadOnly, bufferValidL, nodeValidL, indicesROValidL, frameL8.load 7, frameL8.load 8,
-    show 18 ≤ signature.length by omega, show 3168 ≤ signature.length - 18 by omega]
-  have bufferRoomL : access mL8 (bufferAt.element 1 18) 310 1 true = .ok () := by
-    simpa [Reference.element] using access_slice frameL8.wellFormed bufferAccL 18 310 (by decide) (by decide)
+    show 20 ≤ signature.length by omega, show 3740 ≤ signature.length - 20 by omega]
+  have bufferRoomL : access mL8 (bufferAt.element 1 20) 362 1 true = .ok () := by
+    simpa [Reference.element] using access_slice frameL8.wellFormed bufferAccL 20 362 (by decide) (by decide)
   refine CIL.Safety.loop_terminates_call forsHolds
-    (⟨⟨.address bufferAt, 688, 1, true⟩, bufferAt, positionTree (leafIndex hash) 0, positionLeaf (leafIndex hash) 0,
-      ⟨.address indicesAt, 16, 4, false⟩, opening, { signatureAt with offset := signatureAt.offset + 18 },
-      ⟨.address nodeAt, 18, 1, true⟩, nodeAt, pk.take 18, forsIndices hash 16, (sig.drop 18).take 3168⟩ : ForsCall)
+    (⟨⟨.address bufferAt, 842, 1, true⟩, bufferAt, positionTree (leafIndex hash) 0, positionLeaf (leafIndex hash) 0,
+      ⟨.address indicesAt, 17, 4, false⟩, opening, { signatureAt with offset := signatureAt.offset + 20 },
+      ⟨.address nodeAt, 20, 1, true⟩, nodeAt, pk.take 20, forsIndices hash 17, (sig.drop 20).take 3740⟩ : ForsCall)
     (by cil_lookup [verifyFrame]) verifyForsSite.call
     (by cil_checked_step_normalized [CIL.truth, bufferValidL, indicesROValidL, openingValidL, nodeValidL, openingW,
       openingWr, sWidth, sReadOnly])
@@ -1257,12 +1257,12 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   clear callF
   dsimp only [forsContract] at forsF confinedF ⊢
   have formedF := invoke_preserves_wellFormed _ _ _ _ _ _ _ frameL8.wellFormed invokedF
-  have frameF := frameL8.after_owned confinedF formedF (fresh := [(bufferAt, 688), (nodeAt, 18)])
+  have frameF := frameL8.after_owned confinedF formedF (fresh := [(bufferAt, 842), (nodeAt, 20)])
     (fun entry member => by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
       rcases member with rfl | rfl
-      · exact ⟨(bufferAt, 688), by simp, by simp [Within, Reference.element] <;> omega⟩
-      · exact ⟨(nodeAt, 18), by simp, by simp [Within]⟩)
+      · exact ⟨(bufferAt, 842), by simp, by simp [Within, Reference.element] <;> omega⟩
+      · exact ⟨(nodeAt, 20), by simp, by simp [Within]⟩)
     (fun entry member => by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
       rcases member with rfl | rfl
@@ -1275,11 +1275,11 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       · exact homeApart nodeAt nodeE index kind home slot)
   have bufferOldL := frameL8.wellFormed.access_bound bufferAccL
   have nodeOldL := frameL8.wellFormed.access_bound nodeAccL
-  have bufferAccF : access mF bufferAt 688 1 true = .ok () :=
-    (confinedF.access_write bufferAt bufferOldL 688 1).trans bufferAccL
-  have nodeAccF : access mF nodeAt 18 1 true = .ok () :=
-    (confinedF.access_write nodeAt nodeOldL 18 1).trans nodeAccL
-  have prefixF : read mF bufferAt 18 1 = .ok (pk.take 18) :=
+  have bufferAccF : access mF bufferAt 842 1 true = .ok () :=
+    (confinedF.access_write bufferAt bufferOldL 842 1).trans bufferAccL
+  have nodeAccF : access mF nodeAt 20 1 true = .ok () :=
+    (confinedF.access_write nodeAt nodeOldL 20 1).trans nodeAccL
+  have prefixF : read mF bufferAt 20 1 = .ok (pk.take 20) :=
     confinedF.read_apart frameL8.wellFormed prefixL (fun entry member => by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
       rcases member with rfl | rfl
@@ -1303,7 +1303,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (fun s inv recurse => verify_layer_step rest found treeHolds leafHolds heightHolds offsetHolds wotsHolds climbHolds
       memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8 home9 home10
       publicKeyAt messageAt signatureAt pk mBytes sig hash formed pValid pWidth pReadOnly pAddress pRead sValid sWidth
-      sReadOnly sAddress sRead pkLength mLength sigLength pk36 m36 s5646 wotsStack stackMax hashDef nodeYoung bufferYoung
+      sReadOnly sAddress sRead pkLength mLength sigLength pk40 m40 s6772 wotsStack stackMax hashDef nodeYoung bufferYoung
       indicesYoung hashYoung digestNew (fun home member => (homeBounds home member).1) nodeAfter bufferNe nodeNe sOldN
       sOldB s inv recurse)
   · cil_loop_recurse outer (positionTree (leafIndex hash) 0, positionLeaf (leafIndex hash) 0, (0 : W32), (0 : W32),

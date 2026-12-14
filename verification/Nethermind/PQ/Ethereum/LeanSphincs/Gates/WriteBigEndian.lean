@@ -4,7 +4,7 @@ open CIL.Safety
 namespace LeanSphincsProof.WriteBigEndian
 
 bind_method writeBigEndian writeBigEndianBody :=
-  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core::WriteBigEndian(System.Span`1<System.Byte>,System.UInt64,System.Int32)"
+  "System.Void Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN20Core::WriteBigEndian(System.Span`1<System.Byte>,System.UInt64,System.Int32)"
 
 -- `WriteBigEndian` meets `writeBigEndianContract`.
 prove_write_big_endian correctness writeBigEndian writeBigEndianBody

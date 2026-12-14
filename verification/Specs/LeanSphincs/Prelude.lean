@@ -1,7 +1,7 @@
 /-!
 # What the vendored leanSPHINCS specification takes from Mathlib and its model
 
-`Keccak.lean`, `Shake.lean` and `Spec.lean` are ethereum/lean-sphincs's `formal/Scheme/` at 164608f, which builds
+`Keccak.lean`, `Shake.lean` and `Spec.lean` are ethereum/lean-sphincs's `formal/Scheme/` at b8baf1b, which builds
 on Mathlib and VCVio (Lean 4.36). This project builds on LeanCIL's Lean 4.35 without either, so this module supplies
 the three things the vendored files use from them, each defined as upstream defines it:
 

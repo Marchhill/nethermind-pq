@@ -39,7 +39,7 @@ env:
   DOTNET_NOLOGO: true
   ELAN_VERSION: v4.2.4
   ELAN_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
-  LEAN_SPHINCS_COMMIT: 164608fbb6652e77625b1d024ab85a8c738d808e
+  LEAN_SPHINCS_COMMIT: b8baf1bfaf5037632236cad4cb3479dfc36985fb
   # The SDK that builds the Nethermind.PQ.dll whose SHA-256 gates.json and the Keccak256 contract pin; another SDK
   # can compile a different assembly.
   PROOF_SDK: 11.0.100

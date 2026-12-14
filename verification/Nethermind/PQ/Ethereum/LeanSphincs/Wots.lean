@@ -4,7 +4,7 @@ import Nethermind.PQ.Ethereum.LeanSphincs.Hashing
 # `WotsPublicKey`, given `Keccak256`
 
 `prove_wots` proves `WotsPublicKey`, which hashes the message to its digits through `Keccak256` and `Digits`, climbs
-each of the 36 WOTS chains from the signature through `Th`, and hashes the chain ends through `Th`, for every gate
+each of the 40 WOTS chains from the signature through `Th`, and hashes the chain ends through `Th`, for every gate
 whose extraction links it.
 -/
 
@@ -17,31 +17,31 @@ namespace LeanSphincsProof
 def wotsFrame (memory : Memory) (buffer message signature : SpanView) (hashAt digitsAt endsAt home4 home6 : Reference)
     (tmp value : SpanView) : Frame :=
   { activation := memory.nextIdentity,
-    locals := [.span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address digitsAt, 36, 4, true⟩),
-      .span 1 true (some ⟨.address endsAt, 648, 1, true⟩), .span 1 false (some tmp), .bytes .word32 home4,
+    locals := [.span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address digitsAt, 40, 4, true⟩),
+      .span 1 true (some ⟨.address endsAt, 800, 1, true⟩), .span 1 false (some tmp), .bytes .word32 home4,
       .span 1 true (some value), .bytes .word32 home6, .span 1 true (some buffer), .span 1 false (some message),
       .span 1 false (some signature)],
     owned := [endsAt.allocation, digitsAt.allocation, hashAt.allocation, home4.allocation, home6.allocation],
-    stackBytes := 0 + stackReservation 32 + stackReservation 144 + stackReservation 648 }
+    stackBytes := 0 + stackReservation 32 + stackReservation 160 + stackReservation 800 }
 
 /-- The frame before the loops: the hash and digits buffers, the last signature slice and the span arguments. -/
 def wotsEntryFrame (memory : Memory) (buffer message signature : SpanView) (hashAt digitsAt home4 home6 : Reference)
     (tmp : SpanView) : Frame :=
   { activation := memory.nextIdentity,
-    locals := [.span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address digitsAt, 36, 4, true⟩),
+    locals := [.span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address digitsAt, 40, 4, true⟩),
       .span 1 true (some ⟨.null, 0, 1, true⟩), .span 1 false (some tmp), .bytes .word32 home4,
       .span 1 true (some ⟨.null, 0, 1, true⟩), .bytes .word32 home6, .span 1 true (some buffer),
       .span 1 false (some message), .span 1 false (some signature)],
     owned := [digitsAt.allocation, hashAt.allocation, home4.allocation, home6.allocation],
-    stackBytes := 0 + stackReservation 32 + stackReservation 144 }
+    stackBytes := 0 + stackReservation 32 + stackReservation 160 }
 
 /-- A state at a loop test of `WotsPublicKey`: `i`, the last signature slice, the chain value and `j`. -/
 abbrev WotsState (memory : Memory) (buffer message signature : SpanView) (base keyAt hashAt digitsAt endsAt home4 home6 : Reference) :=
-  FrameState [(base.element 1 18, 1 * 670), (keyAt, 1 * 18)] memory
+  FrameState [(base.element 1 20, 1 * 822), (keyAt, 1 * 20)] memory
     [.span 1 true, .span 4 true, .span 1 true, .span 1 false, .word32, .span 1 true, .word32, .span 1 true,
       .span 1 false, .span 1 false] (W32 × SpanView × SpanView × W32)
-    (fun s => [.span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address digitsAt, 36, 4, true⟩),
-      .span 1 true (some ⟨.address endsAt, 648, 1, true⟩), .span 1 false (some s.2.1), .bytes .word32 home4,
+    (fun s => [.span 1 true (some ⟨.address hashAt, 32, 1, true⟩), .span 4 true (some ⟨.address digitsAt, 40, 4, true⟩),
+      .span 1 true (some ⟨.address endsAt, 800, 1, true⟩), .span 1 false (some s.2.1), .bytes .word32 home4,
       .span 1 true (some s.2.2.1), .bytes .word32 home6, .span 1 true (some buffer), .span 1 false (some message),
       .span 1 false (some signature)])
     fun s => [none, none, none, none, some (.i32 s.1), none, some (.i32 s.2.2.2), none, none, none]
@@ -49,7 +49,7 @@ abbrev WotsState (memory : Memory) (buffer message signature : SpanView) (base k
 theorem wotsEnds_succ (P : List (BitVec 8)) (layer : W32) (tree : W64) (leaf : W32) (digits : List (BitVec 32))
     (signature : List (BitVec 8)) (n : Nat) :
     wotsEnds P layer tree leaf digits signature (n + 1) = wotsEnds P layer tree leaf digits signature n ++
-      chainEnd P layer tree leaf (BitVec.ofNat 32 n) (digits.getD n 0).toNat ((signature.drop (4 + 18 * n)).take 18) := by
+      chainEnd P layer tree leaf (BitVec.ofNat 32 n) (digits.getD n 0).toNat ((signature.drop (4 + 20 * n)).take 20) := by
   simp [wotsEnds, List.range_succ, List.map_append, List.flatten_append]
 
 /-- `prove_wots holds callee body th writeAddress digits thHolds waHolds digitsHolds keccak` proves `holds`, that
@@ -102,7 +102,7 @@ elab_rules : command
         $body at outerLoop.latch matching (· matches .blt _)
         with wotsFrame memory buffer message signature hashAt digitsAt endsAt home4 home6 state.values.2.1
             state.values.2.2.1,
-          [.scalar (.i32 36), .scalar (.i32 state.values.1)], state.memory))
+          [.scalar (.i32 40), .scalar (.i32 state.values.1)], state.memory))
     elabCommand (← `(
       bind_cutpoint innerHeader (memory : Memory) (buffer message signature : SpanView)
           (base keyAt hashAt digitsAt endsAt home4 home6 : Reference)
@@ -145,7 +145,7 @@ elab_rules : command
                 (.span 1 true (some ⟨.address hashAt, 32, 1, true⟩)),
               owned := hashAt.allocation :: (wotsEntry.frame memory buffer message signature home4 home6).owned,
               stackBytes := (wotsEntry.frame memory buffer message signature home4 home6).stackBytes + stackReservation 32 })
-            (size := 144) formed1 (by decide) (by decide)
+            (size := 160) formed1 (by decide) (by decide)
             (by simp only [wotsEntry.frame, allocateStack_stackLimit allocated1, frameSetup.stackLimit]; omega)
             (by rw [allocateStack_stackLimit allocated1, frameSetup.stackLimit]; exact stackMax)
         refine invoke_loop_satisfies (α := Empty) found ?_ enter.setup (fun e => e.elim) (fun _ => True) (fun _ => 0)
@@ -153,13 +153,13 @@ elab_rules : command
         · cil_checked_side [valid, mValid, sValid, kValid]
         have initTrue : ($body).declared.initLocals = true := by first | rfl | decide
         simp only [wotsEntry.frame, List.set] at allocated1 allocated2
-        have digitsValid : SpanView.validate ⟨.address digitsAt, 36, 4, true⟩ m2 = .ok () :=
+        have digitsValid : SpanView.validate ⟨.address digitsAt, 40, 4, true⟩ m2 = .ok () :=
           SpanView.validate_of_access formed2 (by simpa using digitsRoom) (by decide) (by decide)
-        have digitsStore := storeLocal_span m2 (some ⟨.null, 0, 4, true⟩) ⟨.address digitsAt, 36, 4, true⟩ 4 true
+        have digitsStore := storeLocal_span m2 (some ⟨.null, 0, 4, true⟩) ⟨.address digitsAt, 40, 4, true⟩ 4 true
           digitsValid rfl rfl
-        obtain ⟨s18, cut18, sv18, sw18, swr18, sa18, sl18⟩ := SpanView.slice_bytes_from valid address width writable 18
+        obtain ⟨s18, cut18, sv18, sw18, swr18, sa18, sl18⟩ := SpanView.slice_bytes_from valid address width writable 20
           (by omega)
-        have frame1 := (enter.frame [(base.element 1 18, 1 * 670)]).after_confined (called := [])
+        have frame1 := (enter.frame [(base.element 1 20, 1 * 822)]).after_confined (called := [])
           (Confined.ofMemoryBelow below1 (Nat.le_refl _) (by rw [← fresh1]; exact Nat.le_of_lt live1)) formed1 (by simp)
           (by simp)
         have frame2 := frame1.after_confined (called := [])
@@ -172,29 +172,29 @@ elab_rules : command
           simp only at address
           subst address
           exact formed.form_bound (SpanView.validate_reference_valid valid (by simp at long; omega))
-        have room2 : access m2 (base.element 1 18) 670 1 true = .ok () :=
-          (frame2.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
+        have room2 : access m2 (base.element 1 20) 822 1 true = .ok () :=
+          (frame2.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
         cil_loop_advance [initTrue, allocated1, hashValid, hashStore, allocated2, digitsValid, digitsStore, cut18S, bv2,
-          width, writable, show 18 ≤ buffer.length by omega]
-        cil_loop_call waHolds (s18, base.element 1 18, layer, tree, (7 : W32), leaf, (0 : W32), (0 : W32))
+          width, writable, show 20 ≤ buffer.length by omega]
+        cil_loop_call waHolds (s18, base.element 1 20, layer, tree, (7 : W32), leaf, (0 : W32), (0 : W32))
           at wotsAddressSite [sw18, swr18, sa18]
         case $waTag:ident =>
           refine ⟨frame2.wellFormed, frame2.caller_valid formed sv18, sw18, swr18, sa18, by omega, fun i bound => ?_⟩
           simpa [Reference.element, Nat.add_assoc] using access_slice frame2.wellFormed room2 i 1 (by omega) (by omega)
-        have roomC : access called (base.element 1 18) 670 1 true = .ok () :=
-          (calledFrame.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
-        obtain ⟨s40, cut40, sv40, sw40, swr40, sa40, sl40⟩ := SpanView.slice_bytes_from valid address width writable 40
+        have roomC : access called (base.element 1 20) 822 1 true = .ok () :=
+          (calledFrame.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
+        obtain ⟨s40, cut40, sv40, sw40, swr40, sa40, sl40⟩ := SpanView.slice_bytes_from valid address width writable 42
           (by omega)
-        have mReadC : read called messageAt 18 1 = .ok M :=
+        have mReadC : read called messageAt 20 1 = .ok M :=
           calledFrame.confined.read_apart formed mRead (fun entry member => by
             simp only [List.mem_singleton] at member; subst member
             exact apart_inside messageApart (by omega))
-        have mLen : M.length = 18 := read_length mRead
-        have acc40 : access called (base.element 1 40) M.length 1 true = .ok () := by
+        have mLen : M.length = 20 := read_length mRead
+        have acc40 : access called (base.element 1 42) M.length 1 true = .ok () := by
           rw [mLen]
-          simpa [Reference.element, Nat.add_assoc] using access_slice calledFrame.wellFormed roomC 22 18 (by omega) (by omega)
+          simpa [Reference.element, Nat.add_assoc] using access_slice calledFrame.wellFormed roomC 22 20 (by omega) (by omega)
         obtain ⟨mw1, ww1⟩ := write_succeeds acc40
-        have frameW1 := calledFrame.write ww1 ⟨(base.element 1 18, 1 * 670), by simp, by
+        have frameW1 := calledFrame.write ww1 ⟨(base.element 1 20, 1 * 822), by simp, by
           simp [Within, Reference.element, mLen] <;> omega⟩ (by simpa [Reference.element] using baseOld)
         have copy1 := copy_step (body := $body) (pc := 26)
           (frame := wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 ⟨.null, 0, 1, false⟩)
@@ -206,7 +206,7 @@ elab_rules : command
         have t4Valid := SpanView.slice_valid _ _ _ _ _ t4Cut
         have t4Store := storeLocal_span mw1 (some ⟨.null, 0, 1, false⟩) t4 1 false t4Valid (by rw [t4Width, sWidth])
           (by rw [t4Writable, sReadOnly])
-        obtain ⟨s58, cut58, sv58, sw58, swr58, sa58, sl58⟩ := SpanView.slice_bytes_from valid address width writable 58
+        obtain ⟨s58, cut58, sv58, sw58, swr58, sa58, sl58⟩ := SpanView.slice_bytes_from valid address width writable 62
           (by omega)
         have t4Address : t4.reference = .address signatureAt := by
           rw [SpanView.slice_reference _ _ _ _ _ signatureAt sAddress t4Cut]; simp
@@ -215,27 +215,27 @@ elab_rules : command
           simp only [Nat.add_zero, List.drop_zero] at r0
           have rc := calledFrame.confined.read_apart formed r0 (fun entry member => by
             simp only [List.mem_singleton] at member; subst member
-            exact (apart_inside signatureApart (s := 18) (n := 1 * 670) (by omega)).sub (start := 0) (count := 4) (by omega))
+            exact (apart_inside signatureApart (s := 20) (n := 1 * 822) (by omega)).sub (start := 0) (count := 4) (by omega))
           refine write_preserves_disjoint_read ww1 rc ?_
           rcases signatureApart with h | h | h
           · exact Or.inl (by simpa [Reference.element] using h)
           · exact Or.inr (Or.inl (by dsimp only at h ⊢; simp only [Reference.element]; omega))
           · exact Or.inr (Or.inr (by dsimp only at h ⊢; simp only [Reference.element]; omega))
-        have roomW1 : access mw1 (base.element 1 18) 670 1 true = .ok () :=
-          (frameW1.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
+        have roomW1 : access mw1 (base.element 1 20) 822 1 true = .ok () :=
+          (frameW1.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
         have cLen : (sigBytes.take 4).length = 4 := read_length counterRead
-        have acc58 : access mw1 (base.element 1 58) (sigBytes.take 4).length 1 true = .ok () := by
+        have acc58 : access mw1 (base.element 1 62) (sigBytes.take 4).length 1 true = .ok () := by
           rw [cLen]
-          simpa [Reference.element, Nat.add_assoc] using access_slice frameW1.wellFormed roomW1 40 4 (by omega) (by omega)
+          simpa [Reference.element, Nat.add_assoc] using access_slice frameW1.wellFormed roomW1 42 4 (by omega) (by omega)
         obtain ⟨mw2, ww2⟩ := write_succeeds acc58
-        have frameW2 := frameW1.write ww2 ⟨(base.element 1 18, 1 * 670), by simp, by
+        have frameW2 := frameW1.write ww2 ⟨(base.element 1 20, 1 * 822), by simp, by
           simp [Within, Reference.element, cLen] <;> omega⟩ (by simpa [Reference.element] using baseOld)
         have copy2 := copy_step (body := $body) (pc := 36)
           (frame := wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4)
           (slot := 3) rfl t4Valid (by rw [t4Width, sWidth]) (by rw [t4Writable, sReadOnly]) t4Address t4Length
           (by decide) (frameW1.caller_valid formed sv58) sw58 swr58 sa58 (by omega) counterRead ww2
         simp only [wotsEntryFrame] at copy2
-        obtain ⟨s62, cut62, s62Length, s62Width, s62Writable⟩ := SpanView.slice_succeeds buffer mw2 0 62
+        obtain ⟨s62, cut62, s62Length, s62Width, s62Writable⟩ := SpanView.slice_succeeds buffer mw2 0 66
           (frameW2.caller_valid formed valid) (by omega)
         have s62Valid := SpanView.slice_valid _ _ _ _ _ cut62
         have readOnlyStep : modelStep (some (.memory .spanReadOnly)) $body 41
@@ -257,30 +257,30 @@ elab_rules : command
         cil_loop_advance [hashValid2, calledFrame.caller_valid formed valid, frameW1.caller_valid formed valid,
           frameW2.caller_valid formed valid, frameW1.caller_valid formed sValid, frameW1.caller_slice formed cut58,
           calledFrame.caller_slice formed cut40, width, writable, sWidth, sReadOnly, copy1, t4Cut, t4Store, copy2, cut62,
-          readOnlyStep, show 40 ≤ buffer.length by omega, show 58 ≤ buffer.length by omega,
+          readOnlyStep, show 42 ≤ buffer.length by omega, show 62 ≤ buffer.length by omega,
           show 0 ≤ signature.length by omega, show 4 ≤ signature.length - 0 by omega,
-          show 0 ≤ buffer.length by omega, show 62 ≤ buffer.length - 0 by omega]
-        have roomW2 : access mw2 (base.element 1 18) 670 1 true = .ok () :=
-          (frameW2.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
-        have rP2 : read mw2 base 18 1 = .ok P :=
+          show 0 ≤ buffer.length by omega, show 66 ≤ buffer.length - 0 by omega]
+        have roomW2 : access mw2 (base.element 1 20) 822 1 true = .ok () :=
+          (frameW2.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
+        have rP2 : read mw2 base 20 1 = .ok P :=
           frameW2.confined.read_apart formed prefixRead (fun entry member => by
             simp only [List.mem_singleton] at member; subst member
             exact Or.inr (Or.inl (by simp [Reference.element])))
         have addrW := (returned.after_write_apart ww1 (Or.inr (Or.inl (by
           dsimp only; simp only [Reference.element, addressBytes_length]; omega)))).after_write_apart ww2
           (Or.inr (Or.inl (by dsimp only; simp only [Reference.element, addressBytes_length]; omega)))
-        have rAddr : read mw2 { base with offset := base.offset + 18 } 22 1 = .ok (addressBytes layer tree 7 leaf 0 0) := by
+        have rAddr : read mw2 { base with offset := base.offset + 20 } 22 1 = .ok (addressBytes layer tree 7 leaf 0 0) := by
           have r := addrW.read frameW2.wellFormed (by decide)
             (access_slice_zero frameW2.wellFormed roomW2 _ (by rw [addressBytes_length]; decide)
               (by rw [addressBytes_length]; decide))
           rw [addressBytes_length] at r
           simpa [elementBytes_one, Reference.element] using r
-        have rMsg : read mw2 { base with offset := base.offset + (18 + 22) } 18 1 = .ok M := by
+        have rMsg : read mw2 { base with offset := base.offset + (20 + 22) } 20 1 = .ok M := by
           have r := write_readback _ _ _ _ _ ww1
           rw [mLen] at r
           have r2 := write_preserves_disjoint_read ww2 r (Or.inr (Or.inl (by simp [Reference.element])))
           simpa [Reference.element] using r2
-        have rCnt : read mw2 { base with offset := base.offset + (18 + 22 + 18) } 4 1 = .ok (sigBytes.take 4) := by
+        have rCnt : read mw2 { base with offset := base.offset + (20 + 22 + 20) } 4 1 = .ok (sigBytes.take 4) := by
           have r := write_readback _ _ _ _ _ ww2
           rw [cLen] at r
           simpa [Reference.element] using r
@@ -288,16 +288,16 @@ elab_rules : command
           (read_append_of_wellFormed frameW2.wellFormed rP2 rAddr) rMsg) rCnt
         have s62Address : s62.reference = .address base := by
           rw [SpanView.slice_reference _ _ _ _ _ base address cut62]; simp
-        have roEq : s62.asReadOnly = (⟨.address base, 62, 1, false⟩ : SpanView) := by
+        have roEq : s62.asReadOnly = (⟨.address base, 66, 1, false⟩ : SpanView) := by
           obtain ⟨r, l, w, wr⟩ := s62
           simp only at s62Address s62Length s62Width
           subst s62Address s62Length s62Width
           rw [width]; rfl
-        have roValid : (⟨.address base, 62, 1, false⟩ : SpanView).validate mw2 = .ok () := by
+        have roValid : (⟨.address base, 66, 1, false⟩ : SpanView).validate mw2 = .ok () := by
           rw [← roEq]; first | exact s62Valid | simpa [SpanView.validate, SpanView.asReadOnly] using s62Valid
         rw [roEq]
         refine CIL.Safety.loop_terminates_call keccakHolds
-          (⟨⟨.address base, 62, 1, false⟩, ⟨.address hashAt, 32, 1, true⟩, base, hashAt,
+          (⟨⟨.address base, 66, 1, false⟩, ⟨.address hashAt, 32, 1, true⟩, base, hashAt,
             P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4⟩ : Nethermind.PQ.Hashing.Keccak256Call)
           (by cil_lookup [wotsEntryFrame]) wotsKeccakSite.call
           (by cil_checked_step_normalized [CIL.truth, roValid, hashValid2]) (by rfl) ?_ ?_
@@ -333,12 +333,12 @@ elab_rules : command
             simp only [List.mem_singleton] at member; subst member
             rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp [wotsEntry.frame] at slot
             all_goals (obtain ⟨-, rfl⟩ := slot; dsimp only; first | exact hashNe4.symm | exact hashNe6.symm))
-        have digitsAccW2 : access mw2 digitsAt 144 1 true = .ok () :=
+        have digitsAccW2 : access mw2 digitsAt 160 1 true = .ok () :=
           write_preserves_access ww2 (write_preserves_access ww1
-            ((confined.access_write digitsAt (formed2.access_bound digitsRoom) 144 1).trans digitsRoom))
-        have digitsAccK : access mk digitsAt 144 1 true = .ok () :=
-          (confinedK.access_write digitsAt (frameW2.wellFormed.access_bound digitsAccW2) 144 1).trans digitsAccW2
-        have digitsValidK : SpanView.validate ⟨.address digitsAt, 36, 4, true⟩ mk = .ok () :=
+            ((confined.access_write digitsAt (formed2.access_bound digitsRoom) 160 1).trans digitsRoom))
+        have digitsAccK : access mk digitsAt 160 1 true = .ok () :=
+          (confinedK.access_write digitsAt (frameW2.wellFormed.access_bound digitsAccW2) 160 1).trans digitsAccW2
+        have digitsValidK : SpanView.validate ⟨.address digitsAt, 40, 4, true⟩ mk = .ok () :=
           SpanView.validate_of_access formedK (by simpa using digitsAccK) (by decide) (by decide)
         have hashValidK : SpanView.validate ⟨.address hashAt, 32, 1, true⟩ mk = .ok () :=
           SpanView.validate_of_access formedK (by simpa using read_access hashedK) (by decide) (by decide)
@@ -356,7 +356,7 @@ elab_rules : command
         simp only [wotsEntryFrame] at readOnlyK
         cil_loop_advance [hashValidK, hashROValidK, digitsValidK, readOnlyK]
         refine CIL.Safety.loop_terminates_call digitsHolds
-          ((⟨.address hashAt, 32, 1, false⟩, ⟨.address digitsAt, 36, 4, true⟩, digitsAt,
+          ((⟨.address hashAt, 32, 1, false⟩, ⟨.address digitsAt, 40, 4, true⟩, digitsAt,
             keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4)) :
             SpanView × SpanView × Reference × List (BitVec 8))
           (by cil_lookup [wotsEntryFrame]) wotsDigitsSite.call
@@ -381,7 +381,7 @@ elab_rules : command
           Nat.ne_of_gt (by rw [fresh2]; exact Nat.lt_trans h4.2 hashBelow)
         have digitsNe6 : digitsAt.allocation ≠ home6.allocation :=
           Nat.ne_of_gt (by rw [fresh2]; exact Nat.lt_trans h6.2 hashBelow)
-        have frameD := frameK.after_owned confinedD formedD (fresh := [(digitsAt, 4 * 36)])
+        have frameD := frameK.after_owned confinedD formedD (fresh := [(digitsAt, 4 * 40)])
           (fun entry member => ⟨entry, List.mem_append_left _ member, by simp [Within]⟩)
           (fun entry member => by
             simp only [List.mem_singleton] at member; subst member; dsimp only; rw [fresh2]
@@ -391,25 +391,25 @@ elab_rules : command
             rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp [wotsEntry.frame] at slot
             all_goals (obtain ⟨-, rfl⟩ := slot; dsimp only; first | exact digitsNe4.symm | exact digitsNe6.symm))
         generalize totalDef : (digitList (keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4))
-          36).sum = total
-        by_cases ok : total = 340#32
+          40).sum = total
+        by_cases ok : total = 375#32
         · have limitD : mD.stackLimit = memory.stackLimit := by
             rw [invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedD, invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedK,
               write_stackLimit ww2, write_stackLimit ww1, invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked,
               allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1, frameSetup.stackLimit]
-          have digitsAccD : access mD digitsAt 144 1 true = .ok () :=
-            (confinedD.access_write digitsAt (formedK.access_bound digitsAccK) 144 1).trans digitsAccK
+          have digitsAccD : access mD digitsAt 160 1 true = .ok () :=
+            (confinedD.access_write digitsAt (formedK.access_bound digitsAccK) 160 1).trans digitsAccK
           obtain ⟨endsAt, m3, allocated3, formed3, fresh3, offset3, below3, live3, endsRoom⟩ :=
             allocate_stack (frame := wotsEntryFrame memory buffer message signature hashAt digitsAt home4 home6 t4)
-              (size := 648) formedD (by decide) (by decide) (by simp only [wotsEntryFrame, limitD]; omega)
+              (size := 800) formedD (by decide) (by decide) (by simp only [wotsEntryFrame, limitD]; omega)
               (by rw [limitD]; exact stackMax)
           simp only [wotsEntryFrame] at allocated3
-          have endsValid : SpanView.validate ⟨.address endsAt, 648, 1, true⟩ m3 = .ok () :=
+          have endsValid : SpanView.validate ⟨.address endsAt, 800, 1, true⟩ m3 = .ok () :=
             SpanView.validate_of_access formed3 (by simpa using endsRoom) (by decide) (by decide)
-          have endsStore := storeLocal_span m3 (some ⟨.null, 0, 1, true⟩) ⟨.address endsAt, 648, 1, true⟩ 1 true
+          have endsStore := storeLocal_span m3 (some ⟨.null, 0, 1, true⟩) ⟨.address endsAt, 800, 1, true⟩ 1 true
             endsValid rfl rfl
           have frameE := (CIL.Safety.LoopFrame.mk (frameD.confined.widen
-              (large := [(base.element 1 18, 1 * 670), (keyAt, 1 * 18)]) (by simp)) frameD.wellFormed frameD.homes
+              (large := [(base.element 1 20, 1 * 822), (keyAt, 1 * 20)]) (by simp)) frameD.wellFormed frameD.homes
               frameD.snapshots).after_confined (called := [])
             (Confined.ofMemoryBelow below3 (Nat.le_refl _) (by rw [← fresh3]; exact Nat.le_of_lt live3)) formed3
             (by simp) (by simp)
@@ -424,13 +424,13 @@ elab_rules : command
             Nat.ne_of_lt (Nat.lt_trans (by rw [fresh2]; exact Nat.lt_trans h6.2 hashBelow) endsAfterDigits)
           refine loop_terminates_then
             (outerHeader memory buffer message signature base keyAt hashAt digitsAt endsAt home4 home6)
-            (fun s => s.values.1.toNat ≤ 36 ∧ s.memory.stackLimit = memory.stackLimit ∧
-              (s.values.1.toNat = 0 ∨ read s.memory endsAt (18 * s.values.1.toNat) 1 =
-                .ok (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes
+            (fun s => s.values.1.toNat ≤ 40 ∧ s.memory.stackLimit = memory.stackLimit ∧
+              (s.values.1.toNat = 0 ∨ read s.memory endsAt (20 * s.values.1.toNat) 1 =
+                .ok (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40) sigBytes
                   s.values.1.toNat)) ∧
-              access s.memory endsAt 648 1 true = .ok () ∧ access s.memory digitsAt 144 1 true = .ok () ∧
-              Contents s.memory digitsAt 4 (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36))
-            (fun s => 36 - s.values.1.toNat) (fun outer => ?_) (fun s inv recurse => ?_)
+              access s.memory endsAt 800 1 true = .ok () ∧ access s.memory digitsAt 160 1 true = .ok () ∧
+              Contents s.memory digitsAt 4 (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40))
+            (fun s => 40 - s.values.1.toNat) (fun outer => ?_) (fun s inv recurse => ?_)
           · cil_loop_recurse outer ((0 : W32), t4, (⟨.null, 0, 1, true⟩ : SpanView), (0 : W32))
               [initTrue, allocated3, endsValid, endsStore, ok]
             case invariant =>
@@ -445,60 +445,60 @@ elab_rules : command
           · obtain ⟨⟨i, tmp, value, j⟩, sm, frame⟩ := s
             obtain ⟨bounded, limit, endsRead, endsAccess, digitsAccess, digitsC⟩ := inv
             dsimp only at bounded limit endsRead endsAccess digitsAccess digitsC recurse ⊢
-            have small : (36 : W32).toNat < 2 ^ 31 := by decide
-            by_cases go : i.toNat < 36
-            · have endsStart : (i * 18).toNat = 18 * i.toNat := by
+            have small : (40 : W32).toNat < 2 ^ 31 := by decide
+            by_cases go : i.toNat < 40
+            · have endsStart : (i * 20).toNat = 20 * i.toNat := by
                 simp only [BitVec.toNat_mul]
-                rw [show (18 : W32).toNat = 18 from rfl, Nat.mod_eq_of_lt (by omega : i.toNat * 18 < 2 ^ 32)]
+                rw [show (20 : W32).toNat = 20 from rfl, Nat.mod_eq_of_lt (by omega : i.toNat * 20 < 2 ^ 32)]
                 omega
-              have sigStart : (4 + i * 18).toNat = 4 + 18 * i.toNat := by
+              have sigStart : (4 + i * 20).toNat = 4 + 20 * i.toNat := by
                 simp only [BitVec.toNat_add, BitVec.toNat_mul]
-                rw [show (18 : W32).toNat = 18 from rfl, show (4 : W32).toNat = 4 from rfl,
-                  Nat.mod_eq_of_lt (by omega : i.toNat * 18 < 2 ^ 32),
-                  Nat.mod_eq_of_lt (by omega : 4 + i.toNat * 18 < 2 ^ 32)]
+                rw [show (20 : W32).toNat = 20 from rfl, show (4 : W32).toNat = 4 from rfl,
+                  Nat.mod_eq_of_lt (by omega : i.toNat * 20 < 2 ^ 32),
+                  Nat.mod_eq_of_lt (by omega : 4 + i.toNat * 20 < 2 ^ 32)]
                 omega
-              have endsValidS : SpanView.validate ⟨.address endsAt, 648, 1, true⟩ sm = .ok () :=
+              have endsValidS : SpanView.validate ⟨.address endsAt, 800, 1, true⟩ sm = .ok () :=
                 SpanView.validate_of_access frame.wellFormed (by simpa using endsAccess) (by decide) (by decide)
               obtain ⟨value', valueCut, valueLength, valueWidth, valueWritable⟩ :=
-                SpanView.slice_succeeds ⟨.address endsAt, 648, 1, true⟩ sm (i * 18).toNat 18 endsValidS
+                SpanView.slice_succeeds ⟨.address endsAt, 800, 1, true⟩ sm (i * 20).toNat 20 endsValidS
                   (by rw [endsStart]; dsimp only; omega)
               have valueValid := SpanView.slice_valid _ _ _ _ _ valueCut
-              have valueAddress : value'.reference = .address { endsAt with offset := endsAt.offset + 18 * i.toNat } := by
+              have valueAddress : value'.reference = .address { endsAt with offset := endsAt.offset + 20 * i.toNat } := by
                 have r := SpanView.slice_reference _ _ _ _ _ endsAt rfl valueCut
                 rw [endsStart] at r
                 simpa using r
-              have valueValidAt : ∀ m' : Memory, m'.WellFormed → access m' endsAt 648 1 true = .ok () →
+              have valueValidAt : ∀ m' : Memory, m'.WellFormed → access m' endsAt 800 1 true = .ok () →
                   value'.validate m' = .ok () := by
                 intro m' formed' acc'
-                have e : value' = ⟨.address { endsAt with offset := endsAt.offset + 18 * i.toNat }, value'.length,
+                have e : value' = ⟨.address { endsAt with offset := endsAt.offset + 20 * i.toNat }, value'.length,
                     value'.width, value'.writable⟩ := by rw [← valueAddress]
                 rw [e]
                 exact SpanView.validate_of_access formed' (by
                     simp only [valueLength, valueWidth, valueWritable]
-                    exact access_slice formed' acc' (18 * i.toNat) 18 (by decide) (by omega))
+                    exact access_slice formed' acc' (20 * i.toNat) 20 (by decide) (by omega))
                   (by simp [valueWidth]) (by rw [valueLength]; decide)
               obtain ⟨tmp', tmpCut, tmpLength, tmpWidth, tmpWritable⟩ :=
-                SpanView.slice_succeeds signature memory (4 + i * 18).toNat 18 sValid (by rw [sigStart, sLength]; omega)
+                SpanView.slice_succeeds signature memory (4 + i * 20).toNat 20 sValid (by rw [sigStart, sLength]; omega)
               have tmpCutS := frame.caller_slice formed tmpCut
               have tmpValidS := frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ tmpCut)
               have tmpAddress : tmp'.reference =
-                  .address { signatureAt with offset := signatureAt.offset + (4 + 18 * i.toNat) } := by
+                  .address { signatureAt with offset := signatureAt.offset + (4 + 20 * i.toNat) } := by
                 have r := SpanView.slice_reference _ _ _ _ _ signatureAt sAddress tmpCut
                 rw [sigStart, sWidth] at r
                 simpa using r
-              have chunkRead : read sm { signatureAt with offset := signatureAt.offset + (4 + 18 * i.toNat) } 18 1 =
-                  .ok ((sigBytes.drop (4 + 18 * i.toNat)).take 18) := by
-                have r0 := read_slice_bytes formed sRead (4 + 18 * i.toNat) 18 (by decide) (by omega)
+              have chunkRead : read sm { signatureAt with offset := signatureAt.offset + (4 + 20 * i.toNat) } 20 1 =
+                  .ok ((sigBytes.drop (4 + 20 * i.toNat)).take 20) := by
+                have r0 := read_slice_bytes formed sRead (4 + 20 * i.toNat) 20 (by decide) (by omega)
                 exact frame.confined.read_apart formed r0 (fun entry member => by
                   simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
                   rcases member with rfl | rfl
-                  · exact (apart_inside signatureApart (s := 18) (n := 1 * 670) (by omega)).sub
-                      (start := 4 + 18 * i.toNat) (count := 18) (by omega)
-                  · exact signatureKeyApart.sub (start := 4 + 18 * i.toNat) (count := 18) (by omega))
-              have chunkLen : ((sigBytes.drop (4 + 18 * i.toNat)).take 18).length = 18 := read_length chunkRead
-              have accC : access sm { endsAt with offset := endsAt.offset + 18 * i.toNat }
-                  ((sigBytes.drop (4 + 18 * i.toNat)).take 18).length 1 true = .ok () := by
-                rw [chunkLen]; exact access_slice frame.wellFormed endsAccess (18 * i.toNat) 18 (by decide) (by omega)
+                  · exact (apart_inside signatureApart (s := 20) (n := 1 * 822) (by omega)).sub
+                      (start := 4 + 20 * i.toNat) (count := 20) (by omega)
+                  · exact signatureKeyApart.sub (start := 4 + 20 * i.toNat) (count := 20) (by omega))
+              have chunkLen : ((sigBytes.drop (4 + 20 * i.toNat)).take 20).length = 20 := read_length chunkRead
+              have accC : access sm { endsAt with offset := endsAt.offset + 20 * i.toNat }
+                  ((sigBytes.drop (4 + 20 * i.toNat)).take 20).length 1 true = .ok () := by
+                rw [chunkLen]; exact access_slice frame.wellFormed endsAccess (20 * i.toNat) 20 (by decide) (by omega)
               obtain ⟨mc, wc⟩ := write_succeeds accC
               have copy := copy_step (body := $body) (pc := 79)
                 (frame := wotsFrame memory buffer message signature hashAt digitsAt endsAt home4 home6 tmp' value')
@@ -506,21 +506,21 @@ elab_rules : command
                 tmpLength (by decide) valueValid (by rw [valueWidth]) (by rw [valueWritable]) valueAddress
                 (by rw [valueLength]; try exact Nat.le_refl _) chunkRead wc
               simp only [wotsFrame] at copy
-              have frameC := frame.write_owned wc (owner := endsAt) (size := 648)
+              have frameC := frame.write_owned wc (owner := endsAt) (size := 800)
                 ⟨rfl, Nat.le_add_right _ _, by dsimp only; rw [chunkLen]; omega⟩ endsYoung
                 (fun index kind home slot => by
                   rcases index with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | index <;> simp at slot
                   all_goals (obtain ⟨-, rfl⟩ := slot; first | exact endsNe4 | exact endsNe6))
-              have digitsCC : Contents mc digitsAt 4 (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) :=
+              have digitsCC : Contents mc digitsAt 4 (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40) :=
                 fun index x found => write_preserves_disjoint_read wc (digitsC index x found)
                   (Or.inl (Nat.ne_of_lt endsAfterDigits))
               have digitsAccC := write_preserves_access wc digitsAccess
-              have digitsValidC : SpanView.validate ⟨.address digitsAt, 36, 4, true⟩ mc = .ok () :=
+              have digitsValidC : SpanView.validate ⟨.address digitsAt, 40, 4, true⟩ mc = .ok () :=
                 SpanView.validate_of_access frameC.wellFormed (by simpa using digitsAccC) (by decide) (by decide)
-              obtain ⟨d, dFound⟩ : ∃ d, (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36)[i.toNat]? = some d :=
+              obtain ⟨d, dFound⟩ : ∃ d, (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40)[i.toNat]? = some d :=
                 ⟨_, List.getElem?_eq_getElem (by simp [digitList]; exact go)⟩
-              have digitsSpan : SpanContents mc ⟨.address digitsAt, 36, 4, true⟩ 4
-                  (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) := ⟨rfl, by simp [digitList], digitsCC⟩
+              have digitsSpan : SpanContents mc ⟨.address digitsAt, 40, 4, true⟩ 4
+                  (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40) := ⟨rfl, by simp [digitList], digitsCC⟩
               obtain ⟨element, elementAt, loaded⟩ := digitsSpan.load digitsValidC (by decide) dFound
               have loadedW : loadValue mc (.address element) 4 = .ok (.i32 d) := by
                 simpa [numericOfWidth] using loaded
@@ -532,8 +532,8 @@ elab_rules : command
                 obtain ⟨k, -, rfl⟩ := member
                 simp only [digit, BitVec.toNat_ofNat]
                 omega
-              have chunkW : read mc { endsAt with offset := endsAt.offset + 18 * i.toNat } 18 1 =
-                  .ok ((sigBytes.drop (4 + 18 * i.toNat)).take 18) := by
+              have chunkW : read mc { endsAt with offset := endsAt.offset + 20 * i.toNat } 20 1 =
+                  .ok ((sigBytes.drop (4 + 20 * i.toNat)).take 20) := by
                 have r := write_readback _ _ _ _ _ wc
                 rw [chunkLen] at r
                 exact r
@@ -543,23 +543,23 @@ elab_rules : command
                 (innerHeader memory buffer message signature base keyAt hashAt digitsAt endsAt home4 home6)
                 (fun t => t.values.1 = i ∧ t.values.2.1 = tmp' ∧ t.values.2.2.1 = value' ∧
                   d.toNat ≤ t.values.2.2.2.toNat ∧ t.values.2.2.2.toNat ≤ 15 ∧ t.memory.stackLimit = memory.stackLimit ∧
-                  (i.toNat = 0 ∨ read t.memory endsAt (18 * i.toNat) 1 =
-                    .ok (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes
+                  (i.toNat = 0 ∨ read t.memory endsAt (20 * i.toNat) 1 =
+                    .ok (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40) sigBytes
                       i.toNat)) ∧
-                  read t.memory { endsAt with offset := endsAt.offset + 18 * i.toNat } 18 1 =
+                  read t.memory { endsAt with offset := endsAt.offset + 20 * i.toNat } 20 1 =
                     .ok ((List.range' d.toNat (t.values.2.2.2.toNat - d.toNat)).foldl
                       (fun v k => chainStep P layer tree leaf i (BitVec.ofNat 32 k) v)
-                      ((sigBytes.drop (4 + 18 * i.toNat)).take 18)) ∧
-                  access t.memory endsAt 648 1 true = .ok () ∧ access t.memory digitsAt 144 1 true = .ok () ∧
-                  Contents t.memory digitsAt 4 (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36))
+                      ((sigBytes.drop (4 + 20 * i.toNat)).take 20)) ∧
+                  access t.memory endsAt 800 1 true = .ok () ∧ access t.memory digitsAt 160 1 true = .ok () ∧
+                  Contents t.memory digitsAt 4 (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40))
                 (fun t => 15 - t.values.2.2.2.toNat) (fun inner => ?_) (fun t tinv innerRecurse => ?_)
               · cil_loop_recurse inner (i, tmp', value', d)
                   [wotsFrame, int_lt (index := i) small (by simpa using go), load4, load4C, endsValidS, valueCut, tmpCutS, copy,
                     elementAt, loadedW, digitsValidC, storing6, frame.caller_valid formed sValid, sWidth, sReadOnly,
-                    show (i * 18).toNat ≤ 648 by rw [endsStart]; omega, show 18 ≤ 648 - (i * 18).toNat by rw [endsStart]; omega,
-                    show (4 + i * 18).toNat ≤ signature.length by rw [sigStart, sLength]; omega,
-                    show 18 ≤ signature.length - (4 + i * 18).toNat by rw [sigStart, sLength]; omega,
-                    show i.toNat < 36 from go]
+                    show (i * 20).toNat ≤ 800 by rw [endsStart]; omega, show 20 ≤ 800 - (i * 20).toNat by rw [endsStart]; omega,
+                    show (4 + i * 20).toNat ≤ signature.length by rw [sigStart, sLength]; omega,
+                    show 20 ≤ signature.length - (4 + i * 20).toNat by rw [sigStart, sLength]; omega,
+                    show i.toNat < 40 from go]
                 case invariant =>
                   dsimp only
                   refine ⟨rfl, rfl, rfl, Nat.le_refl _, by omega,
@@ -570,7 +570,7 @@ elab_rules : command
                     · exact Or.inl zero
                     · exact Or.inr (storeLocal_bytes_read storing6 endsNe6.symm
                         (write_preserves_disjoint_read wc prefixEnds (Or.inr (Or.inl (Nat.le_refl _)))))
-                  · simpa using storeLocal_bytes_read (r := { endsAt with offset := endsAt.offset + 18 * i.toNat })
+                  · simpa using storeLocal_bytes_read (r := { endsAt with offset := endsAt.offset + 20 * i.toNat })
                       storing6 endsNe6.symm chunkW
                   · exact storeLocal_bytes_read (r := digitsAt.element 4 index) storing6 digitsNe6
                       (digitsCC index x found)
@@ -585,7 +585,7 @@ elab_rules : command
                 have endsNeBase : endsAt.allocation ≠ base.allocation := Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld endsYoung)
                 obtain ⟨chainV, chainVDef⟩ : ∃ v, v = (List.range' d.toNat (tj.toNat - d.toNat)).foldl
                     (fun v k => chainStep P layer tree leaf i (BitVec.ofNat 32 k) v)
-                    ((sigBytes.drop (4 + 18 * i.toNat)).take 18) := ⟨_, rfl⟩
+                    ((sigBytes.drop (4 + 20 * i.toNat)).take 20) := ⟨_, rfl⟩
                 rw [← chainVDef] at tchain
                 by_cases more : tj.toNat < 15
                 · have load4T := tframe.load 4
@@ -594,10 +594,10 @@ elab_rules : command
                   have bvT := tframe.caller_valid formed valid
                   have sv18T := tframe.caller_valid formed sv18
                   cil_loop_advance [wotsFrame, int_lt (index := tj) small15 (by simpa using more), load4T, load6T, cut18T, bvT,
-                    width, writable, show 18 ≤ buffer.length by omega]
-                  have roomT : access tm (base.element 1 18) 670 1 true = .ok () :=
-                    (tframe.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
-                  refine CIL.Safety.loop_terminates_call waHolds (s18, base.element 1 18, layer, tree, (0 : W32), leaf, i, tj)
+                    width, writable, show 20 ≤ buffer.length by omega]
+                  have roomT : access tm (base.element 1 20) 822 1 true = .ok () :=
+                    (tframe.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
+                  refine CIL.Safety.loop_terminates_call waHolds (s18, base.element 1 20, layer, tree, (0 : W32), leaf, i, tj)
                     (by cil_lookup [wotsFrame]) wotsChainAddressSite.call
                     (by cil_checked_step_normalized [CIL.truth, wotsFrame, sv18T, sw18, swr18, sa18]) (by rfl) ?_ ?_
                   · refine ⟨tframe.wellFormed, sv18T, sw18, swr18, sa18, by omega, fun k bound => ?_⟩
@@ -613,7 +613,7 @@ elab_rules : command
                   have frameA := tframe.after_confined confinedA formedA
                     (fun entry member => by
                       simp only [List.mem_singleton] at member; subst member
-                      exact ⟨(base.element 1 18, 1 * 670), by simp, by simp [Within]⟩)
+                      exact ⟨(base.element 1 20, 1 * 822), by simp, by simp [Within]⟩)
                     (fun entry member => by
                       simp only [List.mem_singleton] at member; subst member; simpa [Reference.element] using baseOld)
                   have stackA : mA.stackLimit = memory.stackLimit :=
@@ -621,18 +621,18 @@ elab_rules : command
                   have chainA := confinedA.read_apart tframe.wellFormed tchain (fun entry member => by
                     simp only [List.mem_singleton] at member; subst member
                     exact Or.inl (by simpa [Reference.element] using endsNeBase))
-                  have endsA := (confinedA.access_write endsAt (tframe.wellFormed.access_bound tends) 648 1).trans tends
+                  have endsA := (confinedA.access_write endsAt (tframe.wellFormed.access_bound tends) 800 1).trans tends
                   have digitsAccA :=
-                    (confinedA.access_write digitsAt (tframe.wellFormed.access_bound tdigitsAcc) 144 1).trans tdigitsAcc
-                  have chainVLen : chainV.length = 18 := read_length chainA
-                  have roomA : access mA (base.element 1 18) 670 1 true = .ok () :=
-                    (frameA.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
-                  have acc40 : access mA (base.element 1 40) chainV.length 1 true = .ok () := by
+                    (confinedA.access_write digitsAt (tframe.wellFormed.access_bound tdigitsAcc) 160 1).trans tdigitsAcc
+                  have chainVLen : chainV.length = 20 := read_length chainA
+                  have roomA : access mA (base.element 1 20) 822 1 true = .ok () :=
+                    (frameA.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
+                  have acc40 : access mA (base.element 1 42) chainV.length 1 true = .ok () := by
                     rw [chainVLen]
                     simpa [Reference.element, Nat.add_assoc] using
-                      access_slice frameA.wellFormed roomA 22 18 (by omega) (by omega)
+                      access_slice frameA.wellFormed roomA 22 20 (by omega) (by omega)
                   obtain ⟨mw, ww⟩ := write_succeeds acc40
-                  have frameW := frameA.write ww ⟨(base.element 1 18, 1 * 670), by simp, by
+                  have frameW := frameA.write ww ⟨(base.element 1 20, 1 * 822), by simp, by
                     simp [Within, Reference.element, chainVLen] <;> omega⟩ (by simpa [Reference.element] using baseOld)
                   have valueValidA := valueValidAt mA formedA endsA
                   have copy := copy_step (body := $body) (pc := 100)
@@ -652,8 +652,8 @@ elab_rules : command
                   have endsW := write_preserves_access ww endsA
                   have valueValidW := valueValidAt mw frameW.wellFormed endsW
                   cil_loop_advance [wotsFrame, valueValidA, valueValidW, frameA.caller_slice formed cut40,
-                    frameA.caller_valid formed valid, width, writable, copy, readOnlyStep, show 40 ≤ buffer.length by omega]
-                  have rP : read mw base 18 1 = .ok P :=
+                    frameA.caller_valid formed valid, width, writable, copy, readOnlyStep, show 42 ≤ buffer.length by omega]
+                  have rP : read mw base 20 1 = .ok P :=
                     frameW.confined.read_apart formed prefixRead (fun entry member => by
                       simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
                       rcases member with rfl | rfl
@@ -662,18 +662,18 @@ elab_rules : command
                         · exact Or.inl (Ne.symm h)
                         · exact Or.inr (Or.inr (by dsimp only at h ⊢; omega))
                         · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega)))
-                  have roomW : access mw (base.element 1 18) 670 1 true = .ok () :=
-                    (frameW.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
+                  have roomW : access mw (base.element 1 20) 822 1 true = .ok () :=
+                    (frameW.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
                   have addrW := returnedA.after_write_apart ww (Or.inr (Or.inl (by
                     dsimp only; simp only [Reference.element, addressBytes_length]; omega)))
-                  have rAddr : read mw { base with offset := base.offset + 18 } 22 1 =
+                  have rAddr : read mw { base with offset := base.offset + 20 } 22 1 =
                       .ok (addressBytes layer tree 0 leaf i tj) := by
                     have r := addrW.read frameW.wellFormed (by decide)
                       (access_slice_zero frameW.wellFormed roomW _ (by rw [addressBytes_length]; decide)
                         (by rw [addressBytes_length]; decide))
                     rw [addressBytes_length] at r
                     simpa [elementBytes_one, Reference.element] using r
-                  have rVal : read mw { base with offset := base.offset + (18 + 22) } 18 1 = .ok chainV := by
+                  have rVal : read mw { base with offset := base.offset + (20 + 22) } 20 1 = .ok chainV := by
                     have r := write_readback _ _ _ _ _ ww
                     rw [chainVLen] at r
                     simpa [Reference.element] using r
@@ -683,11 +683,11 @@ elab_rules : command
                   have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate mw = .ok () := by
                     rw [← address, ← width]; first | exact bvW | simpa [SpanView.validate] using bvW
                   have stackW : mw.stackLimit = memory.stackLimit := (write_stackLimit ww).trans stackA
-                  have valueAccW : access mw { endsAt with offset := endsAt.offset + 18 * i.toNat } 18 1 true = .ok () :=
-                    access_slice frameW.wellFormed endsW (18 * i.toNat) 18 (by decide) (by omega)
+                  have valueAccW : access mw { endsAt with offset := endsAt.offset + 20 * i.toNat } 20 1 true = .ok () :=
+                    access_slice frameW.wellFormed endsW (20 * i.toNat) 20 (by decide) (by omega)
                   refine CIL.Safety.loop_terminates_call thHolds ((⟨.address base, buffer.length, 1, false⟩ : SpanView),
-                    base, (18 : W32), P ++ addressBytes layer tree 0 leaf i tj ++ chainV, value',
-                    { endsAt with offset := endsAt.offset + 18 * i.toNat })
+                    base, (20 : W32), P ++ addressBytes layer tree 0 leaf i tj ++ chainV, value',
+                    { endsAt with offset := endsAt.offset + 20 * i.toNat })
                     (by cil_lookup [wotsFrame]) wotsChainThSite.call
                     (by cil_checked_step_normalized [CIL.truth, wotsFrame, roValid', valueValidW, width, writable,
                       valueWidth, valueWritable, address, valueAddress])
@@ -707,7 +707,7 @@ elab_rules : command
                   dsimp only [thContract] at returnedT confinedT ⊢
                   have formedT := invoke_preserves_wellFormed _ _ _ _ _ _ _ frameW.wellFormed invokedT
                   have frameT := frameW.after_owned confinedT formedT
-                    (fresh := [({ endsAt with offset := endsAt.offset + 18 * i.toNat }, 1 * 18)])
+                    (fresh := [({ endsAt with offset := endsAt.offset + 20 * i.toNat }, 1 * 20)])
                     (fun entry member => ⟨entry, List.mem_append_left _ member, by simp [Within]⟩)
                     (fun entry member => by simp only [List.mem_singleton] at member; subst member; exact endsYoung)
                     (fun index kind home slot entry member => by
@@ -717,8 +717,8 @@ elab_rules : command
                   have cs : (tj + 1).toNat = tj.toNat + 1 := by bv_omega
                   have stepped : (List.range' d.toNat (tj.toNat + 1 - d.toNat)).foldl
                       (fun v k => chainStep P layer tree leaf i (BitVec.ofNat 32 k) v)
-                      ((sigBytes.drop (4 + 18 * i.toNat)).take 18) =
-                      (keccakBytes (P ++ addressBytes layer tree 0 leaf i tj ++ chainV)).take 18 := by
+                      ((sigBytes.drop (4 + 20 * i.toNat)).take 20) =
+                      (keccakBytes (P ++ addressBytes layer tree 0 leaf i tj ++ chainV)).take 20 := by
                     rw [show tj.toNat + 1 - d.toNat = (tj.toNat - d.toNat) + 1 by omega, List.range'_concat,
                       List.foldl_append, ← chainVDef]
                     simp only [List.foldl_cons, List.foldl_nil, Nat.one_mul,
@@ -730,10 +730,10 @@ elab_rules : command
                   case invariant =>
                     dsimp only
                     have st := ‹storeLocal mT (.bytes CIL.LocalKind.word32 home6) _ = _›
-                    have endsT := (confinedT.access_write endsAt (frameW.wellFormed.access_bound endsW) 648 1).trans endsW
+                    have endsT := (confinedT.access_write endsAt (frameW.wellFormed.access_bound endsW) 800 1).trans endsW
                     have digitsW := write_preserves_access ww digitsAccA
                     have digitsT :=
-                      (confinedT.access_write digitsAt (frameW.wellFormed.access_bound digitsW) 144 1).trans digitsW
+                      (confinedT.access_write digitsAt (frameW.wellFormed.access_bound digitsW) 160 1).trans digitsW
                     refine ⟨rfl, rfl, rfl, by rw [cs]; omega, by rw [cs]; omega,
                       (storeLocal_stackLimit st).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedT).trans stackW),
                       ?_, ?_, storeLocal_bytes_access st endsT, storeLocal_bytes_access st digitsT, fun index x found => ?_⟩
@@ -748,7 +748,7 @@ elab_rules : command
                           simp only [List.mem_singleton] at member; subst member
                           exact Or.inr (Or.inl (Nat.le_refl _)))
                     · rw [cs, stepped]
-                      exact storeLocal_bytes_read (r := { endsAt with offset := endsAt.offset + 18 * i.toNat }) st
+                      exact storeLocal_bytes_read (r := { endsAt with offset := endsAt.offset + 20 * i.toNat }) st
                         endsNe6.symm returnedT
                     · have r1 := confinedA.read_apart tframe.wellFormed (tdigits index x found) (fun entry member => by
                         simp only [List.mem_singleton] at member; subst member
@@ -769,8 +769,8 @@ elab_rules : command
                   have load4T := tframe.load 4
                   have load6T := tframe.load 6
                   have endChain : chainEnd P layer tree leaf (BitVec.ofNat 32 i.toNat)
-                      ((digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36).getD i.toNat 0).toNat
-                      ((sigBytes.drop (4 + 18 * i.toNat)).take 18) = chainV := by
+                      ((digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40).getD i.toNat 0).toNat
+                      ((sigBytes.drop (4 + 20 * i.toNat)).take 20) = chainV := by
                     rw [chainVDef, List.getD_eq_getElem?_getD, dFound, Option.getD_some, BitVec.ofNat_toNat,
                       BitVec.setWidth_eq]
                     rfl
@@ -780,7 +780,7 @@ elab_rules : command
                     have st := ‹storeLocal tm (.bytes CIL.LocalKind.word32 home4) _ = _›
                     refine ⟨by rw [cs]; omega, (storeLocal_stackLimit st).trans tlimit, Or.inr ?_,
                       storeLocal_bytes_access st tends, storeLocal_bytes_access st tdigitsAcc, fun index x found => ?_⟩
-                    · rw [cs, show 18 * (i.toNat + 1) = 18 * i.toNat + 18 by omega, wotsEnds_succ, endChain]
+                    · rw [cs, show 20 * (i.toNat + 1) = 20 * i.toNat + 20 by omega, wotsEnds_succ, endChain]
                       refine storeLocal_bytes_read st endsNe4.symm ?_
                       rcases tprefix with zero | prefixEnds
                       · simpa [zero, wotsEnds] using tchain
@@ -790,23 +790,23 @@ elab_rules : command
                     dsimp only
                     rw [cs]
                     omega
-            · have i36 : i = (36 : W32) := BitVec.eq_of_toNat_eq (by simp; omega)
+            · have i36 : i = (40 : W32) := BitVec.eq_of_toNat_eq (by simp; omega)
               subst i36
-              have stays : ¬ (36 : W32).toInt < (36 : W32).toInt := Int.lt_irrefl _
+              have stays : ¬ (40 : W32).toInt < (40 : W32).toInt := Int.lt_irrefl _
               rcases endsRead with h0 | endsAll
               · simp at h0
-              have endsAllS : read sm endsAt 648 1 = .ok
-                  (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes 36) := by
+              have endsAllS : read sm endsAt 800 1 = .ok
+                  (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40) sigBytes 40) := by
                 simpa using endsAll
               have keyOld : keyAt.allocation < memory.nextIdentity := formed.access_bound kAccess
               have endsNeBase : endsAt.allocation ≠ base.allocation := Nat.ne_of_gt (Nat.lt_of_lt_of_le baseOld endsYoung)
               have sv18S := frame.caller_valid formed sv18
-              cil_loop_advance [wotsFrame, stays, show ¬ ((36 : Int) < 36) by decide, frame.caller_slice formed cut18, frame.caller_valid formed valid, width,
-                writable, show 18 ≤ buffer.length by omega]
-              have roomS : access sm (base.element 1 18) 670 1 true = .ok () :=
-                (frame.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
+              cil_loop_advance [wotsFrame, stays, show ¬ ((40 : Int) < 40) by decide, frame.caller_slice formed cut18, frame.caller_valid formed valid, width,
+                writable, show 20 ≤ buffer.length by omega]
+              have roomS : access sm (base.element 1 20) 822 1 true = .ok () :=
+                (frame.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
               refine CIL.Safety.loop_terminates_call waHolds
-                (s18, base.element 1 18, layer, tree, (1 : W32), leaf, (0 : W32), (0 : W32))
+                (s18, base.element 1 20, layer, tree, (1 : W32), leaf, (0 : W32), (0 : W32))
                 (by cil_lookup [wotsFrame]) wotsKeyAddressSite.call
                 (by cil_checked_step_normalized [CIL.truth, wotsFrame, sv18S, sw18, swr18, sa18]) (by rfl) ?_ ?_
               · refine ⟨frame.wellFormed, sv18S, sw18, swr18, sa18, by omega, fun k bound => ?_⟩
@@ -821,31 +821,31 @@ elab_rules : command
               have frameA := frame.after_confined confinedA formedA
                 (fun entry member => by
                   simp only [List.mem_singleton] at member; subst member
-                  exact ⟨(base.element 1 18, 1 * 670), by simp, by simp [Within]⟩)
+                  exact ⟨(base.element 1 20, 1 * 822), by simp, by simp [Within]⟩)
                 (fun entry member => by
                   simp only [List.mem_singleton] at member; subst member; simpa [Reference.element] using baseOld)
               have endsReadA := confinedA.read_apart frame.wellFormed endsAllS (fun entry member => by
                 simp only [List.mem_singleton] at member; subst member
                 exact Or.inl (by simpa [Reference.element] using endsNeBase))
-              have endsAccA := (confinedA.access_write endsAt (frame.wellFormed.access_bound endsAccess) 648 1).trans endsAccess
-              have endsValidA : SpanView.validate ⟨.address endsAt, 648, 1, true⟩ mA = .ok () :=
+              have endsAccA := (confinedA.access_write endsAt (frame.wellFormed.access_bound endsAccess) 800 1).trans endsAccess
+              have endsValidA : SpanView.validate ⟨.address endsAt, 800, 1, true⟩ mA = .ok () :=
                 SpanView.validate_of_access formedA (by simpa using endsAccA) (by decide) (by decide)
               have endsLen := read_length endsAllS
-              have roomA : access mA (base.element 1 18) 670 1 true = .ok () :=
-                (frameA.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
-              have acc40 : access mA (base.element 1 40)
-                  (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes
-                    36).length 1 true = .ok () := by
+              have roomA : access mA (base.element 1 20) 822 1 true = .ok () :=
+                (frameA.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
+              have acc40 : access mA (base.element 1 42)
+                  (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40) sigBytes
+                    40).length 1 true = .ok () := by
                 rw [endsLen]
                 simpa [Reference.element, Nat.add_assoc] using
-                  access_slice frameA.wellFormed roomA 22 648 (by omega) (by omega)
+                  access_slice frameA.wellFormed roomA 22 800 (by omega) (by omega)
               obtain ⟨mw, ww⟩ := write_succeeds acc40
-              have frameW := frameA.write ww ⟨(base.element 1 18, 1 * 670), by simp, by
+              have frameW := frameA.write ww ⟨(base.element 1 20, 1 * 822), by simp, by
                 simp [Within, Reference.element, endsLen] <;> omega⟩ (by simpa [Reference.element] using baseOld)
               have copy := copy_step (body := $body) (pc := 134)
                 (frame := wotsFrame memory buffer message signature hashAt digitsAt endsAt home4 home6 tmp value)
-                (slot := 2) rfl endsValidA rfl rfl rfl rfl (by show (0 : Nat) < 648; decide) (frameA.caller_valid formed sv40)
-                sw40 swr40 sa40 (by show 648 ≤ s40.length; omega) endsReadA ww
+                (slot := 2) rfl endsValidA rfl rfl rfl rfl (by show (0 : Nat) < 800; decide) (frameA.caller_valid formed sv40)
+                sw40 swr40 sa40 (by show 800 ≤ s40.length; omega) endsReadA ww
               have bvW := frameW.caller_valid formed valid
               have readOnlyStep : modelStep (some (.memory .spanReadOnly)) $body 136
                   (wotsFrame memory buffer message signature hashAt digitsAt endsAt home4 home6 tmp value)
@@ -858,8 +858,8 @@ elab_rules : command
                   Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
               have kvW := frameW.caller_valid formed kValid
               cil_loop_advance [wotsFrame, endsValidA, frameA.caller_slice formed cut40, frameA.caller_valid formed valid,
-                width, writable, copy, readOnlyStep, kvW, show 40 ≤ buffer.length by omega]
-              have rP : read mw base 18 1 = .ok P :=
+                width, writable, copy, readOnlyStep, kvW, show 42 ≤ buffer.length by omega]
+              have rP : read mw base 20 1 = .ok P :=
                 frameW.confined.read_apart formed prefixRead (fun entry member => by
                   simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
                   rcases member with rfl | rfl
@@ -868,19 +868,19 @@ elab_rules : command
                     · exact Or.inl (Ne.symm h)
                     · exact Or.inr (Or.inr (by dsimp only at h ⊢; omega))
                     · exact Or.inr (Or.inl (by dsimp only at h ⊢; omega)))
-              have roomW : access mw (base.element 1 18) 670 1 true = .ok () :=
-                (frameW.confined.access_write _ (by simpa [Reference.element] using baseOld) 670 1).trans room
+              have roomW : access mw (base.element 1 20) 822 1 true = .ok () :=
+                (frameW.confined.access_write _ (by simpa [Reference.element] using baseOld) 822 1).trans room
               have addrW := returnedA.after_write_apart ww (Or.inr (Or.inl (by
                 dsimp only; simp only [Reference.element, addressBytes_length]; omega)))
-              have rAddr : read mw { base with offset := base.offset + 18 } 22 1 =
+              have rAddr : read mw { base with offset := base.offset + 20 } 22 1 =
                   .ok (addressBytes layer tree 1 leaf 0 0) := by
                 have r := addrW.read frameW.wellFormed (by decide)
                   (access_slice_zero frameW.wellFormed roomW _ (by rw [addressBytes_length]; decide)
                     (by rw [addressBytes_length]; decide))
                 rw [addressBytes_length] at r
                 simpa [elementBytes_one, Reference.element] using r
-              have rEnds : read mw { base with offset := base.offset + (18 + 22) } 648 1 = .ok
-                  (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes 36) := by
+              have rEnds : read mw { base with offset := base.offset + (20 + 22) } 800 1 = .ok
+                  (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40) sigBytes 40) := by
                 have r := write_readback _ _ _ _ _ ww
                 rw [endsLen] at r
                 simpa [Reference.element] using r
@@ -891,10 +891,10 @@ elab_rules : command
                 rw [← address, ← width]; first | exact bvW | simpa [SpanView.validate] using bvW
               have stackW : mw.stackLimit = memory.stackLimit :=
                 (write_stackLimit ww).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedA).trans limit)
-              have kAccW : access mw keyAt 18 1 true = .ok () := (frameW.confined.access_write keyAt keyOld 18 1).trans kAccess
+              have kAccW : access mw keyAt 20 1 true = .ok () := (frameW.confined.access_write keyAt keyOld 20 1).trans kAccess
               refine CIL.Safety.loop_terminates_call thHolds ((⟨.address base, buffer.length, 1, false⟩ : SpanView),
-                base, (648 : W32), P ++ addressBytes layer tree 1 leaf 0 0 ++
-                  wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes 36,
+                base, (800 : W32), P ++ addressBytes layer tree 1 leaf 0 0 ++
+                  wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 40) sigBytes 40,
                 key, keyAt)
                 (by cil_lookup [wotsFrame]) wotsKeyThSite.call
                 (by cil_checked_step_normalized [CIL.truth, wotsFrame, roValid', kvW, width, writable, kWidth, kWritable,
@@ -916,7 +916,7 @@ elab_rules : command
               have frameT := frameW.after_confined confinedT formedT
                 (fun entry member => by
                   simp only [List.mem_singleton] at member; subst member
-                  exact ⟨(keyAt, 1 * 18), by simp, by simp [Within]⟩)
+                  exact ⟨(keyAt, 1 * 20), by simp, by simp [Within]⟩)
                 (fun entry member => by simp only [List.mem_singleton] at member; subst member; exact keyOld)
               have owned : ∀ id ∈ (wotsFrame memory buffer message signature hashAt digitsAt endsAt home4 home6 tmp value).owned,
                   memory.nextIdentity ≤ id := by
@@ -937,7 +937,7 @@ elab_rules : command
                 · simp only [wotsContract, WotsCall.digits, wotsHash]
                   exact (decide_eq_true (totalDef.trans ok)).symm
                 · simp only [wotsContract, WotsCall.keyAt]
-                  rw [(leaveFrame_preserves_memory_below _ _ _ owned).read keyAt keyOld 18 1]
+                  rw [(leaveFrame_preserves_memory_below _ _ _ owned).read keyAt keyOld 20 1]
                   first | exact returnedT | simpa [wotsKey] using returnedT
               cil_loop_finish
               all_goals first
@@ -954,7 +954,7 @@ elab_rules : command
             · rw [fresh1]; exact enteredGrows
             · exact h4.1
             · exact h6.1
-          have framedD := (frameD.confined.widen (large := [(base.element 1 18, 1 * 670), (keyAt, 1 * 18)])
+          have framedD := (frameD.confined.widen (large := [(base.element 1 20, 1 * 822), (keyAt, 1 * 20)])
             (by simp)).after_leaveFrame owned
           have rejected : wotsContract.Returns ⟨buffer, base, layer, tree, leaf, message, messageAt, signature, signatureAt,
               key, keyAt, P, M, sigBytes⟩ memory

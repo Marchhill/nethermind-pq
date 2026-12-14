@@ -15,25 +15,25 @@ namespace LeanSphincsProof
 open leanSphincs.Spec
 
 /-- The bytes of a public key: `P` and the root. -/
-scoped notation "pkLen" => 36
+scoped notation "pkLen" => 40
 /-- The bytes of a message. -/
-scoped notation "msgLen" => 36
+scoped notation "msgLen" => 40
 /-- The bytes of a signature. -/
-scoped notation "sigLen" => 5646
+scoped notation "sigLen" => 6772
 /-- The bytes of `P` and an address, which every tweakable hash input starts with. -/
-scoped notation "thHeaderLen" => 40
+scoped notation "thHeaderLen" => 42
 /-- The bytes of a FORS tree's part of the opening: the secret and the path. -/
-scoped notation "forsPartLen" => 198
+scoped notation "forsPartLen" => 220
 /-- The bytes of the FORS opening: one part per tree. -/
-scoped notation "forsOpeningLen" => 3168
+scoped notation "forsOpeningLen" => 3740
 /-- The bytes of a layer's WOTS signature: the counter and one value per chain. -/
-scoped notation "layerSigLen" => 652
+scoped notation "layerSigLen" => 804
 /-- The bytes of `Climb`'s buffer: a hash input over two nodes. -/
-scoped notation "climbBufLen" => 76
+scoped notation "climbBufLen" => 82
 /-- The bytes of `ForsPublicKey`'s buffer: a hash input over the roots. -/
-scoped notation "forsBufLen" => 328
+scoped notation "forsBufLen" => 382
 /-- The bytes of `Verify`'s key buffer, which `WotsPublicKey` takes: a hash input over the chain ends. -/
-scoped notation "verifyBufLen" => 688
+scoped notation "verifyBufLen" => 842
 
 theorem pkLen_eq : pkLen = 2 * N := rfl
 theorem msgLen_eq : msgLen = MSG_LEN := rfl

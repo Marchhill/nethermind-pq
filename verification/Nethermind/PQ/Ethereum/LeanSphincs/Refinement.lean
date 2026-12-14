@@ -2,7 +2,7 @@ import Specs.LeanSphincs.Spec
 import Nethermind.PQ.Ethereum.LeanSphincs.Model
 
 /-!
-# The words of `LeanSphincsN18Core` are the specification's numbers
+# The words of `LeanSphincsN20Core` are the specification's numbers
 
 For each of the three layers, the functions of `Model.lean` agree with `formal/Scheme/Spec.lean` of
 ethereum/lean-sphincs: the heights are `LAYERS`, the layer offsets are where `verify` takes each layer's part of the
@@ -40,7 +40,7 @@ theorem position_eq (index : BitVec 32) (layer : Fin 3) :
       simp only [Nat.shiftRight_eq_div_pow, Nat.div_div_eq_div_mul]
       refine ⟨?_, ?_⟩
       · rw [Nat.mod_eq_of_lt (show index.toNat < 18446744073709551616 by omega)]
-      · first | exact low _ 5 | exact low _ 18 | simp
+      · first | exact low _ 5 | exact low _ 20 | simp
 
 #print axioms height_eq
 #print axioms layerOffset_eq
@@ -146,15 +146,15 @@ private theorem byte_toUInt8 (byte : BitVec 8) : byte.toNat.toUInt8.toNat = byte
   have := byte.isLt
   simp
 
-/-- The FORS indices `SplitDigest` writes from a 32-byte hash are those `digest` takes from its first 20 bytes. -/
-theorem forsIndex_eq (bytes : List (BitVec 8)) (long : bytes.length = 32) (c : Nat) (inside : c < 16) :
+/-- The FORS indices `SplitDigest` writes from a 32-byte hash are those `digest` takes from its first 22 bytes. -/
+theorem forsIndex_eq (bytes : List (BitVec 8)) (long : bytes.length = 32) (c : Nat) (inside : c < 17) :
     (forsIndex bytes c).toNat =
-      toNat ((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).take 20) / 2 ^ (160 - A * (c + 1)) % 2 ^ A := by
-  let prefix20 := (bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).take 20
-  have length : prefix20.length = 20 := by simp [prefix20, long]
-  have first := toNat_byte prefix20 (10 * c / 8) (by omega)
-  have second := toNat_byte prefix20 (10 * c / 8 + 1) (by omega)
-  simp only [length, prefix20, List.getElem_take, List.getElem_map, byte_toUInt8] at first second
+      toNat ((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).take 22) / 2 ^ (176 - A * (c + 1)) % 2 ^ A := by
+  let prefix22 := (bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).take 22
+  have length : prefix22.length = 22 := by simp [prefix22, long]
+  have first := toNat_byte prefix22 (10 * c / 8) (by omega)
+  have second := toNat_byte prefix22 (10 * c / 8 + 1) (by omega)
+  simp only [length, prefix22, List.getElem_take, List.getElem_map, byte_toUInt8] at first second
   have get (i : Nat) (h : i < bytes.length) : bytes.getD i 0 = bytes[i] := by
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
   have hi := (bytes[10 * c / 8]'(by omega)).isLt
@@ -165,10 +165,10 @@ theorem forsIndex_eq (bytes : List (BitVec 8)) (long : bytes.length = 32) (c : N
   -- The ten bits sit `6 - 10 c % 8` bits above the two bytes' low end.
   have r := Nat.mod_lt (10 * c) (show 0 < 8 by decide)
   have even : 10 * c % 8 ≤ 6 := by omega
-  have shift : 160 - A * (c + 1) = 8 * (20 - 1 - (10 * c / 8 + 1)) + (6 - 10 * c % 8) := by
+  have shift : 176 - A * (c + 1) = 8 * (22 - 1 - (10 * c / 8 + 1)) + (6 - 10 * c % 8) := by
     simp only [A]; omega
   rw [shift, Nat.pow_add, Nat.pow_mul, show (2 : Nat) ^ 8 = 256 from rfl, ← Nat.div_div_eq_div_mul]
-  generalize window : toNat prefix20 / 256 ^ (20 - 1 - (10 * c / 8 + 1)) = w at second
+  generalize window : toNat prefix22 / 256 ^ (22 - 1 - (10 * c / 8 + 1)) = w at second
   have upper : w / 256 % 256 = (bytes[10 * c / 8]'(by omega)).toNat := by
     rw [← first, ← window, Nat.div_div_eq_div_mul, ← Nat.pow_succ]
     congr 3; omega
@@ -182,25 +182,25 @@ theorem forsIndex_eq (bytes : List (BitVec 8)) (long : bytes.length = 32) (c : N
   rw [← pair, show (2 : Nat) ^ 10 = 1024 from rfl, ← Nat.mod_mul_right_div_self, Nat.mod_mod_of_dvd _ wide]
   exact Nat.mod_mul_right_div_self _ _ _
 
-/-- The hypertree index `SplitDigest` returns from a 32-byte hash is the index `digest` takes from bytes 20 to 23. -/
+/-- The hypertree index `SplitDigest` returns from a 32-byte hash is the index `digest` takes from bytes 22 to 26. -/
 theorem leafIndex_eq (bytes : List (BitVec 8)) (long : bytes.length = 32) :
-    (leafIndex bytes).toNat = toNat (((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).drop 20).take 3) % 2 ^ 23 * 2 ^ 5 +
-      ((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).getD 23 0).toNat % 2 ^ 5 := by
+    (leafIndex bytes).toNat = toNat (((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).drop 22).take 4) % 2 ^ 25 * 2 ^ 5 +
+      ((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).getD 26 0).toNat % 2 ^ 5 := by
   have get (i : Nat) (h : i < bytes.length) : bytes.getD i 0 = bytes[i] := by
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
-  have three : ((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).drop 20).take 3 =
-      [bytes[20].toNat.toUInt8, bytes[21].toNat.toUInt8, bytes[22].toNat.toUInt8] := by
+  have four : ((bytes.map (fun byte : BitVec 8 => byte.toNat.toUInt8)).drop 22).take 4 =
+      [bytes[22].toNat.toUInt8, bytes[23].toNat.toUInt8, bytes[24].toNat.toUInt8, bytes[25].toNat.toUInt8] := by
     apply List.ext_getElem
     · simp [long]
     · intro i h₁ h₂
       simp only [List.length_take, List.length_drop, List.length_map, long] at h₁
       match i, h₁ with
-      | 0, _ | 1, _ | 2, _ => simp
-  have b20 := bytes[20].isLt; have b21 := bytes[21].isLt; have b22 := bytes[22].isLt
-  have b23 := bytes[23].isLt
-  rw [three, toNat_cons, toNat_cons, toNat_cons]
-  simp only [leafIndex, get 20 (by omega), get 21 (by omega), get 22 (by omega), get 23 (by omega),
-    List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (show 23 < bytes.length by omega),
+      | 0, _ | 1, _ | 2, _ | 3, _ => simp
+  have b22 := bytes[22].isLt; have b23 := bytes[23].isLt; have b24 := bytes[24].isLt
+  have b25 := bytes[25].isLt; have b26 := bytes[26].isLt
+  rw [four, toNat_cons, toNat_cons, toNat_cons, toNat_cons]
+  simp only [leafIndex, get 22 (by omega), get 23 (by omega), get 24 (by omega), get 25 (by omega), get 26 (by omega),
+    List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (show 26 < bytes.length by omega),
     Option.map_some, Option.getD_some, byte_toUInt8, BitVec.toNat_ofNat, toNat, List.foldl_nil,
     List.length_cons, List.length_nil]
   rw [Nat.mod_eq_of_lt (by omega)]
@@ -231,10 +231,10 @@ theorem digestInputBytes_eq (rs ps os ms : List (BitVec 8)) :
   simp only [digestInputBytes, List.map_append, context, FRAME, List.append_assoc]
   rfl
 
-/-- The 18 bytes `Th` writes for the bytes `P ‖ address ‖ x` are `th P address x`. -/
+/-- The 20 bytes `Th` writes for the bytes `P ‖ address ‖ x` are `th P address x`. -/
 theorem thBytes_eq (bytes : List (BitVec 8)) (P address x : Bytes)
     (input : bytes.map (·.toNat.toUInt8) = P ++ address ++ x) :
-    ((keccakBytes bytes).take 18).map (·.toNat.toUInt8) = th P address x := by
+    ((keccakBytes bytes).take 20).map (·.toNat.toUInt8) = th P address x := by
   have byte (b : UInt8) : (BitVec.ofNat 8 b.toNat).toNat.toUInt8 = b := by
     apply UInt8.toNat.inj
     simp [Nat.mod_eq_of_lt b.toNat_lt]
@@ -271,8 +271,8 @@ theorem digest_eq_split (rs ps os ms bytes : List (BitVec 8)) (long : bytes.leng
   unfold digest
   change _ = (let d := keccak256 (rs.map (·.toNat.toUInt8) ++ ps.map (·.toNat.toUInt8) ++
     os.map (·.toNat.toUInt8) ++ FRAME ++ ms.map (·.toNat.toUInt8));
-    (toNat ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5,
-      (List.range K).map (fun c => toNat (d.take 20) / 2 ^ (160 - A * (c + 1)) % 2 ^ A)))
+    (toNat ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5,
+      (List.range K).map (fun c => toNat (d.take 22) / 2 ^ (176 - A * (c + 1)) % 2 ^ A)))
   rw [hashed]
   apply Prod.ext
   · exact leafIndex_eq bytes long
@@ -351,18 +351,18 @@ private theorem bit_iff (position : BitVec 32) (z : Nat) :
 /-- `climbNode` is the specification's `climb` through the tree whose nodes are `th` at
     `(layer, tree, type, keyPair)`, from the node `start`, the leaf at `position` and the siblings of `pathBytes`. -/
 theorem climbNode_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (type keyPair position : BitVec 32)
-    (pathBytes start : List (BitVec 8)) (height : Nat) (short : height ≤ 18) (long : pathBytes.length = 18 * height) :
+    (pathBytes start : List (BitVec 8)) (height : Nat) (short : height ≤ 20) (long : pathBytes.length = 20 * height) :
     (climbNode P layer tree type keyPair position pathBytes height start).map (·.toNat.toUInt8) =
       climb (fun z i x => th (P.map (·.toNat.toUInt8)) (adrs layer.toNat tree.toNat type.toNat keyPair.toNat z i) x)
         (start.map (·.toNat.toUInt8)) position.toNat (chunks (pathBytes.map (·.toNat.toUInt8)) N) := by
   have pieces : chunks (pathBytes.map (·.toNat.toUInt8)) N =
-      (List.range height).map fun i => ((pathBytes.map (·.toNat.toUInt8)).drop (18 * i)).take 18 := by
-    rw [chunks, N, show (18 : Nat) = 17 + 1 from rfl, toChunks_eq_blocks]
-    exact blocks_range 17 height _ (by simp [long])
+      (List.range height).map fun i => ((pathBytes.map (·.toNat.toUInt8)).drop (20 * i)).take 20 := by
+    rw [chunks, N, show (20 : Nat) = 19 + 1 from rfl, toChunks_eq_blocks]
+    exact blocks_range 19 height _ (by simp [long])
   rw [pieces, climb]
   suffices step : ∀ h, h ≤ height →
       (climbNode P layer tree type keyPair position pathBytes h start).map (·.toNat.toUInt8) =
-        (((List.range h).map fun i => ((pathBytes.map (·.toNat.toUInt8)).drop (18 * i)).take 18).zipIdx.foldlM
+        (((List.range h).map fun i => ((pathBytes.map (·.toNat.toUInt8)).drop (20 * i)).take 20).zipIdx.foldlM
           (m := Id) (fun value (sibling, z) =>
             th (P.map (·.toNat.toUInt8))
               (adrs layer.toNat tree.toNat type.toNat keyPair.toNat (z + 1) (position.toNat / 2 ^ (z + 1)))
@@ -431,7 +431,7 @@ private theorem climb_fors (P : Bytes) (tree leaf c s : Nat) (value : Bytes) (pa
 /-- The root `ForsPublicKey` computes for tree `c` from its part of the opening is the specification's: `climb`
     through `forsNode` of tree `c` from the leaf of the opened secret. -/
 private theorem forsRoot_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (c : Nat)
-    (index : BitVec 32) (part : List (BitVec 8)) (small : c < 16) (inside : index.toNat < 2 ^ A)
+    (index : BitVec 32) (part : List (BitVec 8)) (small : c < 17) (inside : index.toNat < 2 ^ A)
     (long : part.length = forsPartLen) :
     (forsRoot P tree leaf c index part).map (·.toNat.toUInt8) =
       climb (forsNode (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat c)
@@ -444,36 +444,36 @@ private theorem forsRoot_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : Bit
     simp only [forsPosition, BitVec.toNat_add, BitVec.toNat_shiftLeft, cNat, Nat.shiftLeft_eq, A] at inside ⊢
     omega
   have start : ((keccakBytes (P ++ addressBytes 0#32 tree 3#32 leaf 0#32 (forsPosition c index) ++
-      part.take 18)).take 18).map (·.toNat.toUInt8) =
+      part.take 20)).take 20).map (·.toNat.toUInt8) =
       th (P.map (·.toNat.toUInt8)) (adrs 0 tree.toNat FORS_TREE leaf.toNat 0 (c * 2 ^ (A - 0) + index.toNat))
         ((part.map (·.toNat.toUInt8)).take N) := by
     apply thBytes_eq
     rw [List.map_append, List.map_append, addressBytes_eq, position]
     simp [List.map_take, N, FORS_TREE]
   have count : (chunks ((part.map (·.toNat.toUInt8)).drop N) N).length = 10 := by
-    rw [chunks, N, show (18 : Nat) = 17 + 1 from rfl, toChunks_eq_blocks,
-      blocks_range 17 10 ((part.map (·.toNat.toUInt8)).drop (17 + 1)) (by simp [long])]
+    rw [chunks, N, show (20 : Nat) = 19 + 1 from rfl, toChunks_eq_blocks,
+      blocks_range 19 10 ((part.map (·.toNat.toUInt8)).drop (19 + 1)) (by simp [long])]
     simp
-  rw [forsRoot, climbNode_eq P 0#32 tree 3#32 leaf (forsPosition c index) (part.drop 18) _ 10 (by decide)
+  rw [forsRoot, climbNode_eq P 0#32 tree 3#32 leaf (forsPosition c index) (part.drop 20) _ 10 (by decide)
       (by simp [long]), start, position,
-    show (part.drop 18).map (·.toNat.toUInt8) = (part.map (·.toNat.toUInt8)).drop N by simp [List.map_drop, N]]
+    show (part.drop 20).map (·.toNat.toUInt8) = (part.map (·.toNat.toUInt8)).drop N by simp [List.map_drop, N]]
   exact climb_fors _ _ _ c index.toNat _ _ (by rw [count]; decide)
 
 /-- The FORS key `ForsPublicKey` writes is `forsPkFromSig` of the indices and the opening. -/
 theorem forsKey_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (indices : List (BitVec 32))
-    (opening : List (BitVec 8)) (count : indices.length = 16) (small : ∀ index ∈ indices, index.toNat < 2 ^ A)
+    (opening : List (BitVec 8)) (count : indices.length = 17) (small : ∀ index ∈ indices, index.toNat < 2 ^ A)
     (long : opening.length = forsOpeningLen) :
     (forsKey P tree leaf indices opening).map (·.toNat.toUInt8) =
       forsPkFromSig (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat (indices.map (·.toNat))
         (opening.map (·.toNat.toUInt8)) := by
-  have key := thBytes_eq (P ++ addressBytes 0#32 tree 4#32 leaf 0#32 0#32 ++ forsRoots P tree leaf indices opening 16)
+  have key := thBytes_eq (P ++ addressBytes 0#32 tree 4#32 leaf 0#32 0#32 ++ forsRoots P tree leaf indices opening 17)
     (P.map (·.toNat.toUInt8)) (adrs 0 tree.toNat FORS_ROOTS leaf.toNat)
-    ((forsRoots P tree leaf indices opening 16).map (·.toNat.toUInt8))
+    ((forsRoots P tree leaf indices opening 17).map (·.toNat.toUInt8))
     (by rw [List.map_append, List.map_append, addressBytes_eq] <;> simp [FORS_ROOTS])
   have pieces : chunks (opening.map (·.toNat.toUInt8)) ((A + 1) * N) =
-      (List.range 16).map fun c => ((opening.map (·.toNat.toUInt8)).drop (198 * c)).take 198 := by
-    rw [chunks, show (A + 1) * N = 197 + 1 from rfl, toChunks_eq_blocks]
-    exact blocks_range 197 16 _ (by simp [long])
+      (List.range 17).map fun c => ((opening.map (·.toNat.toUInt8)).drop (220 * c)).take 220 := by
+    rw [chunks, show (A + 1) * N = 219 + 1 from rfl, toChunks_eq_blocks]
+    exact blocks_range 219 17 _ (by simp [long])
   have spec : forsPkFromSig (P.map (·.toNat.toUInt8)) tree.toNat leaf.toNat (indices.map (·.toNat))
       (opening.map (·.toNat.toUInt8)) = th (P.map (·.toNat.toUInt8)) (adrs 0 tree.toNat FORS_ROOTS leaf.toNat)
         (List.flatten (Id.run (((indices.map (·.toNat)).zip (chunks (opening.map (·.toNat.toUInt8))
@@ -486,11 +486,11 @@ theorem forsKey_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (
   apply List.ext_getElem
   · simp [count]
   · intro c inLeft inRight
-    have c16 : c < 16 := by simpa using inLeft
+    have c16 : c < 17 := by simpa using inLeft
     have idx : indices.getD c 0 = indices[c]'(by omega) := by
       simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show c < indices.length by omega),
         Option.getD_some]
-    have partLong : ((opening.drop (198 * c)).take 198).length = 198 := by simp [long]; omega
+    have partLong : ((opening.drop (220 * c)).take 220).length = 220 := by simp [long]; omega
     simp only [List.getElem_map, List.getElem_range, List.getElem_zipIdx, List.getElem_zip, Function.comp_apply,
       Nat.zero_add]
     rw [idx, forsRoot_eq P tree leaf c (indices[c]'(by omega)) _ c16
@@ -500,7 +500,7 @@ theorem forsKey_eq (P : List (BitVec 8)) (tree : BitVec 64) (leaf : BitVec 32) (
 
 /-- Chain `i` of `WotsPublicKey` from `value` at position `start` ends where `chain` does. -/
 private theorem chainEnd_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf : BitVec 32)
-    (i start : Nat) (small : i < 36) (value : List (BitVec 8)) :
+    (i start : Nat) (small : i < 40) (value : List (BitVec 8)) :
     (chainEnd P layer tree leaf (BitVec.ofNat 32 i) start value).map (·.toNat.toUInt8) =
       chain (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat i (value.map (·.toNat.toUInt8)) start
         (W - 1) := by
@@ -530,13 +530,13 @@ private theorem chainEnd_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : Bi
   unfold chainEnd chain
   exact go _ value (fun j member => by simp only [List.mem_range'_1] at member; omega)
 
-/-- A sum of 4-bit digits, at most 36 of them, does not wrap at 32 bits. -/
-private theorem digitSum_toNat (xs : List (BitVec 32)) (small : ∀ x ∈ xs, x.toNat < 16) (short : xs.length ≤ 36) :
+/-- A sum of 4-bit digits, at most 40 of them, does not wrap at 32 bits. -/
+private theorem digitSum_toNat (xs : List (BitVec 32)) (small : ∀ x ∈ xs, x.toNat < 16) (short : xs.length ≤ 40) :
     xs.sum.toNat = (xs.map (·.toNat)).sum ∧ (xs.map (·.toNat)).sum ≤ 15 * xs.length := by
   induction xs with
   | nil => simp
   | cons x xs ih =>
-    have tail : xs.length ≤ 36 := by simp only [List.length_cons] at short; omega
+    have tail : xs.length ≤ 40 := by simp only [List.length_cons] at short; omega
     obtain ⟨eq, le⟩ := ih (fun y member => small y (by simp [member])) tail
     have head := small x (by simp)
     simp only [List.sum_cons, List.map_cons, List.length_cons, BitVec.toNat_add, eq]
@@ -547,8 +547,8 @@ theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) 
     (M signature : List (BitVec 8)) (long : signature.length = layerSigLen) :
     wotsPkFromSig (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
         (signature.map (·.toNat.toUInt8)) =
-      if (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32 then
-        some ((wotsKey P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36)
+      if (digitList (wotsHash P layer tree leaf M (signature.take 4)) 40).sum = 375#32 then
+        some ((wotsKey P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 40)
           signature).map (·.toNat.toUInt8))
       else none := by
   have byte (b : UInt8) : (BitVec.ofNat 8 b.toNat).toNat.toUInt8 = b := by
@@ -564,21 +564,21 @@ theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) 
       (wotsHash P layer tree leaf M (signature.take 4)).map (·.toNat.toUInt8) := by
     simp only [wotsHash, keccakBytes, List.map_map, Function.comp_def, byte, List.map_id', input, keccak256]
     try rfl
-  have digitsEq : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).map (·.toNat) =
+  have digitsEq : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 40).map (·.toNat) =
       digits (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
         ((signature.map (·.toNat.toUInt8)).take 4) :=
     digitList_eq_digits _ _ _ _ _ _ _ (keccak_length _) hashed
-  have small : ∀ x ∈ digitList (wotsHash P layer tree leaf M (signature.take 4)) 36, x.toNat < 16 := by
+  have small : ∀ x ∈ digitList (wotsHash P layer tree leaf M (signature.take 4)) 40, x.toNat < 16 := by
     intro x member
     simp only [digitList, List.mem_map] at member
     obtain ⟨i, -, rfl⟩ := member
     simp only [digit, BitVec.toNat_ofNat]
     omega
-  have lenDigits : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).length = 36 := by
+  have lenDigits : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 40).length = 40 := by
     simp [digitList]
   obtain ⟨sumEq, -⟩ := digitSum_toNat _ small (Nat.le_of_eq lenDigits)
-  have accepts : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32 ↔
-      ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).map (·.toNat)).sum = T := by
+  have accepts : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 40).sum = 375#32 ↔
+      ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 40).map (·.toNat)).sum = T := by
     rw [BitVec.toNat_eq, sumEq]
     try rfl
   have spec : wotsPkFromSig (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
@@ -591,27 +591,27 @@ theorem wotsKey_eq (P : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) 
               ((digits (P.map (·.toNat.toUInt8)) layer.toNat tree.toNat leaf.toNat (M.map (·.toNat.toUInt8))
                 ((signature.map (·.toNat.toUInt8)).take 4)).getD i 0) (W - 1))))) := rfl
   rw [spec, ← digitsEq]
-  by_cases sum : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).sum = 340#32
+  by_cases sum : (digitList (wotsHash P layer tree leaf M (signature.take 4)) 40).sum = 375#32
   · rw [if_pos sum, if_neg (fun different => different (accepts.mp sum))]
     refine congrArg some ?_
     have key := thBytes_eq (P ++ addressBytes layer tree 1#32 leaf 0#32 0#32 ++
-        wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36) signature 36)
+        wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 40) signature 40)
       (P.map (·.toNat.toUInt8)) (adrs layer.toNat tree.toNat WOTS_PK leaf.toNat)
-      ((wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 36) signature
-        36).map (·.toNat.toUInt8))
+      ((wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (signature.take 4)) 40) signature
+        40).map (·.toNat.toUInt8))
       (by rw [List.map_append, List.map_append, addressBytes_eq]; try rfl)
     have pieces : chunks ((signature.map (·.toNat.toUInt8)).drop 4) N =
-        (List.range 36).map fun i => (((signature.map (·.toNat.toUInt8)).drop 4).drop (18 * i)).take 18 := by
-      rw [chunks, N, show (18 : Nat) = 17 + 1 from rfl, toChunks_eq_blocks]
-      exact blocks_range 17 36 _ (by simp [long])
+        (List.range 40).map fun i => (((signature.map (·.toNat.toUInt8)).drop 4).drop (20 * i)).take 20 := by
+      rw [chunks, N, show (20 : Nat) = 19 + 1 from rfl, toChunks_eq_blocks]
+      exact blocks_range 19 40 _ (by simp [long])
     rw [wotsKey, key, List.idRun_mapM, pieces, wotsEnds, List.map_flatten, List.map_map]
     refine congrArg (th _ _) (congrArg List.flatten ?_)
     apply List.ext_getElem
     · simp
     · intro i inLeft inRight
-      have i36 : i < 36 := by simpa using inLeft
-      have start : ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).map (·.toNat)).getD i 0 =
-          ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 36).getD i 0).toNat := by
+      have i36 : i < 40 := by simpa using inLeft
+      have start : ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 40).map (·.toNat)).getD i 0 =
+          ((digitList (wotsHash P layer tree leaf M (signature.take 4)) 40).getD i 0).toNat := by
         rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map,
           List.getElem?_eq_getElem (by rw [lenDigits]; exact i36)]
         rfl
@@ -646,10 +646,10 @@ theorem beq_map (xs ys : List (BitVec 8)) :
         congrArg (List.map fun u : UInt8 => BitVec.ofNat 8 u.toNat) same)
     rw [beq_eq_false_iff_ne.mpr differ, beq_eq_false_iff_ne.mpr equal]
 
-private theorem height_small : ∀ layer : Fin 3, (height (BitVec.ofNat 32 layer)).toNat ≤ 18 := by decide
+private theorem height_small : ∀ layer : Fin 3, (height (BitVec.ofNat 32 layer)).toNat ≤ 20 := by decide
 
 private theorem layer_fits : ∀ layer : Fin 3,
-    (layerOffset (BitVec.ofNat 32 layer)).toNat + layerSigLen + 18 * (height (BitVec.ofNat 32 layer)).toNat ≤ sigLen := by
+    (layerOffset (BitVec.ofNat 32 layer)).toNat + layerSigLen + 20 * (height (BitVec.ofNat 32 layer)).toNat ≤ sigLen := by
   decide
 
 /-- Layer `layer` of `verifyBytes` is the specification's `verifyLayer` on the layer's part of the signature. -/
@@ -667,9 +667,9 @@ theorem verifyLayer_eq (P : List (BitVec 8)) (index : BitVec 32) (layer : Fin 3)
   have place : ((positionTree index (BitVec.ofNat 32 layer)).toNat, (positionLeaf index (BitVec.ofNat 32 layer)).toNat) =
       position index.toNat layer := position_eq index layer
   generalize partDef : ((signature.drop (layerOffset (BitVec.ofNat 32 layer)).toNat).take
-    (652 + 18 * (height (BitVec.ofNat 32 layer)).toNat)) = part
+    (804 + 20 * (height (BitVec.ofNat 32 layer)).toNat)) = part
   have short := height_small layer
-  have partLength : part.length = 652 + 18 * (height (BitVec.ofNat 32 layer)).toNat := by
+  have partLength : part.length = 804 + 20 * (height (BitVec.ofNat 32 layer)).toNat := by
     rw [← partDef, List.length_take, List.length_drop, long]
     have := layer_fits layer
     omega
@@ -677,31 +677,31 @@ theorem verifyLayer_eq (P : List (BitVec 8)) (index : BitVec 32) (layer : Fin 3)
       ((signature.map (·.toNat.toUInt8)).drop (N + K * (A + 1) * N + layer * (4 + V * N + 5 * N))).take
         (4 + V * N + LAYERS.getD layer 0 * N) := by
     rw [← partDef, List.map_take, List.map_drop, offset, tall,
-      show 652 + 18 * LAYERS.getD layer 0 = 4 + V * N + LAYERS.getD layer 0 * N by simp only [V, N]; omega]
+      show 804 + 20 * LAYERS.getD layer 0 = 4 + V * N + LAYERS.getD layer 0 * N by simp only [V, N]; omega]
   rw [← partMap]
   unfold verifyLayer leanSphincs.Spec.verifyLayer
   dsimp only
   rw [partDef]
   have key := wotsKey_eq P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
-    (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 652) (by simp [partLength])
+    (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 804) (by simp [partLength])
   rw [layerNat] at key
   have placeNat : position index.toNat layer =
       ((positionTree index (BitVec.ofNat 32 layer)).toNat, (positionLeaf index (BitVec.ofNat 32 layer)).toNat) := by
     exact place.symm
   rw [placeNat]
   dsimp only
-  rw [show 4 + V * N = 652 from rfl, ← List.map_take, key]
-  have take4 : (part.take 652).take 4 = part.take 4 := by simp [List.take_take]
+  rw [show 4 + V * N = 804 from rfl, ← List.map_take, key]
+  have take4 : (part.take 804).take 4 = part.take 4 := by simp [List.take_take]
   rw [take4]
   by_cases accepted : (digitList (wotsHash P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
-      (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 4)) 36).sum = 340#32
+      (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 4)) 40).sum = 375#32
   · simp only [accepted, ↓reduceIte, Option.map_some]
     have climbed := climbNode_eq P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer)) 2#32 0#32
-      (positionLeaf index (BitVec.ofNat 32 layer)) (part.drop 652)
+      (positionLeaf index (BitVec.ofNat 32 layer)) (part.drop 804)
       (wotsKey P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
         (positionLeaf index (BitVec.ofNat 32 layer))
         (digitList (wotsHash P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
-          (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 4)) 36) (part.take 652))
+          (positionLeaf index (BitVec.ofNat 32 layer)) node (part.take 4)) 40) (part.take 804))
       (height (BitVec.ofNat 32 layer)).toNat short (by simp [partLength])
     rw [climbed, layerNat, List.map_drop]
     rfl
@@ -717,51 +717,51 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
     verifyBytes publicKey message signature =
       verify (publicKey.map (·.toNat.toUInt8)) (message.map (·.toNat.toUInt8)) (signature.map (·.toNat.toUInt8)) := by
   unfold verifyBytes verify
-  simp only [List.length_map, show 2 * N = 36 from rfl, show MSG_LEN = 36 from rfl, show SIG = 5646 from rfl]
-  by_cases lengths : publicKey.length ≠ 36 ∨ message.length ≠ 36 ∨ signature.length ≠ 5646
+  simp only [List.length_map, show 2 * N = 40 from rfl, show MSG_LEN = 40 from rfl, show SIG = 6772 from rfl]
+  by_cases lengths : publicKey.length ≠ 40 ∨ message.length ≠ 40 ∨ signature.length ≠ 6772
   · rw [if_pos lengths, if_pos lengths]; rfl
   rw [if_neg lengths, if_neg lengths]
   simp only [not_or, Decidable.not_not] at lengths
   obtain ⟨pkLong, mLong, sigLong⟩ := lengths
-  generalize hashDef : keccakBytes (digestInputBytes (signature.take 18) (publicKey.take 18) (publicKey.drop 18)
+  generalize hashDef : keccakBytes (digestInputBytes (signature.take 20) (publicKey.take 20) (publicKey.drop 20)
     message) = hash
   have hashLong : hash.length = 32 := hashDef ▸ keccak_length _
-  have split := digest_eq_split (signature.take 18) (publicKey.take 18) (publicKey.drop 18) message hash hashLong
+  have split := digest_eq_split (signature.take 20) (publicKey.take 20) (publicKey.drop 20) message hash hashLong
     (by rw [← hashDef, keccakBytes_map])
   simp only [List.map_take, List.map_drop] at split
   try simp only [id_bind, id_map]
-  rw [show N = 18 from rfl, ← split]
+  rw [show N = 20 from rfl, ← split]
   try simp only [id_bind, id_map]
   have place := position_eq (leafIndex hash) 0
   rw [show position (leafIndex hash).toNat 0 = ((positionTree (leafIndex hash) 0#32).toNat,
     (positionLeaf (leafIndex hash) 0#32).toNat) from place.symm]
   try simp only [id_bind, id_map]
-  have indicesLong : (forsIndices hash 16).length = 16 := by simp [forsIndices]
-  have indicesSmall : ∀ index ∈ forsIndices hash 16, index.toNat < 2 ^ A := by
+  have indicesLong : (forsIndices hash 17).length = 17 := by simp [forsIndices]
+  have indicesSmall : ∀ index ∈ forsIndices hash 17, index.toNat < 2 ^ A := by
     intro index member
     simp only [forsIndices, List.mem_map] at member
     obtain ⟨c, -, rfl⟩ := member
     simp only [forsIndex, BitVec.toNat_ofNat]
     rw [show 2 ^ A = 1024 from rfl]
     exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.mod_lt _ (by decide))
-  have fors := forsKey_eq (publicKey.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
-    (forsIndices hash 16) ((signature.drop 18).take 3168) indicesLong indicesSmall (by simp [sigLong])
+  have fors := forsKey_eq (publicKey.take 20) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
+    (forsIndices hash 17) ((signature.drop 20).take 3740) indicesLong indicesSmall (by simp [sigLong])
   simp only [List.map_take, List.map_drop] at fors
-  rw [show K * (A + 1) * 18 = 3168 from rfl, show K = 16 from rfl, ← fors]
+  rw [show K * (A + 1) * 20 = 3740 from rfl, show K = 17 from rfl, ← fors]
   try simp only [id_bind, id_map]
-  have layer0 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 0 signature
-  have layer1 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 1 signature
-  have layer2 := verifyLayer_eq (publicKey.take 18) (leafIndex hash) 2 signature
-  simp only [show N = 18 from rfl, show K = 16 from rfl, show A = 10 from rfl, show V = 36 from rfl,
-    show LAYERS.getD 0 0 = 5 from rfl, show LAYERS.getD 1 0 = 5 from rfl, show LAYERS.getD 2 0 = 18 from rfl,
+  have layer0 := verifyLayer_eq (publicKey.take 20) (leafIndex hash) 0 signature
+  have layer1 := verifyLayer_eq (publicKey.take 20) (leafIndex hash) 1 signature
+  have layer2 := verifyLayer_eq (publicKey.take 20) (leafIndex hash) 2 signature
+  simp only [show N = 20 from rfl, show K = 17 from rfl, show A = 10 from rfl, show V = 40 from rfl,
+    show LAYERS.getD 0 0 = 5 from rfl, show LAYERS.getD 1 0 = 5 from rfl, show LAYERS.getD 2 0 = 20 from rfl,
     List.map_take, List.map_drop, List.drop_drop, Fin.val_zero, Fin.val_one, Fin.val_two] at layer0 layer1 layer2 ⊢
-  have rest2 : ((signature.map (·.toNat.toUInt8)).drop 4670).take 976 = (signature.map (·.toNat.toUInt8)).drop 4670 :=
+  have rest2 : ((signature.map (·.toNat.toUInt8)).drop 5568).take 1204 = (signature.map (·.toNat.toUInt8)).drop 5568 :=
     List.take_of_length_le (by simp [sigLong])
   simp only [verifyLayers, Option.bind_some]
-  generalize keyDef : forsKey (publicKey.take 18) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
-    (forsIndices hash 16) ((signature.drop 18).take 3168) = key
+  generalize keyDef : forsKey (publicKey.take 20) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
+    (forsIndices hash 17) ((signature.drop 20).take 3740) = key
   rw [keyDef] at *
-  cases first : verifyLayer (publicKey.take 18) (leafIndex hash) 0#32 signature key with
+  cases first : verifyLayer (publicKey.take 20) (leafIndex hash) 0#32 signature key with
   | none =>
     have spec := layer0 key sigLong
     rw [first] at spec
@@ -774,7 +774,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
     simp only [Option.map_some] at spec
     simp only [Option.bind_some, ← spec]
     try simp only [id_bind, id_map]
-    cases second : verifyLayer (publicKey.take 18) (leafIndex hash) 1#32 signature node0 with
+    cases second : verifyLayer (publicKey.take 20) (leafIndex hash) 1#32 signature node0 with
     | none =>
       have spec1 := layer1 node0 sigLong
       rw [second] at spec1
@@ -787,7 +787,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
       simp only [Option.map_some] at spec1
       simp only [Option.bind_some, ← spec1]
       try simp only [id_bind, id_map]
-      cases third : verifyLayer (publicKey.take 18) (leafIndex hash) 2#32 signature node1 with
+      cases third : verifyLayer (publicKey.take 20) (leafIndex hash) 2#32 signature node1 with
       | none =>
         have spec2 := layer2 node1 sigLong
         rw [third, rest2] at spec2

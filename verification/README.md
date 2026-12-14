@@ -10,7 +10,7 @@ machine code: the JIT and the .NET runtime are trusted.
 
 One Lake project, one LeanCIL pin and one `gates.json`.
 
-- `Specs/LeanSphincs/` is ethereum/lean-sphincs's `formal/Scheme/` at 164608f, vendored by
+- `Specs/LeanSphincs/` is ethereum/lean-sphincs's `formal/Scheme/` at b8baf1b, vendored by
   `scripts/vendor-lean-sphincs-spec.py` (see [its README](Specs/LeanSphincs/README.md)); `SpecTests/` holds its known
   answers, checked by `#guard` when the library builds.
 - `Nethermind/PQ/Ethereum/LeanSphincs/` mirrors the C# namespace: `Model.lean` writes each verified method as the
@@ -27,7 +27,7 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 
 ## What is proved
 
-| Method of `LeanSphincsN18Core` | Gate | Specification |
+| Method of `LeanSphincsN20Core` | Gate | Specification |
 | --- | --- | --- |
 | `Height(int)` | `Height-scalar`: returns `height` | `height_eq`: `LAYERS` of each layer |
 | `LayerOffset(int)` | `LayerOffset-scalar`: returns `layerOffset` | `layerOffset_eq`: where `verify` takes each layer's part |
@@ -35,13 +35,13 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 | `PositionLeaf(uint, int)` | `PositionLeaf-scalar`: returns `positionLeaf` | `position_eq` |
 | `WriteBigEndian(Span<byte>, ulong, int)` | `WriteBigEndian-scalar`: `writeBigEndianContract`, writes `bigEndian` to the first `width ≤ 8` bytes, nothing else | `bigEndian_eq`: the bytes are `be` |
 | `WriteAddress(Span<byte>, int, ulong, int, uint, uint, uint)` | `WriteAddress-scalar`: `writeAddressContract`, writes `addressBytes` to the first 22 bytes, nothing else, through four calls to `WriteBigEndian` | `addressBytes_eq`: the bytes are `adrs` |
-| `Digits(ReadOnlySpan<byte>, Span<int>)` | `Digits-scalar`: `digitsContract`, writes `digitList` to the first 36 ints of a span apart from the hash, returns their sum | `digit_eq`: of a 32-byte hash, the digits `digits` takes; `digitList_eq_digits`: the 36 digits are `digits` |
-| `WriteDigestInput(Span<byte>, ReadOnlySpan<byte> ×4)` | `WriteDigestInput-scalar`: writes `digestInputBytes` (`r ‖ P ‖ root ‖ 0x00 ‖ 0x28 ‖ Context ‖ message`) to the first 132 bytes of a span apart from its inputs, nothing else | `digestInputBytes_eq`: the bytes are what `digest` hashes; `digest_eq_split`: with `SplitDigest`, the pair is `digest`'s |
-| `SplitDigest(ReadOnlySpan<byte>, Span<int>)` | `SplitDigest-scalar`: writes `forsIndices` to the first 16 ints of a span apart from the hash, returns `leafIndex` | `forsIndex_eq`, `leafIndex_eq`: of a 32-byte hash, the indices `digest` takes; `digest_eq_split` |
-| `Th(ReadOnlySpan<byte>, int, Span<byte>)` | `Th-scalar`: `thContract`, writes the first 18 bytes of `keccakBytes` of the span's first `40 + payload` bytes to a span apart from it, nothing else, given `Keccak256`'s assumed contract | `thBytes_eq`: of `P ‖ address ‖ x`, the bytes are `th` |
-| `Climb(Span<byte>, int, ulong, int, uint, uint, ReadOnlySpan<byte>, int, Span<byte>)` | `Climb-scalar`: `climbContract`, replaces an 18-byte node by `climbNode` of it through a call to `WriteAddress` and one to `Th` per level, writing nothing but the node and bytes 18 to 75 of the buffer, given `Keccak256`'s assumed contract | `climbNode_eq`: the node is `climb`'s through the tree of `th` at the address's layer, tree, type and key pair |
-| `ForsPublicKey(Span<byte>, ulong, uint, ReadOnlySpan<int>, ReadOnlySpan<byte>, Span<byte>)` | `ForsPublicKey-scalar`: `forsContract`, writes `forsKey` to an 18-byte key through calls to `WriteAddress`, `Th` and `Climb` for each of the 16 trees and to `WriteAddress` and `Th` for their roots, writing nothing but the key and bytes 18 to 327 of the buffer, given `Keccak256`'s assumed contract | `forsKey_eq`: of indices below `2^A` and a 3,168-byte opening, the key is `forsPkFromSig`'s |
-| `WotsPublicKey(Span<byte>, int, ulong, uint, ReadOnlySpan<byte>, ReadOnlySpan<byte>, Span<byte>)` | `WotsPublicKey-scalar`: `wotsContract`, returns whether the 36 digits of the message's hash sum to 340 and, if they do, writes `wotsKey` to an 18-byte key through `Keccak256` and `Digits` calls, calls to `WriteAddress` and `Th` for each step of the 36 chains and to `WriteAddress` and `Th` for their ends, writing nothing but the key and bytes 18 to 687 of the buffer, given `Keccak256`'s assumed contract | `wotsKey_eq`: of a 652-byte signature, `wotsPkFromSig` rejects exactly when the digits do not sum to 340, and otherwise returns the key |
+| `Digits(ReadOnlySpan<byte>, Span<int>)` | `Digits-scalar`: `digitsContract`, writes `digitList` to the first 40 ints of a span apart from the hash, returns their sum | `digit_eq`: of a 32-byte hash, the digits `digits` takes; `digitList_eq_digits`: the 40 digits are `digits` |
+| `WriteDigestInput(Span<byte>, ReadOnlySpan<byte> ×4)` | `WriteDigestInput-scalar`: writes `digestInputBytes` (`r ‖ P ‖ root ‖ 0x00 ‖ 0x12 ‖ Context ‖ message`) to the first 120 bytes of a span apart from its inputs, nothing else | `digestInputBytes_eq`: the bytes are what `digest` hashes; `digest_eq_split`: with `SplitDigest`, the pair is `digest`'s |
+| `SplitDigest(ReadOnlySpan<byte>, Span<int>)` | `SplitDigest-scalar`: writes `forsIndices` to the first 17 ints of a span apart from the hash, returns `leafIndex` | `forsIndex_eq`, `leafIndex_eq`: of a 32-byte hash, the indices `digest` takes; `digest_eq_split` |
+| `Th(ReadOnlySpan<byte>, int, Span<byte>)` | `Th-scalar`: `thContract`, writes the first 20 bytes of `keccakBytes` of the span's first `42 + payload` bytes to a span apart from it, nothing else, given `Keccak256`'s assumed contract | `thBytes_eq`: of `P ‖ address ‖ x`, the bytes are `th` |
+| `Climb(Span<byte>, int, ulong, int, uint, uint, ReadOnlySpan<byte>, int, Span<byte>)` | `Climb-scalar`: `climbContract`, replaces a 20-byte node by `climbNode` of it through a call to `WriteAddress` and one to `Th` per level, writing nothing but the node and bytes 20 to 81 of the buffer, given `Keccak256`'s assumed contract | `climbNode_eq`: the node is `climb`'s through the tree of `th` at the address's layer, tree, type and key pair |
+| `ForsPublicKey(Span<byte>, ulong, uint, ReadOnlySpan<int>, ReadOnlySpan<byte>, Span<byte>)` | `ForsPublicKey-scalar`: `forsContract`, writes `forsKey` to a 20-byte key through calls to `WriteAddress`, `Th` and `Climb` for each of the 17 trees and to `WriteAddress` and `Th` for their roots, writing nothing but the key and bytes 20 to 381 of the buffer, given `Keccak256`'s assumed contract | `forsKey_eq`: of indices below `2^A` and a 3,740-byte opening, the key is `forsPkFromSig`'s |
+| `WotsPublicKey(Span<byte>, int, ulong, uint, ReadOnlySpan<byte>, ReadOnlySpan<byte>, Span<byte>)` | `WotsPublicKey-scalar`: `wotsContract`, returns whether the 40 digits of the message's hash sum to 375 and, if they do, writes `wotsKey` to a 20-byte key through `Keccak256` and `Digits` calls, calls to `WriteAddress` and `Th` for each step of the 40 chains and to `WriteAddress` and `Th` for their ends, writing nothing but the key and bytes 20 to 841 of the buffer, given `Keccak256`'s assumed contract | `wotsKey_eq`: of a 804-byte signature, `wotsPkFromSig` rejects exactly when the digits do not sum to 375, and otherwise returns the key |
 | `Verify(ReadOnlySpan<byte> ×3)` | `Verify-scalar`: `verifyContract`, returns `verifyBytes` of a public key, message and signature, writing no caller memory, through calls to `WriteDigestInput`, `Keccak256`, `SplitDigest`, `ForsPublicKey`, and for each of the three layers `PositionTree`, `PositionLeaf`, `Height`, `LayerOffset`, `WotsPublicKey` and `Climb`, then comparing the node with the root through `SequenceEqual`, given `Keccak256`'s assumed contract | `verify_eq`: the result is `verify`'s |
 
 `Th`, `Climb`, `ForsPublicKey`, `WotsPublicKey` and `Verify` hash with `Nethermind.PQ.Hashing.Keccak.Keccak256`, which is not proved.
@@ -70,7 +70,7 @@ specification, `Model`, `Contracts`, `Digest`, `Positions` or `Refinement` depen
   #810 (contract imports and assumed contracts, for `Keccak256`), #800 (`SequenceEqual`), #811 (calls preserve the
   stack limit) and #755 (the Arm64 `Sha3` feature getters, which `main`'s Keccak reads) merged in. The pin moves to
   `main` once those merge.
-- ethereum/lean-sphincs `164608f`.
+- ethereum/lean-sphincs `b8baf1b`.
 - .NET SDK `11.0.100`, which builds the `Nethermind.PQ.dll` (SHA-256 in `gates.json`) that the gates and the `Keccak256`
   contract pin. Another SDK, `11.0.100-rc.1.26425.128` among them, can compile a different assembly that the gates
   reject; `verification.yml` pins this one.

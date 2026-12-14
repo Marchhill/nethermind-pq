@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vendors the leanSPHINCS specification of ethereum/lean-sphincs into verification/Specs/LeanSphincs.
 
-    python3 scripts/vendor-lean-sphincs-spec.py <lean-sphincs checkout at 164608f>
+    python3 scripts/vendor-lean-sphincs-spec.py <lean-sphincs checkout at b8baf1b>
 
 The specification runs over the random permutation model of VCVio, on Lean 4.36 with Mathlib; the verification
 project builds on LeanCIL's Lean 4.35 without either. This script makes the only changes needed to run the
