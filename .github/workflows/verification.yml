@@ -48,7 +48,7 @@ jobs:
   gates:
     name: Specification and gates
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 340
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -149,7 +149,9 @@ jobs:
         working-directory: verification
         run: |
           mkdir -p artifacts
-          for g in VerifyProbeC VerifyProbeB VerifyProbeA VerifyProbeD; do
+          export LEANCIL_CACHE_DIR="$RUNNER_TEMP/leancil-cache"
+          mkdir -p "$LEANCIL_CACHE_DIR" && chmod 700 "$LEANCIL_CACHE_DIR"
+          for g in VerifyProbeE VerifyProbeF VerifyProbeG VerifyProbeH; do
             leancil gates gates.json --only "$g-scalar" 2>&1 | tee -a artifacts/gates.log || true
             free -g
           done

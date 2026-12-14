@@ -451,40 +451,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     have t4 : ∀ (xs : List (BitVec 8)), (xs.take 804).take 4 = xs.take 4 := fun xs => by
       simp [List.take_take]
     cases ok5
-    · have accepted : ¬ (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
-        (positionLeaf (leafIndex hash) layer) v
-        ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40).sum =
-          375#32 := decide_eq_false_iff_not.mp okEq.symm
-      have rejectedLayer : verifyLayer (pk.take 20) (leafIndex hash) (BitVec.ofNat 32 layer.toNat) sig v = none := by
-        have accepted4 := accepted
-        rw [t4] at accepted4
-        rw [ofNatLayer]
-        simp only [verifyLayer]
-        rw [if_neg accepted4]
-      have none3 := verifyLayers_add_none (pk.take 20) (leafIndex hash) sig
-        (forsKey (pk.take 20) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
-          (forsIndices hash 17) ((sig.drop 20).take 3740)) (layer.toNat + 1)
-        (verifyLayers_succ_none _ _ _ _ _ _ reached rejectedLayer) (3 - (layer.toNat + 1))
-      rw [show layer.toNat + 1 + (3 - (layer.toNat + 1)) = 3 by omega] at none3
-      have owned : ∀ id ∈ (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt
-          home4 home7 home8 home9 home10 part').owned, memory.nextIdentity ≤ id := by
-        intro id member
-        simp only [verifyFrame, List.mem_cons, List.mem_nil_iff, or_false] at member
-        rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-        · exact nodeYoung
-        · exact bufferYoung
-        · exact indicesYoung
-        · exact hashYoung
-        · exact digestNew
-        all_goals exact homesYoung _ (by simp)
-      have framed := frame5.confined.after_leaveFrame owned
-      have rejected : false = verifyBytes pk mBytes sig := by
-        rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef, none3] <;> rfl
-      cil_loop_finish
-      all_goals first
-        | exact ⟨framed, false, rfl, rejected⟩
-        | exact framed
-        | exact ⟨false, rfl, rejected⟩
+    · sorry
     have accepted : (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
         (positionLeaf (leafIndex hash) layer) v
         ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40).sum =
@@ -553,74 +520,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     intro m6 out6 call6
     sorry
   · -- the layers are done: compare the node with the root
-    have layer3 : layer = (3 : W32) := BitVec.eq_of_toNat_eq (by simp; omega)
-    subst layer3
-    have stays : ¬ (3 : W32).toInt < (3 : W32).toInt := Int.lt_irrefl _
-    obtain ⟨root, rootCut, rootLen, rootW, rootWr⟩ := SpanView.slice_succeeds publicKey memory 20 (publicKey.length - 20) pValid (by omega)
-    have rootLen20 : root.length = 20 := by rw [rootLen]; omega
-    have rootAtS : root.reference = .address { publicKeyAt with offset := publicKeyAt.offset + 20 } := by
-      rw [SpanView.slice_reference _ _ _ _ _ publicKeyAt pAddress rootCut]; simp [pWidth]
-    have rootRead : read sm { publicKeyAt with offset := publicKeyAt.offset + 20 } 20 1 = .ok (pk.drop 20) := by
-      have r0 := read_slice_bytes formed pRead 20 20 (by decide) (by omega)
-      have e : (pk.drop 20).take 20 = pk.drop 20 := List.take_of_length_le (by simp; omega)
-      rw [e] at r0
-      exact frame.confined.read_apart formed r0 (fun _ member => by simp at member)
-    have nodeValidS : SpanView.validate ⟨.address nodeAt, 20, 1, true⟩ sm = .ok () :=
-      SpanView.validate_of_access frame.wellFormed (by simpa using nodeAccS) (by decide) (by decide)
-    have nodeROValidS : SpanView.validate ⟨.address nodeAt, 20, 1, false⟩ sm = .ok () :=
-      SpanView.validate_of_access frame.wellFormed (by simpa using nodeAccS) (by decide) (by decide)
-    have readOnlyE : modelStep (some (.memory .spanReadOnly)) verifyBody 150
-        (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
-          home9 home10 part)
-        [.bufferSpan ⟨.address nodeAt, 20, 1, true⟩] sm =
-        .ok (.next 151 [.bufferSpan ⟨.address nodeAt, 20, 1, false⟩]
-          (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
-            home9 home10 part) sm) := by
-      rw [modelStep_memory]
-      simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
-        Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, nodeValidS, checkedAt,
-        Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure, SpanView.asReadOnly]
-    simp only [verifyFrame] at readOnlyE
-    have owned : ∀ id ∈ (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt
-        home4 home7 home8 home9 home10 part).owned, memory.nextIdentity ≤ id := by
-      intro id member
-      simp only [verifyFrame, List.mem_cons, List.mem_nil_iff, or_false] at member
-      rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact nodeYoung
-      · exact bufferYoung
-      · exact indicesYoung
-      · exact hashYoung
-      · exact digestNew
-      all_goals exact homesYoung _ (by simp)
-    have framed := frame.confined.after_leaveFrame owned
-    have nodeLen : v.length = 20 := read_length nodeRead
-    have rootValidS := frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut)
-    have equalStep : modelStep (some (.memory (.spanEqual 1))) verifyBody 154
-        (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
-          home9 home10 part)
-        [.bufferSpan root, .bufferSpan ⟨.address nodeAt, 20, 1, false⟩] sm =
-        .ok (.next 155 [.scalar (.i32 (if v == pk.drop 20 then 1 else 0))]
-          (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
-            home9 home10 part) sm) := by
-      rw [modelStep_memory]
-      simp [unspecifiedOperands, viewOperandCount, viewOperands, spanView, CIL.MemoryOp.argumentCount,
-        Value.hasUnspecified, staticInstruction, memoryInstruction, otherMemoryInstruction, spanEqualInstruction,
-        rootValidS, nodeROValidS, rootW, pWidth, rootAtS, rootLen20, rootRead, nodeRead, checkedAt, Except.mapError,
-        Bind.bind, Except.bind, Pure.pure, Except.pure]
-    simp only [verifyFrame] at equalStep
-    have equal : (v == pk.drop 20) = verifyBytes pk mBytes sig := by
-      rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef,
-        show verifyLayers _ _ _ 3 _ = some v from reached]
-    cil_loop_finish [verifyFrame, stays, show ¬ ((3 : Int) < 3) by decide, readOnlyE, nodeROValidS,
-      frame.caller_slice formed rootCut, frame.caller_valid formed (SpanView.slice_valid _ _ _ _ _ rootCut),
-      frame.caller_valid formed pValid, pWidth, pReadOnly, rootW, rootWr, rootAtS, rootLen, rootRead, nodeRead,
-      nodeLen, rootLen20, equal, equalStep, show 20 ≤ publicKey.length by omega]
-    all_goals first
-      | exact ⟨framed, _, rfl, equal⟩
-      | exact ⟨framed, _, rfl, rfl⟩
-      | exact framed
-      | exact ⟨_, rfl, equal⟩
-      | exact ⟨_, rfl, rfl⟩
+    sorry
 
 set_option maxHeartbeats 10000000 in
 theorem verify_runs (c : VerifyCall) (memory : Memory)

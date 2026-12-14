@@ -23,12 +23,12 @@
   },
   "gates": [
     {
-      "name": "VerifyProbeA-scalar",
+      "name": "VerifyProbeE-scalar",
       "method": "LeanSphincsN20Core::Verify(System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)",
       "profiles": [
         "scalar"
       ],
-      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/VerifyProbeA.lean",
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/VerifyProbeE.lean",
       "theorem": "LeanSphincsProof.Verify.correctness",
       "imports": [
         "contracts/Nethermind.PQ.leancil.contracts"
@@ -44,12 +44,12 @@
       }
     },
     {
-      "name": "VerifyProbeB-scalar",
+      "name": "VerifyProbeF-scalar",
       "method": "LeanSphincsN20Core::Verify(System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)",
       "profiles": [
         "scalar"
       ],
-      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/VerifyProbeB.lean",
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/VerifyProbeF.lean",
       "theorem": "LeanSphincsProof.Verify.correctness",
       "imports": [
         "contracts/Nethermind.PQ.leancil.contracts"
@@ -65,12 +65,12 @@
       }
     },
     {
-      "name": "VerifyProbeC-scalar",
+      "name": "VerifyProbeG-scalar",
       "method": "LeanSphincsN20Core::Verify(System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)",
       "profiles": [
         "scalar"
       ],
-      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/VerifyProbeC.lean",
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/VerifyProbeG.lean",
       "theorem": "LeanSphincsProof.Verify.correctness",
       "imports": [
         "contracts/Nethermind.PQ.leancil.contracts"
@@ -86,12 +86,12 @@
       }
     },
     {
-      "name": "VerifyProbeD-scalar",
+      "name": "VerifyProbeH-scalar",
       "method": "LeanSphincsN20Core::Verify(System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>,System.ReadOnlySpan`1<System.Byte>)",
       "profiles": [
         "scalar"
       ],
-      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/VerifyProbeD.lean",
+      "proof": "Nethermind/PQ/Ethereum/LeanSphincs/Gates/VerifyProbeH.lean",
       "theorem": "LeanSphincsProof.Verify.correctness",
       "imports": [
         "contracts/Nethermind.PQ.leancil.contracts"
