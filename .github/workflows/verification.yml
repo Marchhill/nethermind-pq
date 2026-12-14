@@ -150,7 +150,7 @@ jobs:
         run: |
           mkdir -p artifacts
           for g in VerifyProbeC VerifyProbeB VerifyProbeA VerifyProbeD; do
-            leancil gates gates.json --only "$g" 2>&1 | tee -a artifacts/gates.log || true
+            leancil gates gates.json --only "$g-scalar" 2>&1 | tee -a artifacts/gates.log || true
             free -g
           done
           false
