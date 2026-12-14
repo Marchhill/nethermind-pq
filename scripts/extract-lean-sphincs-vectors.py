@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Writes tests/Nethermind.PQ.Tests/Data/LeanSphincsN18Vectors.txt: the hex vectors of formal/Tests/Spec.lean of
+"""Writes tests/Nethermind.PQ.Tests/Data/LeanSphincsN20Vectors.txt: the hex vectors of formal/Tests/Spec.lean of
 ethereum/lean-sphincs, one `name = hex` line each, in the order of that file.
 
     python3 scripts/extract-lean-sphincs-vectors.py <lean-sphincs checkout> [zero-seed vector file]
 
 The optional second file holds two lines, the public key and the signature of `evm/sphincs.py` for the seed 0^32,
-the standard profile and the message 00 01 ... 23 (the `__main__` of that file); they become `zeroPublicKey` and
+the standard profile and the message 00 01 ... 27 (the `__main__` of that file); they become `zeroPublicKey` and
 `zeroSignature`."""
 
 import os
@@ -24,7 +24,7 @@ for name, value in re.findall(r'#guard run \(wotsPk P seed 2 0 (\d+)\) = hex "([
 if len(sys.argv) > 2:
     pk, sig = open(sys.argv[2]).read().split()
     out += [("zeroPublicKey", pk), ("zeroSignature", sig)]
-path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "Nethermind.PQ.Tests", "Data", "LeanSphincsN18Vectors.txt")
+path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "Nethermind.PQ.Tests", "Data", "LeanSphincsN20Vectors.txt")
 with open(path, "w") as f:
     for name, value in out:
         f.write(f"{name} = {value}\n")
