@@ -149,13 +149,17 @@ jobs:
         working-directory: verification
         run: |
           mkdir -p artifacts
-          leancil gates gates.json 2>&1 | tee artifacts/gates.log
+          for g in VerifyProbeC VerifyProbeB VerifyProbeA VerifyProbeD; do
+            leancil gates gates.json --only "$g" 2>&1 | tee -a artifacts/gates.log || true
+            free -g
+          done
+          false
 
       - name: Check the committed contract
         run: scripts/check-committed.sh verification/contracts
 
       - name: Upload gate artifacts
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: verification-gates-${{ github.run_attempt }}
