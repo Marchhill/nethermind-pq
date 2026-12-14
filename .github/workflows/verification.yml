@@ -135,6 +135,16 @@ jobs:
           lake build
           leancil export-contracts exports.json --output ../contracts/Nethermind.PQ.leancil.contracts
 
+      # The Verify gate re-proves its callees in one Lean process, which runs the hosted runner out of memory without swap.
+      - name: Add swap
+        run: |
+          sudo fallocate -l 16G /mnt/gates.swap
+          sudo chmod 600 /mnt/gates.swap
+          sudo mkswap /mnt/gates.swap
+          sudo swapon /mnt/gates.swap
+          free -g
+          df -h /mnt
+
       - name: Check gates
         working-directory: verification
         run: |
