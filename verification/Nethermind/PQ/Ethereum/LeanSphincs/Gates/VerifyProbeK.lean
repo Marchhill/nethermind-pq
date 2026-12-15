@@ -535,10 +535,13 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 804 }, height layer,
         ⟨.address nodeAt, 20, 1, true⟩, nodeAt, pk.take 20,
         ((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804,
-        v⟩ : ClimbCall)
+        wotsKey (pk.take 20) layer (positionTree (leafIndex hash) layer) (positionLeaf (leafIndex hash) layer)
+          (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
+            (positionLeaf (leafIndex hash) layer) v
+            ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40)
+          (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804)⟩ : ClimbCall)
       (by cil_lookup [verifyFrame]) verifyClimbSite.call
-      (by cil_checked_step_normalized [CIL.truth, bufferValid5, pathValid5, nodeValid5, pathWidth, pathWritable,
-        partWidth, partWritable, sWidth, sReadOnly])
+      (by sorry)
       (by rfl) ?_ ?_
     · sorry
     intro m6 out6 call6

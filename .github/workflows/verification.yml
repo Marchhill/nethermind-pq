@@ -151,7 +151,7 @@ jobs:
           mkdir -p artifacts
           export LEANCIL_CACHE_DIR="$RUNNER_TEMP/leancil-cache"
           mkdir -p "$LEANCIL_CACHE_DIR" && chmod 700 "$LEANCIL_CACHE_DIR"
-          for g in VerifyProbeI VerifyProbeN VerifyProbeJ VerifyProbeO; do
+          for g in VerifyProbeP VerifyProbeQ VerifyProbeK; do
             leancil gates gates.json --only "$g-scalar" 2>&1 | tee -a artifacts/gates.log || true
             free -g
           done

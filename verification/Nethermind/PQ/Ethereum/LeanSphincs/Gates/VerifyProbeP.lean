@@ -195,6 +195,52 @@ def layerInvariant (memory : Memory) (publicKey message signature p : SpanView)
     read s.memory bufferAt 20 1 = .ok (pk.take 20) ∧ access s.memory bufferAt verifyBufLen 1 true = .ok () ∧
     access s.memory nodeAt 20 1 true = .ok ()
 
+open Lean Elab Tactic Meta in
+/-- Steps the Climb call through `step_call_direct_of_checked`, splitting the stack at the call's
+    argument count, so the kernel checks each argument on its own instead of unfolding `callStep`. -/
+elab "climb_call_step " "[" facts:term,* "]" : tactic => withMainContext do
+  let target ← instantiateMVars (← getMainTarget)
+  let some (_, lhs, _) := target.consumeMData.eq? | throwError "climb_call_step: not an equation"
+  let lhs ← instantiateMVars lhs
+  unless lhs.isAppOfArity ``CIL.Safety.step 7 do throwError "climb_call_step: not a step: {lhs}"
+  let args := lhs.getAppArgs
+  let op ← whnfR (← instantiateMVars args[1]!)
+  let some #[methodExpr, _] := CIL.argumentsOf? op ``CIL.Instruction.call 2
+    | throwError "climb_call_step: not a call: {op}"
+  let countExpr ← reduce (mkApp (mkConst ``CIL.Extraction.MethodRef.argumentCount) methodExpr)
+  let some count ← getNatValue? countExpr | throwError "climb_call_step: argument count {countExpr}"
+  let mut cursor := args[5]!
+  let mut revArgs : Array Expr := #[]
+  for _ in [:count] do
+    let some #[_, head, tail] := CIL.argumentsOf? cursor ``List.cons 3
+      | throwError "climb_call_step: stack {cursor}"
+    revArgs := revArgs.push head
+    cursor := tail
+  let emptyVals := mkApp (mkConst ``List.nil [Level.zero]) (mkConst ``CIL.Safety.Value)
+  let rawList ← revArgs.foldlM (init := emptyVals) fun acc item => mkAppM ``List.cons #[item, acc]
+  let rawTerm ← Term.exprToSyntax rawList
+  let restTerm ← Term.exprToSyntax cursor
+  evalTactic (← `(tactic| (
+    apply CIL.Safety.step_call_direct_of_checked _ _ _ _ _
+      (raw := $rawTerm) (rest := $restTerm) rfl rfl verifyClimbSite.link
+    · repeat (first
+        | exact CIL.Safety.callArguments_nil _ _
+        | (apply CIL.Safety.callArguments_cons
+           · first
+             | exact CIL.Safety.callArgument_i64 _ _ _
+             | exact CIL.Safety.callArgument_i32 _ _ _
+             | exact CIL.Safety.callArgument_aggregate _ _ _
+             | (cil_try_simp_only [cil_step, cil_guard, cil_checked, cil_side,
+                  $[$facts:term],*]; rfl)))
+    · repeat (first
+        | exact CIL.Safety.arguments_known_nil
+        | (apply CIL.Safety.arguments_known_cons
+           · first
+             | exact CIL.Safety.value_known_i64 _
+             | exact CIL.Safety.value_known_i32 _
+             | exact CIL.Safety.value_known_aggregate _
+             | (cil_try_simp_only [cil_guard, $[$facts:term],*]; rfl))))))
+
 set_option maxHeartbeats 40000000 in
 theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ rest)[verify]? = some verifyBody)
     (treeHolds : positionTreeContract.Holds (Extracted.program ++ rest) treeMethod)
@@ -540,9 +586,8 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
             (positionLeaf (leafIndex hash) layer) v
             ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40)
           (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804)⟩ : ClimbCall)
-      (by sorry) verifyClimbSite.call
-      (by cil_checked_step_normalized [CIL.truth, bufferValid5, pathValid5, nodeValid5, pathWidth, pathWritable,
-        partWidth, partWritable, sWidth, sReadOnly])
+      (by cil_lookup [verifyFrame]) verifyClimbSite.call
+      (by climb_call_step [CIL.truth, bufferValid5, pathValid5, nodeValid5, pathWidth, pathWritable, partWidth, partWritable, sWidth, sReadOnly])
       (by rfl) ?_ ?_
     · sorry
     intro m6 out6 call6
