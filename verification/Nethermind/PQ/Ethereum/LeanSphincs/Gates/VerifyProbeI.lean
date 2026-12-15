@@ -485,6 +485,67 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         | exact ⟨framed, false, rfl, rejected⟩
         | exact framed
         | exact ⟨false, rfl, rejected⟩
+    have accepted : (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
+        (positionLeaf (leafIndex hash) layer) v
+        ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40).sum =
+        375#32 := of_decide_eq_true okEq.symm
+    have key5 := keyRead rfl
+    clear keyRead okEq
+    have limit5 : m5.stackLimit = memory.stackLimit := (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked5).trans limit4
+    have bufferAcc5 : access m5 bufferAt 842 1 true = .ok () :=
+      (confined5.access_write bufferAt (frame4.wellFormed.access_bound bufferAcc4) 842 1).trans bufferAcc4
+    have nodeAcc5 : access m5 nodeAt 20 1 true = .ok () :=
+      (confined5.access_write nodeAt (frame4.wellFormed.access_bound nodeAcc4) 20 1).trans nodeAcc4
+    have prefix5 : read m5 bufferAt 20 1 = .ok (pk.take 20) :=
+      confined5.read_apart frame4p.wellFormed prefix4 (fun entry member => by
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
+        rcases member with rfl | rfl
+        · exact Or.inr (Or.inl (by simp [Reference.element]))
+        · exact Or.inl (Nat.ne_of_lt nodeAfter))
+    have pathBytes : read m5 { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 804 }
+        (20 * (height layer).toNat) 1 =
+        .ok (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804) := by
+      have r0 := read_slice_bytes frame4.wellFormed partBytes 804 (20 * (height layer).toNat) (by omega)
+        (by simp <;> omega)
+      have r1 := confined5.read_apart frame4p.wellFormed r0 (fun entry member => by
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
+        rcases member with rfl | rfl
+        · exact Or.inl (by simpa [Reference.element] using Nat.ne_of_lt sOldB)
+        · exact Or.inl (Nat.ne_of_lt sOldN))
+      have dropLen : (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804).length =
+          20 * (height layer).toNat := by simp; omega
+      simpa [List.take_of_length_le (Nat.le_of_eq dropLen)] using r1
+    have bufferValid5 : SpanView.validate ⟨.address bufferAt, 842, 1, true⟩ m5 = .ok () :=
+      SpanView.validate_of_access formed5 (by simpa using bufferAcc5) (by decide) (by decide)
+    have nodeValid5 : SpanView.validate ⟨.address nodeAt, 20, 1, true⟩ m5 = .ok () :=
+      SpanView.validate_of_access formed5 (by simpa using nodeAcc5) (by decide) (by decide)
+    obtain ⟨path, pathCut, pathLength, pathWidth, pathWritable⟩ :=
+      SpanView.slice_succeeds part' memory 804 (part'.length - 804) (SpanView.slice_valid _ _ _ _ _ partCut)
+        (by rw [partLength, lengthNat]; omega)
+    have pathAt : path.reference =
+        .address { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 804 } := by
+      rw [SpanView.slice_reference _ _ _ _ _ _ partAt pathCut]; simp [partWidth, sWidth]
+    have pathValid5 := frame5.caller_valid formed (SpanView.slice_valid _ _ _ _ _ pathCut)
+    cil_loop_advance [verifyFrame, frame5.load 9, frame5.load 7, frame5.load 8, frame5.load 10, bufferValid5,
+      nodeValid5, frame5.caller_slice formed pathCut, frame5.caller_valid formed (SpanView.slice_valid _ _ _ _ _ partCut),
+      partWidth, partWritable, show 804 ≤ part'.length by rw [partLength, lengthNat]; omega]
+    refine CIL.Safety.loop_terminates_call climbHolds
+      (⟨⟨.address bufferAt, 842, 1, true⟩, bufferAt, layer, positionTree (leafIndex hash) layer, 2#32, 0#32,
+        positionLeaf (leafIndex hash) layer, path,
+        { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 804 }, height layer,
+        ⟨.address nodeAt, 20, 1, true⟩, nodeAt, pk.take 20,
+        ((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804,
+        wotsKey (pk.take 20) layer (positionTree (leafIndex hash) layer) (positionLeaf (leafIndex hash) layer)
+          (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
+            (positionLeaf (leafIndex hash) layer) v
+            ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40)
+          (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804)⟩ : ClimbCall)
+      (by cil_lookup [verifyFrame]) verifyClimbSite.call
+      (by cil_checked_step_normalized [CIL.truth, bufferValid5, pathValid5, nodeValid5, pathWidth, pathWritable,
+        partWidth, partWritable, sWidth, sReadOnly])
+      (by sorry) ?_ ?_
+    · sorry
+    intro m6 out6 call6
     sorry
   · -- the layers are done: compare the node with the root
     sorry

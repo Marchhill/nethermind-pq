@@ -529,6 +529,23 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     cil_loop_advance [verifyFrame, frame5.load 9, frame5.load 7, frame5.load 8, frame5.load 10, bufferValid5,
       nodeValid5, frame5.caller_slice formed pathCut, frame5.caller_valid formed (SpanView.slice_valid _ _ _ _ _ partCut),
       partWidth, partWritable, show 804 ≤ part'.length by rw [partLength, lengthNat]; omega]
+    refine CIL.Safety.loop_terminates_call climbHolds
+      (⟨⟨.address bufferAt, 842, 1, true⟩, bufferAt, layer, positionTree (leafIndex hash) layer, 2#32, 0#32,
+        positionLeaf (leafIndex hash) layer, path,
+        { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 804 }, height layer,
+        ⟨.address nodeAt, 20, 1, true⟩, nodeAt, pk.take 20,
+        ((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804,
+        wotsKey (pk.take 20) layer (positionTree (leafIndex hash) layer) (positionLeaf (leafIndex hash) layer)
+          (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
+            (positionLeaf (leafIndex hash) layer) v
+            ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40)
+          (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804)⟩ : ClimbCall)
+      (by sorry) verifyClimbSite.call
+      (by cil_checked_step_normalized [CIL.truth, bufferValid5, pathValid5, nodeValid5, pathWidth, pathWritable,
+        partWidth, partWritable, sWidth, sReadOnly])
+      (by rfl) ?_ ?_
+    · sorry
+    intro m6 out6 call6
     sorry
   · -- the layers are done: compare the node with the root
     sorry

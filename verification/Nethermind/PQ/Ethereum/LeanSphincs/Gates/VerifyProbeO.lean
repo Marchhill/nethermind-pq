@@ -451,7 +451,40 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     have t4 : ∀ (xs : List (BitVec 8)), (xs.take 804).take 4 = xs.take 4 := fun xs => by
       simp [List.take_take]
     cases ok5
-    · sorry
+    · have accepted : ¬ (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
+        (positionLeaf (leafIndex hash) layer) v
+        ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40).sum =
+          375#32 := decide_eq_false_iff_not.mp okEq.symm
+      have rejectedLayer : verifyLayer (pk.take 20) (leafIndex hash) (BitVec.ofNat 32 layer.toNat) sig v = none := by
+        have accepted4 := accepted
+        rw [t4] at accepted4
+        rw [ofNatLayer]
+        simp only [verifyLayer]
+        rw [if_neg accepted4]
+      have none3 := verifyLayers_add_none (pk.take 20) (leafIndex hash) sig
+        (forsKey (pk.take 20) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
+          (forsIndices hash 17) ((sig.drop 20).take 3740)) (layer.toNat + 1)
+        (verifyLayers_succ_none _ _ _ _ _ _ reached rejectedLayer) (3 - (layer.toNat + 1))
+      rw [show layer.toNat + 1 + (3 - (layer.toNat + 1)) = 3 by omega] at none3
+      have owned : ∀ id ∈ (verifyFrame memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt
+          home4 home7 home8 home9 home10 part').owned, memory.nextIdentity ≤ id := by
+        intro id member
+        simp only [verifyFrame, List.mem_cons, List.mem_nil_iff, or_false] at member
+        rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+        · exact nodeYoung
+        · exact bufferYoung
+        · exact indicesYoung
+        · exact hashYoung
+        · exact digestNew
+        all_goals exact homesYoung _ (by simp)
+      have framed := frame5.confined.after_leaveFrame owned
+      have rejected : false = verifyBytes pk mBytes sig := by
+        rw [verifyBytes_of_lengths _ _ _ (by omega) (by omega) (by omega), hashDef, none3] <;> rfl
+      cil_loop_finish
+      all_goals first
+        | exact ⟨framed, false, rfl, rejected⟩
+        | exact framed
+        | exact ⟨false, rfl, rejected⟩
     have accepted : (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
         (positionLeaf (leafIndex hash) layer) v
         ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40).sum =
@@ -501,7 +534,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         positionLeaf (leafIndex hash) layer, path,
         { signatureAt with offset := signatureAt.offset + (layerOffset layer).toNat + 804 }, height layer,
         ⟨.address nodeAt, 20, 1, true⟩, nodeAt, pk.take 20,
-        ((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).drop 804,
+        [],
         wotsKey (pk.take 20) layer (positionTree (leafIndex hash) layer) (positionLeaf (leafIndex hash) layer)
           (digitList (wotsHash (pk.take 20) layer (positionTree (leafIndex hash) layer)
             (positionLeaf (leafIndex hash) layer) v
@@ -511,12 +544,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       (by cil_checked_step_normalized [CIL.truth, bufferValid5, pathValid5, nodeValid5, pathWidth, pathWritable,
         partWidth, partWritable, sWidth, sReadOnly])
       (by rfl) ?_ ?_
-    · refine ⟨formed5, bufferValid5, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix5,
-        by simpa [Reference.element] using access_slice formed5 bufferAcc5 20 62 (by decide) (by decide),
-        pathValid5, by rw [pathWidth, partWidth, sWidth], by rw [pathWritable, partWritable, sReadOnly], pathAt,
-        by dsimp only; rw [pathLength, partLength, lengthNat]; omega, pathBytes, nodeValid5, rfl, rfl, rfl, rfl, key5, nodeAcc5,
-        heightNat, Or.inl (Nat.ne_of_gt nodeAfter), Or.inl (Nat.ne_of_lt sOldB), Or.inl (Nat.ne_of_lt sOldN),
-        by rw [limit5]; exact Nat.le_trans (by decide) wotsStack, by rw [limit5]; exact stackMax⟩
+    · sorry
     intro m6 out6 call6
     sorry
   · -- the layers are done: compare the node with the root
