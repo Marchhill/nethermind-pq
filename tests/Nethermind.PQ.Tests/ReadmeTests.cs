@@ -77,7 +77,7 @@ internal static class ReadmeTests
         }
         {
             byte[] proof = File.ReadAllBytes(Check.DataFile("LeanVmRoot.proof"));
-            (byte[] leanXmssClaims, byte[] leanSphincsClaims) = LeanVmTests.ReadClaims(File.ReadAllBytes(Check.DataFile("LeanVmRoot.claims")));
+            (byte[] leanXmssClaims, byte[] leanSphincsClaims) = LeanVmReference.ReadClaims(File.ReadAllBytes(Check.DataFile("LeanVmRoot.claims")));
 
             // A leanVM aggregate: one proof for many claims, each a 32-byte public key then the 32-byte message it signed.
             LeanVmAggregate.Prepare();                                      // optional: loads the aggregation program now

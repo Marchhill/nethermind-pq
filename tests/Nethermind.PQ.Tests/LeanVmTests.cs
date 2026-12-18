@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Runtime.InteropServices;
 using Nethermind.PQ.Ethereum.LeanVm;
 
 /// <summary>
@@ -9,6 +8,8 @@ using Nethermind.PQ.Ethereum.LeanVm;
 /// </summary>
 internal static class LeanVmTests
 {
+    private const int PointBytes = 8 + 16 * 23;
+
     internal static void Run()
     {
         Field();
@@ -16,13 +17,13 @@ internal static class LeanVmTests
         LeanVmAggregate.Prepare();
 
         byte[] proof = File.ReadAllBytes(Check.DataFile("LeanVmRoot.proof"));
-        (byte[] xmss, byte[] sphincs) = ReadClaims(File.ReadAllBytes(Check.DataFile("LeanVmRoot.claims")));
+        (byte[] xmss, byte[] sphincs) = LeanVmReference.ReadClaims(File.ReadAllBytes(Check.DataFile("LeanVmRoot.claims")));
         Check.True(LeanVmAggregate.Verify(proof, xmss, sphincs, out LeanVmVerifierError error), $"the native root aggregate verifies ({error})");
         Check.True(xmss.Length == 2 * LeanVmAggregate.ClaimSize && sphincs.Length == 3 * LeanVmAggregate.ClaimSize, "the fixture's claims");
         // A leaf at each log inverse rate, each its own query schedule; the bindings prove at rate 2 only.
         (string Name, byte[] Proof, byte[] Xmss, byte[] Sphincs)[] leaves = [.. new[] { "LeanVmLeafRate1", "LeanVmLeaf", "LeanVmLeafRate3", "LeanVmLeafRate4" }.Select(name =>
         {
-            (byte[] leafXmss, byte[] leafSphincs) = ReadClaims(File.ReadAllBytes(Check.DataFile(name + ".claims")));
+            (byte[] leafXmss, byte[] leafSphincs) = LeanVmReference.ReadClaims(File.ReadAllBytes(Check.DataFile(name + ".claims")));
             return (name, File.ReadAllBytes(Check.DataFile(name + ".proof")), leafXmss, leafSphincs);
         })];
         foreach ((string name, byte[] leaf, byte[] leafXmss, byte[] leafSphincs) in leaves)
@@ -30,16 +31,26 @@ internal static class LeanVmTests
             Check.True(LeanVmAggregate.Verify(leaf, leafXmss, leafSphincs, out error), $"{name} verifies ({error})");
             Check.True(!LeanVmAggregate.Verify(leaf, leafXmss, leafSphincs[..^64]), $"{name} is no proof of fewer claims");
         }
+        // The rate-1 fixture's first phase has 218 distinct 512-byte leaves. Another full image
+        // would put a 111,616-byte temporary on the large object heap.
+        ReadOnlySpan<byte> rateOne = leaves.Single(leaf => leaf.Name == "LeanVmLeafRate1").Proof.AsSpan(PointBytes);
+        foreach (bool batched in new[] { false, true })
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            LeanVmProof decoded = LeanVmProof.FromBytes(rateOne, batched) ?? throw new InvalidOperationException("rate-1 proof");
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Check.Equal(218, decoded.Phases[0].Paths.Length);
+            Check.True(allocated < 256 * 1024, $"rate-1 decoding allocated {allocated} bytes with batched hashing {batched}");
+        }
         LeanVmBytecode changedProgram = WrongProgram(proof, xmss, sphincs);
         Rejections(proof, xmss, sphincs, changedProgram);
         Garbage();
 
-        if (!LeanVmNative.IsAvailable(out string reason))
+        if (!LeanVmReference.IsAvailable(out string reason))
         {
             Console.WriteLine($"  skipped the comparison with the native verifier: {reason}");
             return;
         }
-        Check.True(LeanVmNative.ProtocolVersion == LeanVmAggregate.ProtocolVersion, "the native bindings run the pinned protocol version");
         Differential("root fixture", proof, xmss, sphincs, TestOptions.Quick ? 2 : 6);
         foreach ((string name, byte[] leaf, byte[] leafXmss, byte[] leafSphincs) in leaves)
         {
@@ -184,20 +195,19 @@ internal static class LeanVmTests
     private static void Rejections(byte[] proof, byte[] xmss, byte[] sphincs, LeanVmBytecode changedProgram)
     {
         LeanVmBytecode guest = AggregationGuest.Bytecode;
-        const int pointBytes = 8 + 16 * 23;
         E[] point = new E[23];
         for (int i = 0; i < point.Length; i++)
             point[i] = new E(BinaryPrimitives.ReadUInt64LittleEndian(proof.AsSpan(8 + 16 * i)), BinaryPrimitives.ReadUInt64LittleEndian(proof.AsSpan(16 + 16 * i)));
         Digest publicInput = LeanVmAggregate.StatementDigest(guest.FiatShamirIv, LeanVmAggregate.SortedClaims(xmss, nameof(xmss)),
             LeanVmAggregate.SortedClaims(sphincs, nameof(sphincs)), point, guest.Evaluate(point));
-        LeanVmProof vm = LeanVmProof.FromBytes(proof.AsSpan(pointBytes)) ?? throw new InvalidOperationException("a proof");
+        LeanVmProof vm = LeanVmProof.FromBytes(proof.AsSpan(PointBytes)) ?? throw new InvalidOperationException("a proof");
         E[] stream = vm.Stream;
         MerklePhase[] openings = vm.Phases;
         Expect(LeanVmVerifierError.None, () => LeanVmVerifier.VerifyExecution(guest, publicInput, vm), "the fixture");
         // Hashing the trees' nodes eight at a time gives the same phases as one at a time.
         foreach (bool batched in new[] { false, true })
         {
-            LeanVmProof decoded = LeanVmProof.FromBytes(proof.AsSpan(pointBytes), batched) ?? throw new InvalidOperationException("a proof");
+            LeanVmProof decoded = LeanVmProof.FromBytes(proof.AsSpan(PointBytes), batched) ?? throw new InvalidOperationException("a proof");
             for (int phase = 0; phase < openings.Length; phase++)
                 Check.True(decoded.Phases[phase].Root == openings[phase].Root && decoded.Phases[phase].Height == openings[phase].Height,
                     $"phase {phase} decodes alike with batched hashing {batched}");
@@ -409,7 +419,7 @@ internal static class LeanVmTests
     private static List<(string Name, int Start, int Length)> Sections(byte[] proof)
     {
         List<(string, int, int)> sections = [("point count", 0, 8), ("deferred point", 8, 16 * 23)];
-        int at = 8 + 16 * 23;
+        int at = PointBytes;
         int U32()
         {
             int value = (int)BinaryPrimitives.ReadUInt32LittleEndian(proof.AsSpan(at));
@@ -450,51 +460,16 @@ internal static class LeanVmTests
         Check.True(at == proof.Length, "the sections cover the encoding");
         return sections;
     }
-
-    /// <summary>Reads claims in the form of leanVM's <c>AggregateClaims::to_bytes</c>, with no DA root.</summary>
-    internal static (byte[] Xmss, byte[] Sphincs) ReadClaims(ReadOnlySpan<byte> bytes)
-    {
-        int xmssCount = (int)BinaryPrimitives.ReadUInt64LittleEndian(bytes);
-        byte[] xmss = bytes.Slice(8, 64 * xmssCount).ToArray();
-        bytes = bytes[(8 + 64 * xmssCount)..];
-        int sphincsCount = (int)BinaryPrimitives.ReadUInt64LittleEndian(bytes);
-        byte[] sphincs = bytes.Slice(8, 64 * sphincsCount).ToArray();
-        Check.True(bytes.Length == 8 + 64 * sphincsCount + 1 && bytes[^1] == 0, "claims without a DA root");
-        return (xmss, sphincs);
-    }
 }
 
 /// <summary>The native verifier and prover of the pinned leanVM, through its .NET bindings (Ethereum.LeanPq 0.19.2).</summary>
 internal static class LeanVmNative
 {
-    internal static uint ProtocolVersion => Ethereum.PostQuantum.LeanPq.ProtocolVersion;
-
-    internal static bool IsAvailable(out string reason)
-    {
-        if (RuntimeInformation.ProcessArchitecture == Architecture.X64
-            && !(System.Runtime.Intrinsics.X86.Avx2.IsSupported && System.Runtime.Intrinsics.X86.Pclmulqdq.IsSupported))
-        {
-            reason = "the native library needs AVX2 and PCLMULQDQ on x64 (or hardware intrinsics are disabled)";
-            return false;
-        }
-        try
-        {
-            _ = Ethereum.PostQuantum.LeanPq.ProtocolVersion;
-            reason = "";
-            return true;
-        }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or TypeInitializationException)
-        {
-            reason = e.Message;
-            return false;
-        }
-    }
-
     internal static bool Verify(byte[] proof, byte[] xmss, byte[] sphincs)
     {
         try
         {
-            using Ethereum.PostQuantum.Aggregate _ = Ethereum.PostQuantum.Aggregate.FromBytes(proof, Claims(xmss), Claims(sphincs));
+            using Ethereum.PostQuantum.Aggregate _ = Ethereum.PostQuantum.Aggregate.FromBytes(proof, LeanVmReference.Claims(xmss), LeanVmReference.Claims(sphincs));
             return true;
         }
         catch (Ethereum.PostQuantum.LeanPqException e) when (e.Message is MalformedAggregate or AggregateRejected)
@@ -507,13 +482,6 @@ internal static class LeanVmNative
     // panic or a null handle, is no verdict and fails the test.
     private const string MalformedAggregate = "malformed aggregate: the bytes are not a leanVM aggregate proof";
     private const string AggregateRejected = "the aggregate does not prove the given claims";
-
-    private static Ethereum.PostQuantum.SignatureClaim[] Claims(byte[] claims)
-    {
-        Ethereum.PostQuantum.SignatureClaim[] result = new Ethereum.PostQuantum.SignatureClaim[claims.Length / 64];
-        for (int i = 0; i < result.Length; i++) result[i] = new(claims.AsSpan(64 * i, 32), claims.AsSpan(64 * i + 32, 32));
-        return result;
-    }
 
     private static byte[] Records(IReadOnlyList<Ethereum.PostQuantum.SignatureClaim> claims)
     {

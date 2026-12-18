@@ -185,14 +185,16 @@ Signing is the mean over 64 random messages here and over 256 there; the message
 
 ## leanVM aggregate verification
 
-Measured on another machine than the rest of this page: an Apple M2 Max (ARM64), macOS 15.7, on 9 December 2026, with `--group LeanVm`. The other column is leanVM's own verifier at the pinned commit (Rust, one thread, `PMULL` for the field), called through its .NET bindings `Ethereum.LeanPq` 0.19.2 from the same process. Both verify the tests' fixed-seed aggregates (`LeanVmLeaf`, `LeanVmRoot`), which `benchmarks/native/leanvm_bench.rs` writes and times in Rust the same way. Both verifiers run on one thread. Fastest of 21 rounds after a warm-up.
+Both tables in this section predate the change to a reusable 4 KiB Merkle buffer. With that change, `--group LeanVm --quick` on Windows x64 (.NET 11.0.1) reported about 0.88 MB allocated per leaf verification and 0.90 MB per node verification.
+
+The first table shows measurements from an Apple M2 Max (ARM64, macOS 15.7) on 9 December 2026 with `--group LeanVm`. The managed verifier uses `PMULL` for field multiplication. The [pinned Rust verifier](https://github.com/leanEthereum/leanVM/blob/17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b/crates/verifier/src/field.rs#L4-L28) uses integer multiplication and runs through its .NET bindings `Ethereum.LeanPq` 0.19.2 in the same process. Both verify the tests' fixed-seed aggregates (`LeanVmLeaf`, `LeanVmRoot`), which `benchmarks/native/leanvm_bench.rs` writes and times in Rust the same way. Both verifiers run on one thread. Fastest of 21 rounds after a warm-up.
 
 | Aggregate | Size | This, .NET 11 | This, .NET 10 | leanVM (Rust) | × | This, no hardware intrinsics | Allocated by one verification |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Leaf, 3 leanSPHINCS claims | 160,016 B | 5.35 ms | 5.04 ms | 7.75 ms | 1.45 | 10.8 ms | 1.07 MB |
 | Node over that leaf and a 2-claim leanXMSS leaf | 187,624 B | 7.26 ms | 7.28 ms | 12.2 ms | 1.68 | 15.7 ms | 1.12 MB |
 
-The aggregation program is expanded and checked once per process, in 0.4 to 0.9 s (`LeanVmAggregate.Prepare`). An evaluation of the program's bytecode costs 2.7 ms (5.7 ms without hardware intrinsics): a leaf, which defers the all-zeros point, makes one, at the bus's bytecode point; a node makes a second, at its non-zero deferred point. Decoding the proof takes 0.9 ms. The last column is `DOTNET_EnableHWIntrinsic=0`, the plain carry-less multiply; it is what x64 without `PCLMULQDQ` would run.
+The aggregation program is expanded and checked once per process, in 0.4 to 0.9 s (`LeanVmAggregate.Prepare`). An evaluation of the program's bytecode costs 2.7 ms (5.7 ms without hardware intrinsics): a leaf, which defers the all-zeros point, makes one, at the bus's bytecode point; a node makes a second, at its non-zero deferred point. Decoding the proof takes 0.9 ms. The “This, no hardware intrinsics” column uses `DOTNET_EnableHWIntrinsic=0`, which selects the same plain carry-less multiply as x64 without `PCLMULQDQ`. The last column reports managed allocation.
 
 On x64, an AMD EPYC 7642 (Zen 2, AVX2, Keccak four states at a time), .NET 11, the same driver, the range of two runs:
 
@@ -276,8 +278,8 @@ One thread; full rounds, except SLH-DSA with short rounds (`--quick`). The other
 |  | verify, 64 at once, per signature | 12.6 µs | 20.6 µs | 1.63 | 2.9 |
 | leanSPHINCS | key generation | 17.6 ms | 48.1 ms | 2.7 | 3.3 |
 |  | sign, mean of 64 messages | 16.6 ms | 93.2 ms | 5.6 | 3.3 |
-|  | verify | 61.2 µs | 92.2 µs | 1.51 | 3.0 |
-|  | verify, 64 at once, per signature | 35.7 µs | 92.2 µs | 2.6 | 3.1 |
+|  | verify, measured before the one-state change | 61.2 µs | 92.2 µs | 1.51 | 3.0 |
+|  | verify, 64 at once, per signature, measured before the one-state change | 35.7 µs | 92.2 µs | 2.6 | 3.1 |
 | leanSig | key generation of the smallest key | 10.1 s | 12.1 s | 1.20 | 1.68 |
 |  | sign | 360 µs | 3,742 µs | 10.4 | 1.54 |
 |  | verify | 211 µs | 279 µs | 1.32 | 3.7 |
@@ -297,9 +299,11 @@ One thread; full rounds, except SLH-DSA with short rounds (`--quick`). The other
 |  | sign | 57.5 µs | 3,579 µs | 62 | 3.1 |
 |  | verify | 73.9 µs | 437 µs | 5.9 | 2.8 |
 
+The 54 chained one-state calls of a leanSPHINCS verification now take the one-state `Permute` (0.157 µs, [design.md](design.md)) instead of the AVX2 `PermuteX8` (0.512 µs), so these kernel figures predict about 19 µs less per verification; this has not been measured.
+
 What the table says:
 
-- **Keccak and SHA-256.** Key generation and signing are 2.6 to 3.6 times slower than with AVX-512, which is about the ratio of the kernels (3.4 for eight Keccak states, 3.3 for sixteen SHA-256 states). The verification of one signature loses 1.7 to 3.0 times, depending on how well one signature fills the wider batches of the AVX-512 path.
+- **Keccak and SHA-256.** Key generation and signing are 2.6 to 3.6 times slower than with AVX-512, which is about the ratio of the kernels (3.4 for eight Keccak states, 3.3 for sixteen SHA-256 states). The verification of one signature loses 1.7 to 3.0 times, depending on how well one signature fills the wider batches of the AVX-512 path (the leanSPHINCS rows were measured before the one-state change).
 - **leanSig** loses 1.5 to 1.7 times where it works in batches. Its single verification loses 3.7 times: the hashes that depend on one another (the leaf sponge and the Merkle path) use the one-state Poseidon1 that keeps a state in a 512-bit and a 256-bit register, and without AVX-512 they run in plain code. `VerifyBatch` does not have this problem.
 - **Against the references on the same instruction set**, this library stays ahead in every row. For SLH-DSA over all twelve sets: key generation 1.24 to 1.43 times faster than the SPHINCS+ code, signing 1.25 to 1.40 times, verification 1.25 to 1.42 times; here both sides hash four Keccak states or eight SHA-256 states per instruction, so this is the distance between the two programs and no longer between two register widths. leanXMSS is 1.07 to 1.13 times faster than its reference.
 - **Against the libraries.** OpenSSL and BouncyCastle are not affected by the setting. Over the twelve SLH-DSA sets the AVX2 path generates keys 3.3 to 3.7 times faster than OpenSSL, signs 3.3 to 3.6 times faster and verifies 2.5 to 3.0 times faster.
