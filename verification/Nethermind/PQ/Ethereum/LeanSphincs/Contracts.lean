@@ -538,10 +538,12 @@ theorem allocate_stack {m : Memory} {frame : Frame} {size : Nat} (formed : m.Wel
 /-- `Th(buffer, payload, output)`: for a read-only byte span whose first `thHeaderLen + payload` bytes are `bytes` and a
     writable byte span of at least 18 bytes, with room for its 32-byte `stackalloc`, writes the first 18 bytes of
     `keccak256Bytes bytes` to `output` and no other caller memory. -/
-def thContract : MethodContract (SpanView × Reference × CIL.W32 × List (BitVec 8) × SpanView × Reference) Unit where
+def thContract (descriptors : List CIL.StaticDescriptor) :
+    MethodContract (SpanView × Reference × CIL.W32 × List (BitVec 8) × SpanView × Reference) Unit where
   args := fun (buffer, _, payload, _, output, _) => [.bufferSpan buffer, .scalar (.i32 payload), .bufferSpan output]
   results _ := []
-  pre := fun (buffer, source, payload, bytes, output, target) memory => memory.WellFormed ∧
+  pre := fun (buffer, source, payload, bytes, output, target) memory =>
+    StaticWorldValid descriptors memory ∧ memory.WellFormed ∧
     buffer.validate memory = .ok () ∧ buffer.width = 1 ∧ buffer.writable = false ∧
     buffer.reference = .address source ∧ bytes.length = thHeaderLen + payload.toNat ∧ bytes.length ≤ buffer.length ∧
     read memory source bytes.length 1 = .ok bytes ∧

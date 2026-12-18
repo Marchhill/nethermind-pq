@@ -1,4 +1,6 @@
-import Nethermind.PQ.Ethereum.LeanSphincs.Contracts
+import Nethermind.PQ.Ethereum.LeanSphincs.Digest
+import CIL.Safety.ExecutionStaticWorld
+import CIL.Safety.Imports
 import NethermindPQ.Hashing.Contracts
 import CIL.Safety.StackLimitPreservation
 
@@ -15,6 +17,35 @@ interface, which only a gate's workspace holds, so `leancil gates` checks it and
 open CIL.Safety
 open CIL (W32 W64)
 namespace LeanSphincsProof
+
+/-- Imported methods can introduce static fields beyond those in the caller's
+    extraction. Keep the Keccak table valid across the whole linked program. -/
+def hashDescriptors (program : CIL.Program) : List CIL.StaticDescriptor :=
+  programStaticDescriptors program ++ [Nethermind.PQ.Hashing.roundConstants]
+
+def withHashStatics {α β : Type} (program : CIL.Program) (contract : MethodContract α β) : MethodContract α β :=
+  { contract with pre := fun c m => StaticWorldValid (hashDescriptors program) m ∧ contract.pre c m }
+
+theorem hash_world_invoke {program : CIL.Program} {fuel method : Nat} {args values : List Value} {m final : Memory}
+    (hm : m.WellFormed) (world : StaticWorldValid (hashDescriptors program) m)
+    (ran : invoke program fuel method args m = .ok (final, values)) :
+    StaticWorldValid (hashDescriptors program) final := by
+  -- Append an unused body so the preservation theorem also tracks the imported
+  -- field. A successful invocation is unchanged by this extension.
+  let extra : CIL.Method :=
+    { code := [], locals := [], returnsValue := false, staticSites := [(0, Nethermind.PQ.Hashing.roundConstants)] }
+  have eq : programStaticDescriptors (program ++ [extra]) = hashDescriptors program := by
+    simp only [programStaticDescriptors, hashDescriptors, List.flatMap_append]
+    rfl
+  have ran' := invoke_extend (linked := program ++ [extra]) ⟨[extra], rfl⟩ _ _ _ _ (.ok (final, values))
+    (fun _ h => nomatch h) ran
+  rw [← eq] at world ⊢
+  exact invoke_preserves_static_world _ _ _ _ _ _ _ hm world ran'
+
+theorem rounds_world {program : CIL.Program} {m : Memory}
+    (world : StaticWorldValid (hashDescriptors program) m) :
+    StaticWorldValid [Nethermind.PQ.Hashing.roundConstants] m :=
+  StaticWorldValid.right world
 
 private theorem absorbWith_eq {m : Type → Type} [Monad m]
     (π : Nethermind.PQ.Hashing.Keccak.KeccakState → m Nethermind.PQ.Hashing.Keccak.KeccakState) (first : UInt8) :
@@ -59,14 +90,14 @@ elab_rules : command
         from memory allocating formed simplifying [valid, width, readOnly, oValid, oWidth, writable]))
     elabCommand (← `(
       theorem $holds : HoldsGiven Extracted.program Extracted.ImportsHold
-          (fun linked => thContract.Holds linked $callee) := by
+          (fun linked => (thContract (hashDescriptors linked)).Holds linked $callee) := by
           rintro linked ⟨rest, rfl⟩ keccak
           have found : (Extracted.program ++ rest)[$callee]? = some $body := by
             have own := $(mkIdent (callee.getId ++ `found))
             rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp own).1]
             exact own
           rintro ⟨buffer, source, payload, bytes, output, target⟩ memory
-            ⟨formed, valid, width, readOnly, address, long, fits, readBytes, oValid, oWidth, writable, oAddress, room,
+            ⟨world, formed, valid, width, readOnly, address, long, fits, readBytes, oValid, oWidth, writable, oAddress, room,
               access, stack, stackMax⟩
           dsimp only [thContract, MethodContract.Returns]
           obtain ⟨entered, enter⟩ := thEntry.checked memory buffer output payload formed valid width readOnly oValid oWidth
@@ -124,9 +155,10 @@ elab_rules : command
             rw [below1.read source sourceOld]; exact readBytes
           have keccakHolds : Nethermind.PQ.Hashing.keccak256Contract.Holds (Extracted.program ++ rest) _ := keccak
           cil_contract_step [found, hashValid]
+          have rounds := rounds_world (allocateStack_preserves_static_world formed world allocated)
           cil_contract_call keccakHolds
             (⟨input, ⟨.address hash, 32, 1, true⟩, source, hash, bytes⟩ : Nethermind.PQ.Hashing.Keccak256Call)
-            [formed1, inputValid, inputWidth.trans width, inputMode.trans readOnly, inputRef, inputLen, sourceRead,
+            [formed1, rounds, inputValid, inputWidth.trans width, inputMode.trans readOnly, inputRef, inputLen, sourceRead,
               hashValid, hashRoom, show stackReservation 200 ≤ m1.stackLimit by rw [allocateStack_stackLimit allocated]; exact stack,
               show m1.stackLimit ≤ maxDynamicStack by rw [allocateStack_stackLimit allocated]; exact stackMax] with m2 out2 call2
           have formed2 := call2.wellFormed formed1
@@ -249,6 +281,7 @@ elab_rules : command
         with climbFrame memory buffer path node home state.values.2,
           [.scalar (.i32 height), .scalar (.i32 state.values.1)], state.memory))
     elabCommand (← `(
+      set_option maxHeartbeats 400000 in
       theorem climb_loop_runs (memory : Memory) (buffer : SpanView) (layer : W32) (tree : W64) (type keyPair position : W32)
           (path : SpanView) (height : W32) (node : SpanView) (base nodeAt : Reference)
           (formed : memory.WellFormed) (valid : buffer.validate memory = .ok ()) (width : buffer.width = 1)
@@ -262,7 +295,8 @@ elab_rules : command
           (nRead : read memory nodeAt 18 1 = .ok start) (nAccess : access memory nodeAt 18 1 true = .ok ())
           (nodeApart : Apart nodeAt 18 (base, climbBufLen))
           (stack : stackReservation 200 ≤ memory.stackLimit) (stackMax : memory.stackLimit ≤ maxDynamicStack)
-          (thHolds : thContract.Holds (Extracted.program ++ rest) $thCallee)
+          (world : StaticWorldValid (hashDescriptors (Extracted.program ++ rest)) memory)
+          (thHolds : (thContract (hashDescriptors (Extracted.program ++ rest))).Holds (Extracted.program ++ rest) $thCallee)
           (waHolds : writeAddressContract.Holds (Extracted.program ++ rest) $waCallee)
           (address : buffer.reference = .address base) (long : climbBufLen ≤ buffer.length)
           (pAddress : path.reference = .address pathAt) (pLong : 18 * height.toNat ≤ path.length)
@@ -278,6 +312,7 @@ elab_rules : command
           formed valid width writable pValid pWidth readOnly nValid nWidth nWritable
         refine invoke_loop_induction found ?_ enter.setup (climbHeader memory buffer path node base nodeAt home height)
             (fun s => s.values.1.toNat ≤ height.toNat ∧ s.memory.stackLimit = memory.stackLimit ∧
+              StaticWorldValid (hashDescriptors (Extracted.program ++ rest)) s.memory ∧
               read s.memory nodeAt 18 1 =
                 .ok (climbNode P layer tree type keyPair position pathBytes s.values.1.toNat start))
             (fun s => height.toNat - s.values.1.toNat) (fun first => ?_) ?_
@@ -287,11 +322,13 @@ elab_rules : command
             have old : nodeAt.allocation < memory.nextIdentity := formed.access_bound nAccess
             have frameSetup := enterFrame_setup _ _ _ _ _ enter.setup
             dsimp only
-            refine ⟨Nat.zero_le _, (storeLocal_stackLimit storing).trans frameSetup.stackLimit, ?_⟩
+            refine ⟨Nat.zero_le _, (storeLocal_stackLimit storing).trans frameSetup.stackLimit,
+              storeLocal_preserves_static_world _ _ _ _ _ _
+                (enterFrame_preserves_static_world _ _ _ _ _ _ formed world enter.setup) storing, ?_⟩
             rw [storedBelow.read nodeAt old 18 1, frameSetup.below.read nodeAt old 18 1, nRead]
             rfl
-        rintro ⟨⟨z, sibling⟩, m, frame⟩ ⟨bounded, limit, nodeRead⟩ recurse
-        dsimp only at bounded limit nodeRead
+        rintro ⟨⟨z, sibling⟩, m, frame⟩ ⟨bounded, limit, worldM, nodeRead⟩ recurse
+        dsimp only at bounded limit worldM nodeRead
         have small : height.toNat < 2 ^ 31 := by omega
         by_cases exit : z.toNat = height.toNat
         · have stays : ¬ z.toInt < height.toInt := by rw [BitVec.eq_of_toNat_eq exit]; exact Int.lt_irrefl _
@@ -409,6 +446,7 @@ elab_rules : command
             have nodeOld : nodeAt.allocation < memory.nextIdentity := formed.access_bound nAccess
             have nodeAcc2 : access m2 nodeAt 18 1 true = .ok () :=
               (frame2.confined.access_write nodeAt nodeOld 18 1).trans nAccess
+            have world2 := world_after_write w2 (world_after_write w1 (hash_world_invoke frame.wellFormed worldM invoked))
             have stack2 : m2.stackLimit = memory.stackLimit :=
               (write_stackLimit w2).trans ((write_stackLimit w1).trans
                 ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked).trans limit))
@@ -457,7 +495,7 @@ elab_rules : command
               [climbFrame, roValid', nv2, width, writable, nWidth, nWritable, address, nAddress]
             case precondition.th =>
               have bytesLength := read_length whole
-              refine ⟨frame2.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, nv2, nWidth, nWritable, nAddress,
+              refine ⟨world2, frame2.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, nv2, nWidth, nWritable, nAddress,
                 by omega, nodeAcc2, by rw [stack2]; exact stack, by rw [stack2]; exact stackMax⟩
               · rw [bytesLength]; decide
               · rw [bytesLength]; omega
@@ -471,7 +509,8 @@ elab_rules : command
               dsimp only
               refine ⟨by rw [zs]; omega,
                 (storeLocal_stackLimit storing).trans
-                  ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
+                  ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2),
+                storeLocal_preserves_static_world _ _ _ _ _ _ (hash_world_invoke frame2.wellFormed world2 invoked_1) storing, ?_⟩
               rw [storedBelow.read nodeAt nodeOld 18 1, returned_1, zs]
               simp only [climbNode, climbStep]
               rw [ite_eq_left_of_eq_true _ _ (eq_true bitN),
@@ -532,6 +571,7 @@ elab_rules : command
             have nodeOld : nodeAt.allocation < memory.nextIdentity := formed.access_bound nAccess
             have nodeAcc2 : access m2 nodeAt 18 1 true = .ok () :=
               (frame2.confined.access_write nodeAt nodeOld 18 1).trans nAccess
+            have world2 := world_after_write w2 (world_after_write w1 (hash_world_invoke frame.wellFormed worldM invoked))
             have stack2 : m2.stackLimit = memory.stackLimit :=
               (write_stackLimit w2).trans ((write_stackLimit w1).trans
                 ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked).trans limit))
@@ -582,7 +622,7 @@ elab_rules : command
                 address, nAddress])
               (by rfl) ?_ ?_
             · have bytesLength := read_length whole
-              refine ⟨frame2.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, nv2, nWidth, nWritable, nAddress,
+              refine ⟨world2, frame2.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, nv2, nWidth, nWritable, nAddress,
                 by omega, nodeAcc2, by rw [stack2]; exact stack, by rw [stack2]; exact stackMax⟩
               · rw [bytesLength]; decide
               · rw [bytesLength]; omega
@@ -610,7 +650,8 @@ elab_rules : command
               dsimp only
               refine ⟨by rw [zs]; omega,
                 (storeLocal_stackLimit storing).trans
-                  ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2), ?_⟩
+                  ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked_1).trans stack2),
+                storeLocal_preserves_static_world _ _ _ _ _ _ (hash_world_invoke frame2.wellFormed world2 invoked_1) storing, ?_⟩
               rw [storedBelow.read nodeAt nodeOld 18 1, returned_1, zs]
               simp only [climbNode, climbStep]
               rw [ite_eq_right_of_eq_false _ _ (eq_false bitN.down),
@@ -623,7 +664,7 @@ elab_rules : command
               omega))
     elabCommand (← `(
       theorem $holds : HoldsGiven Extracted.program Extracted.ImportsHold
-          (fun linked => climbContract.Holds linked $callee) := by
+          (fun linked => (withHashStatics linked climbContract).Holds linked $callee) := by
         rintro linked ⟨rest, rfl⟩ keccak
         have thHolds := $thGiven _ ⟨rest, rfl⟩ keccak
         have waHolds := ($waHolds).extend (linked := Extracted.program ++ rest) ⟨rest, rfl⟩
@@ -631,12 +672,12 @@ elab_rules : command
           have own := $(mkIdent (callee.getId ++ `found))
           rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp own).1]; exact own
         rintro ⟨buffer, base, layer, tree, type, keyPair, position, path, pathAt, height, node, nodeAt, P, pathBytes, start⟩
-          memory ⟨formed, valid, width, writable, address, long, prefixRead, room, pValid, pWidth, readOnly, pAddress, pLong,
+          memory ⟨world, formed, valid, width, writable, address, long, prefixRead, room, pValid, pWidth, readOnly, pAddress, pLong,
             pRead, nValid, nWidth, nWritable, nAddress, nLong, nRead, nAccess, short, nodeApart, pathApart, pathNodeApart,
             stack, stackMax⟩
         have runs := climb_loop_runs memory buffer layer tree type keyPair position path height node base nodeAt formed valid width
           writable pValid pWidth readOnly nValid nWidth nWritable rest found P pathBytes start pathAt prefixRead room pRead
-          nRead nAccess nodeApart stack stackMax thHolds waHolds address long pAddress pLong nAddress nLong short pathApart
+          nRead nAccess nodeApart stack stackMax world thHolds waHolds address long pAddress pLong nAddress nLong short pathApart
           pathNodeApart
         obtain ⟨fuel, final, ran, framed, post⟩ := runs
         exact MethodContract.Holds.intro final () ⟨fuel, ran⟩ framed post))

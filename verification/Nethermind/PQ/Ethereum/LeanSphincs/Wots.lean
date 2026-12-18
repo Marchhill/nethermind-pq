@@ -115,7 +115,8 @@ elab_rules : command
       set_option maxHeartbeats 1600000 in
       theorem wots_runs (c : WotsCall) (memory : Memory) (permitted : wotsContract.pre c memory) (rest : CIL.Program)
           (found : (Extracted.program ++ rest)[$callee]? = some $body)
-          (thHolds : thContract.Holds (Extracted.program ++ rest) $thCallee)
+          (world : StaticWorldValid (hashDescriptors (Extracted.program ++ rest)) memory)
+          (thHolds : (thContract (hashDescriptors (Extracted.program ++ rest))).Holds (Extracted.program ++ rest) $thCallee)
           (waHolds : writeAddressContract.Holds (Extracted.program ++ rest) $waCallee)
           (digitsHolds : digitsContract.Holds (Extracted.program ++ rest) $digitsCallee)
           (keccakHolds : Nethermind.PQ.Hashing.keccak256Contract.Holds (Extracted.program ++ rest) $keccak) :
@@ -126,7 +127,7 @@ elab_rules : command
         obtain ⟨formed, valid, width, writable, address, long, prefixRead, room, mValid, mWidth, mReadOnly, mAddress, mLength,
           mRead, sValid, sWidth, sReadOnly, sAddress, sLength, sRead, kValid, kWidth, kWritable, kAddress, kLength, kAccess,
           keyApart, messageApart, signatureApart, signatureKeyApart, stack, stackMax⟩ := permitted
-        dsimp only [wotsContract] at *
+        dsimp only [withHashStatics, wotsContract] at *
         obtain ⟨home4, home6, entered, enter⟩ := wotsEntry.checked memory buffer layer tree leaf message signature key formed
           valid width writable mValid mWidth mReadOnly sValid sWidth sReadOnly kValid kWidth kWritable
         have frameSetup := enterFrame_setup _ _ _ _ _ enter.setup
@@ -296,6 +297,11 @@ elab_rules : command
         have roValid : (⟨.address base, 62, 1, false⟩ : SpanView).validate mw2 = .ok () := by
           rw [← roEq]; first | exact s62Valid | simpa [SpanView.validate, SpanView.asReadOnly] using s62Valid
         rw [roEq]
+        have worldE := enterFrame_preserves_static_world _ _ _ _ _ _ formed world enter.setup
+        have world1 := allocateStack_preserves_static_world enteredFormed worldE allocated1
+        have world2 := allocateStack_preserves_static_world formed1 world1 allocated2
+        have worldW2 := world_after_write ww2 (world_after_write ww1
+          (hash_world_invoke frame2.wellFormed world2 invoked))
         refine CIL.Safety.loop_terminates_call keccakHolds
           (⟨⟨.address base, 62, 1, false⟩, ⟨.address hashAt, 32, 1, true⟩, base, hashAt,
             P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4⟩ : Nethermind.PQ.Hashing.Keccak256Call)
@@ -305,7 +311,7 @@ elab_rules : command
           have limitW2 : mw2.stackLimit = memory.stackLimit := by
             rw [write_stackLimit ww2, write_stackLimit ww1, invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked,
               allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1, frameSetup.stackLimit]
-          refine ⟨frameW2.wellFormed, roValid, rfl, rfl, rfl, ?_, ?_, hashValid2, rfl, rfl, rfl, Nat.le_refl _, hashAccW2,
+          refine ⟨frameW2.wellFormed, rounds_world worldW2, roValid, rfl, rfl, rfl, ?_, ?_, hashValid2, rfl, rfl, rfl, Nat.le_refl _, hashAccW2,
             by rw [limitW2]; exact Nat.le_trans (by decide) stack, by rw [limitW2]; exact stackMax⟩
           · rw [bytesLength]
           · rw [bytesLength]; exact whole
@@ -393,7 +399,9 @@ elab_rules : command
         generalize totalDef : (digitList (keccakBytes (P ++ addressBytes layer tree 7 leaf 0 0 ++ M ++ sigBytes.take 4))
           36).sum = total
         by_cases ok : total = 340#32
-        · have limitD : mD.stackLimit = memory.stackLimit := by
+        · have worldK := hash_world_invoke frameW2.wellFormed worldW2 invokedK
+          have worldD := hash_world_invoke formedK worldK invokedD
+          have limitD : mD.stackLimit = memory.stackLimit := by
             rw [invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedD, invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedK,
               write_stackLimit ww2, write_stackLimit ww1, invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked,
               allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1, frameSetup.stackLimit]
@@ -425,6 +433,7 @@ elab_rules : command
           refine loop_terminates_then
             (outerHeader memory buffer message signature base keyAt hashAt digitsAt endsAt home4 home6)
             (fun s => s.values.1.toNat ≤ 36 ∧ s.memory.stackLimit = memory.stackLimit ∧
+              StaticWorldValid (hashDescriptors (Extracted.program ++ rest)) s.memory ∧
               (s.values.1.toNat = 0 ∨ read s.memory endsAt (18 * s.values.1.toNat) 1 =
                 .ok (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes
                   s.values.1.toNat)) ∧
@@ -436,6 +445,8 @@ elab_rules : command
             case invariant =>
               dsimp only
               refine ⟨by decide, (storeLocal_stackLimit storing).trans ((allocateStack_stackLimit allocated3).trans limitD),
+                storeLocal_preserves_static_world _ _ _ _ _ _
+                  (allocateStack_preserves_static_world formedD worldD allocated3) storing,
                 Or.inl rfl, storeLocal_bytes_access storing endsRoom, storeLocal_bytes_access storing
                   (by rw [below3.access digitsAt (formedD.access_bound digitsAccD)]; exact digitsAccD), fun index x found => ?_⟩
               have loaded := digitsContents index x found
@@ -443,8 +454,8 @@ elab_rules : command
               exact storeLocal_bytes_read (r := digitsAt.element 4 index) storing digitsNe4
                 (by rw [below3.read _ old]; exact loaded)
           · obtain ⟨⟨i, tmp, value, j⟩, sm, frame⟩ := s
-            obtain ⟨bounded, limit, endsRead, endsAccess, digitsAccess, digitsC⟩ := inv
-            dsimp only at bounded limit endsRead endsAccess digitsAccess digitsC recurse ⊢
+            obtain ⟨bounded, limit, worldM, endsRead, endsAccess, digitsAccess, digitsC⟩ := inv
+            dsimp only at bounded limit worldM endsRead endsAccess digitsAccess digitsC recurse ⊢
             have small : (36 : W32).toNat < 2 ^ 31 := by decide
             by_cases go : i.toNat < 36
             · have endsStart : (i * 18).toNat = 18 * i.toNat := by
@@ -543,6 +554,7 @@ elab_rules : command
                 (innerHeader memory buffer message signature base keyAt hashAt digitsAt endsAt home4 home6)
                 (fun t => t.values.1 = i ∧ t.values.2.1 = tmp' ∧ t.values.2.2.1 = value' ∧
                   d.toNat ≤ t.values.2.2.2.toNat ∧ t.values.2.2.2.toNat ≤ 15 ∧ t.memory.stackLimit = memory.stackLimit ∧
+                  StaticWorldValid (hashDescriptors (Extracted.program ++ rest)) t.memory ∧
                   (i.toNat = 0 ∨ read t.memory endsAt (18 * i.toNat) 1 =
                     .ok (wotsEnds P layer tree leaf (digitList (wotsHash P layer tree leaf M (sigBytes.take 4)) 36) sigBytes
                       i.toNat)) ∧
@@ -563,7 +575,8 @@ elab_rules : command
                 case invariant =>
                   dsimp only
                   refine ⟨rfl, rfl, rfl, Nat.le_refl _, by omega,
-                    (storeLocal_stackLimit storing6).trans ((write_stackLimit wc).trans limit), ?_, ?_,
+                    (storeLocal_stackLimit storing6).trans ((write_stackLimit wc).trans limit),
+                    storeLocal_preserves_static_world _ _ _ _ _ _ (world_after_write wc worldM) storing6, ?_, ?_,
                     storeLocal_bytes_access storing6 (write_preserves_access wc endsAccess),
                     storeLocal_bytes_access storing6 digitsAccC, fun index x found => ?_⟩
                   · rcases endsRead with zero | prefixEnds
@@ -575,8 +588,8 @@ elab_rules : command
                   · exact storeLocal_bytes_read (r := digitsAt.element 4 index) storing6 digitsNe6
                       (digitsCC index x found)
               · obtain ⟨⟨ti, ttmp, tvalue, tj⟩, tm, tframe⟩ := t
-                obtain ⟨tiEq, tmpEq, valueEq, dLe, jLe, tlimit, tprefix, tchain, tends, tdigitsAcc, tdigits⟩ := tinv
-                dsimp only at tiEq tmpEq valueEq dLe jLe tlimit tprefix tchain tends tdigitsAcc tdigits
+                obtain ⟨tiEq, tmpEq, valueEq, dLe, jLe, tlimit, worldT, tprefix, tchain, tends, tdigitsAcc, tdigits⟩ := tinv
+                dsimp only at tiEq tmpEq valueEq dLe jLe tlimit worldT tprefix tchain tends tdigitsAcc tdigits
                 subst ti ttmp tvalue
                 dsimp only [innerHeader] at innerRecurse ⊢
                 have small15 : (15 : W32).toNat < 2 ^ 31 := by decide
@@ -616,6 +629,7 @@ elab_rules : command
                       exact ⟨(base.element 1 18, 1 * 670), by simp, by simp [Within]⟩)
                     (fun entry member => by
                       simp only [List.mem_singleton] at member; subst member; simpa [Reference.element] using baseOld)
+                  have worldA := hash_world_invoke tframe.wellFormed worldT invokedA
                   have stackA : mA.stackLimit = memory.stackLimit :=
                     (invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedA).trans tlimit
                   have chainA := confinedA.read_apart tframe.wellFormed tchain (fun entry member => by
@@ -682,6 +696,7 @@ elab_rules : command
                   rw [show buffer.asReadOnly = (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView) from rfl]
                   have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate mw = .ok () := by
                     rw [← address, ← width]; first | exact bvW | simpa [SpanView.validate] using bvW
+                  have worldW := world_after_write ww worldA
                   have stackW : mw.stackLimit = memory.stackLimit := (write_stackLimit ww).trans stackA
                   have valueAccW : access mw { endsAt with offset := endsAt.offset + 18 * i.toNat } 18 1 true = .ok () :=
                     access_slice frameW.wellFormed endsW (18 * i.toNat) 18 (by decide) (by omega)
@@ -693,7 +708,7 @@ elab_rules : command
                       valueWidth, valueWritable, address, valueAddress])
                     (by rfl) ?_ ?_
                   · have bytesLength := read_length whole
-                    refine ⟨frameW.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, valueValidW, by rw [valueWidth],
+                    refine ⟨worldW, frameW.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, valueValidW, by rw [valueWidth],
                       by rw [valueWritable], valueAddress, by rw [valueLength]; try exact Nat.le_refl _, valueAccW,
                       by rw [stackW]; exact Nat.le_trans (by decide) stack, by rw [stackW]; exact stackMax⟩
                     · rw [bytesLength]; decide
@@ -736,6 +751,8 @@ elab_rules : command
                       (confinedT.access_write digitsAt (frameW.wellFormed.access_bound digitsW) 144 1).trans digitsW
                     refine ⟨rfl, rfl, rfl, by rw [cs]; omega, by rw [cs]; omega,
                       (storeLocal_stackLimit st).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedT).trans stackW),
+                      storeLocal_preserves_static_world _ _ _ _ _ _
+                        (hash_world_invoke frameW.wellFormed worldW invokedT) st,
                       ?_, ?_, storeLocal_bytes_access st endsT, storeLocal_bytes_access st digitsT, fun index x found => ?_⟩
                     · rcases tprefix with zero | prefixEnds
                       · exact Or.inl zero
@@ -778,7 +795,8 @@ elab_rules : command
                   case invariant =>
                     dsimp only
                     have st := ‹storeLocal tm (.bytes CIL.LocalKind.word32 home4) _ = _›
-                    refine ⟨by rw [cs]; omega, (storeLocal_stackLimit st).trans tlimit, Or.inr ?_,
+                    refine ⟨by rw [cs]; omega, (storeLocal_stackLimit st).trans tlimit,
+                      storeLocal_preserves_static_world _ _ _ _ _ _ worldT st, Or.inr ?_,
                       storeLocal_bytes_access st tends, storeLocal_bytes_access st tdigitsAcc, fun index x found => ?_⟩
                     · rw [cs, show 18 * (i.toNat + 1) = 18 * i.toNat + 18 by omega, wotsEnds_succ, endChain]
                       refine storeLocal_bytes_read st endsNe4.symm ?_
@@ -889,6 +907,7 @@ elab_rules : command
               rw [show buffer.asReadOnly = (⟨buffer.reference, buffer.length, buffer.width, false⟩ : SpanView) from rfl]
               have roValid' : (⟨.address base, buffer.length, 1, false⟩ : SpanView).validate mw = .ok () := by
                 rw [← address, ← width]; first | exact bvW | simpa [SpanView.validate] using bvW
+              have worldW := world_after_write ww (hash_world_invoke frame.wellFormed worldM invokedA)
               have stackW : mw.stackLimit = memory.stackLimit :=
                 (write_stackLimit ww).trans ((invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedA).trans limit)
               have kAccW : access mw keyAt 18 1 true = .ok () := (frameW.confined.access_write keyAt keyOld 18 1).trans kAccess
@@ -901,7 +920,7 @@ elab_rules : command
                   address, kAddress])
                 (by rfl) ?_ ?_
               · have bytesLength := read_length whole
-                refine ⟨frameW.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, kvW, kWidth, kWritable, kAddress,
+                refine ⟨worldW, frameW.wellFormed, roValid', rfl, rfl, rfl, ?_, ?_, ?_, kvW, kWidth, kWritable, kAddress,
                   by omega, kAccW, by rw [stackW]; exact Nat.le_trans (by decide) stack, by rw [stackW]; exact stackMax⟩
                 · rw [bytesLength]; decide
                 · rw [bytesLength]; omega
@@ -971,7 +990,7 @@ elab_rules : command
             | exact rejected))
     elabCommand (← `(
       theorem $holds : HoldsGiven Extracted.program Extracted.ImportsHold
-          (fun linked => wotsContract.Holds linked $callee) := by
+          (fun linked => (withHashStatics linked wotsContract).Holds linked $callee) := by
         rintro linked ⟨rest, rfl⟩ keccak
         have thHolds := $thGiven _ ⟨rest, rfl⟩ keccak
         have waHolds := ($waHolds).extend (linked := Extracted.program ++ rest) ⟨rest, rfl⟩
@@ -980,9 +999,9 @@ elab_rules : command
         have found : (Extracted.program ++ rest)[$callee]? = some $body := by
           have own := $(mkIdent (callee.getId ++ `found))
           rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp own).1]; exact own
-        intro c memory permitted
+        rintro c memory ⟨world, permitted⟩
         obtain ⟨fuel, final, values, ran, framed, out, rfl, post⟩ :=
-          wots_runs c memory permitted rest found thHolds waHolds digitsHolds keccakHolds
+          wots_runs c memory permitted rest found world thHolds waHolds digitsHolds keccakHolds
         exact MethodContract.Holds.intro final out ⟨fuel, ran⟩ framed post))
 
 end LeanSphincsProof

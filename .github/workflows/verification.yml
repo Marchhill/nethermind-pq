@@ -5,6 +5,7 @@ on:
     # The proof sources and their vendoring script, the C# the gates extract and the build inputs of its assembly.
     paths: &inputs
       - .github/workflows/verification.yml
+      - .gitattributes
       - global.json
       - Directory.Build.props
       - scripts/check-committed.sh
@@ -12,11 +13,7 @@ on:
       - src/Directory.Build.props
       - src/Nethermind.PQ/**
       - src/Nethermind.PQ.Ethereum/**
-      - tests/Nethermind.PQ.Tests/Check.cs
-      - tests/Nethermind.PQ.Tests/Keccak*.cs
-      - tests/Nethermind.PQ.Tests/Nethermind.PQ.Tests.csproj
-      - tests/Nethermind.PQ.Tests/Program.cs
-      - tests/Nethermind.PQ.Tests/TestOptions.cs
+      - tests/Nethermind.PQ.Tests/**
       - verification/**
   push:
     branches: [main]
@@ -81,12 +78,21 @@ jobs:
           -p:ContinuousIntegrationBuild=true -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=none
 
       # The gates assume Keccak256's contract instead of proving it, so its known answers run on the assembly they pin.
-      - name: Test the managed Keccak
+      - name: Test Keccak and leanSPHINCS
         run: |
-          dotnet run --project tests/Nethermind.PQ.Tests -c Release -f net11.0 -p:ContinuousIntegrationBuild=true \
-            -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=none -- --filter Keccak
-          cmp src/Nethermind.PQ.Ethereum/bin/Release/net11.0/Nethermind.PQ.dll \
-            tests/Nethermind.PQ.Tests/bin/Release/net11.0/Nethermind.PQ.dll
+          dotnet build tests/Nethermind.PQ.Tests -c Release -f net11.0 -p:ContinuousIntegrationBuild=true \
+            -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=none
+          tests=tests/Nethermind.PQ.Tests/bin/Release/net11.0/Nethermind.PQ.Tests.dll
+          dotnet "$tests" --filter Keccak | tee "$RUNNER_TEMP/keccak.log"
+          grep -Eq '^Keccak: [1-9]' "$RUNNER_TEMP/keccak.log"
+          DOTNET_EnableHWIntrinsic=0 dotnet "$tests" --quick --filter 'Keccak|LeanSphincsN18' \
+            | tee "$RUNNER_TEMP/scalar.log"
+          grep -Eq '^Keccak: [1-9]' "$RUNNER_TEMP/scalar.log"
+          grep -Eq '^LeanSphincsN18: [1-9]' "$RUNNER_TEMP/scalar.log"
+          for assembly in Nethermind.PQ Nethermind.PQ.Ethereum; do
+            cmp "src/Nethermind.PQ.Ethereum/bin/Release/net11.0/$assembly.dll" \
+              "tests/Nethermind.PQ.Tests/bin/Release/net11.0/$assembly.dll"
+          done
 
       - name: Cache Lean toolchain
         uses: actions/cache@v5

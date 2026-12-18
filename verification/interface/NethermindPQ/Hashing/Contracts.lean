@@ -1,4 +1,5 @@
 import CIL.Safety.MethodContract
+import CIL.Safety.StaticWorld
 import NethermindPQ.Hashing.Keccak
 
 /-!
@@ -16,6 +17,19 @@ namespace Nethermind.PQ.Hashing
 def keccak256Bytes (bytes : List (BitVec 8)) : List (BitVec 8) :=
   (Keccak.digestBytes (Keccak.keccak256 (bytes.map (·.toNat.toUInt8)))).map (BitVec.ofNat 8 ·.toNat)
 
+/-- The RVA field used by KeccakF1600 in the pinned assembly. The registry must
+    agree with the 24 little-endian lanes even when a previous call cached the field. -/
+def roundConstants : CIL.StaticDescriptor :=
+  let scope := "Nethermind.PQ, Version=0.1.0.0, Culture=neutral, PublicKeyToken=null"
+  { identity := 86062969034860394690372217229160718775294539163024964436546582892121782811856
+    field := {
+      owner := .object scope "<PrivateImplementationDetails>"
+      index := 10
+      type := .atom scope "<PrivateImplementationDetails>/__StaticArrayInitTypeSize=192_Align=8" .valueType
+      name := name!"F8E6964ADFFC257265537256D21E93496A17B9271DC5D64F40869EEEAAFF6FBB8" }
+    bytes := (Keccak.keccakRC.flatMap Keccak.wordBytes).map (BitVec.ofNat 8 ·.toNat)
+    alignment := 8 }
+
 /-- The spans `Keccak256` is called with: `input` holds `bytes` at `source`; `output` is at `target`. -/
 structure Keccak256Call where
   input : SpanView
@@ -32,7 +46,7 @@ structure Keccak256Call where
 def keccak256Contract : MethodContract Keccak256Call Unit where
   args call := [.bufferSpan call.input, .bufferSpan call.output]
   results _ := []
-  pre call memory := memory.WellFormed ∧
+  pre call memory := memory.WellFormed ∧ StaticWorldValid [roundConstants] memory ∧
     call.input.validate memory = .ok () ∧ call.input.width = 1 ∧ call.input.writable = false ∧
     call.input.reference = .address call.source ∧ call.input.length = call.bytes.length ∧
     read memory call.source call.bytes.length 1 = .ok call.bytes ∧
