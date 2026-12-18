@@ -33,8 +33,13 @@ internal static class LeanVmTests
             (byte[] leafXmss, byte[] leafSphincs) = LeanVmReference.ReadClaims(File.ReadAllBytes(Check.DataFile(name + ".claims")));
             return (name, File.ReadAllBytes(Check.DataFile(name + ".proof")), leafXmss, leafSphincs);
         })];
-        foreach ((string name, byte[] leaf, byte[] leafXmss, byte[] leafSphincs) in leaves)
+        const int rateOffset = PointBytes + sizeof(uint) + (1 + Layout.TableCount) * 16;
+        for (int i = 0; i < leaves.Length; i++)
         {
+            (string name, byte[] leaf, byte[] leafXmss, byte[] leafSphincs) = leaves[i];
+            Check.Equal((ulong)(i + 1), BinaryPrimitives.ReadUInt64LittleEndian(leaf.AsSpan(rateOffset)), $"{name} log inverse rate");
+            Check.Equal(0, leafXmss.Length, $"{name} has no leanXMSS claims");
+            Check.Equal(sphincs.AsSpan(), leafSphincs, $"{name} leanSPHINCS claims");
             Check.True(LeanVmAggregate.Verify(leaf, leafXmss, leafSphincs, out error), $"{name} verifies ({error})");
             Check.True(!LeanVmAggregate.Verify(leaf, leafXmss, leafSphincs[..^64]), $"{name} is no proof of fewer claims");
         }
