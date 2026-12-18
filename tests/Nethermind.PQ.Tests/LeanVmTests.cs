@@ -17,7 +17,14 @@ internal static class LeanVmTests
         LeanVmAggregate.Prepare();
 
         byte[] proof = File.ReadAllBytes(Check.DataFile("LeanVmRoot.proof"));
-        (byte[] xmss, byte[] sphincs) = LeanVmReference.ReadClaims(File.ReadAllBytes(Check.DataFile("LeanVmRoot.claims")));
+        byte[] encoded = File.ReadAllBytes(Check.DataFile("LeanVmRoot.claims"));
+        (byte[] xmss, byte[] sphincs) = LeanVmReference.ReadClaims(encoded);
+        foreach (int offset in new[] { 0, sizeof(ulong) + xmss.Length })
+        {
+            encoded[offset + 4] ^= 1;
+            Check.Throws<OverflowException>(() => LeanVmReference.ReadClaims(encoded), "claim counts must fit without truncation");
+            encoded[offset + 4] ^= 1;
+        }
         Check.True(LeanVmAggregate.Verify(proof, xmss, sphincs, out LeanVmVerifierError error), $"the native root aggregate verifies ({error})");
         Check.True(xmss.Length == 2 * LeanVmAggregate.ClaimSize && sphincs.Length == 3 * LeanVmAggregate.ClaimSize, "the fixture's claims");
         // A leaf at each log inverse rate, each its own query schedule; the bindings prove at rate 2 only.

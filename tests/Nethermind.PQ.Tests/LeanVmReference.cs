@@ -32,12 +32,12 @@ internal static class LeanVmReference
     internal static (byte[] Xmss, byte[] Sphincs) ReadClaims(ReadOnlySpan<byte> bytes)
     {
         const int size = LeanVmAggregate.ClaimSize;
-        int xmssCount = (int)BinaryPrimitives.ReadUInt64LittleEndian(bytes);
-        byte[] xmss = bytes.Slice(8, size * xmssCount).ToArray();
-        bytes = bytes[(8 + size * xmssCount)..];
-        int sphincsCount = (int)BinaryPrimitives.ReadUInt64LittleEndian(bytes);
-        if (bytes.Length != 9 + size * sphincsCount || bytes[^1] != 0) throw new InvalidDataException("Expected claims without a DA root.");
-        return (xmss, bytes.Slice(8, size * sphincsCount).ToArray());
+        int xmssBytes = checked((int)BinaryPrimitives.ReadUInt64LittleEndian(bytes) * size);
+        byte[] xmss = bytes.Slice(8, xmssBytes).ToArray();
+        bytes = bytes[(8 + xmssBytes)..];
+        int sphincsBytes = checked((int)BinaryPrimitives.ReadUInt64LittleEndian(bytes) * size);
+        if (bytes.Length - 9 != sphincsBytes || bytes[^1] != 0) throw new InvalidDataException("Expected claims without a DA root.");
+        return (xmss, bytes.Slice(8, sphincsBytes).ToArray());
     }
 
     internal static SignatureClaim[] Claims(byte[] records)
