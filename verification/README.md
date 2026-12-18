@@ -47,7 +47,13 @@ One Lake project, one LeanCIL pin and one `gates.json`.
 `Th`, `Climb`, `ForsPublicKey`, `WotsPublicKey` and `Verify` hash with `Nethermind.PQ.Hashing.Keccak.Keccak256`, which is not proved.
 `interface/exports.json` exports its contract (`interface/NethermindPQ/Hashing/Contracts.lean`) as an assumption,
 that it computes Keccak-256, to `contracts/Nethermind.PQ.leancil.contracts`, and their gates import it. Those gates
-hold given that assumption. An interface cannot share a module with the proofs that import it, so the interface states
+hold given that assumption. The five callers require a valid static registry for all descriptors in the linked
+program and the round-constant table. The `Keccak256` contract requires `StaticWorldValid [roundConstants]`.
+An empty registry is allowed. If the table is cached, its field descriptor and 192 bytes must agree with the
+24 little-endian round constants from the specification. Recheck the field identity, alignment and data against the scalar extraction
+when updating the assembly.
+
+An interface cannot share a module with the proofs that import it, so the interface states
 Keccak-256 with its own copy of the specification's definitions, and `keccak256Bytes_eq` (`Hashing.lean`) proves the
 two equal. Its modules are under `NethermindPQ`, not `Nethermind`, because a gate's workspace puts them first on Lean's
 search path, where a `Nethermind` directory would hide the proof modules. To re-export after the assembly or the interface changes, run `leancil export-contracts exports.json --output
@@ -55,7 +61,7 @@ search path, where a `Nethermind` directory would hide the proof modules. To re-
 
 Each gate takes about 10 to 60 seconds once LeanCIL's library is built, except `Verify`, which takes about 10 minutes. Its axioms are `propext` and `Quot.sound`,
 with `Classical.choice` for the gates over spans. `Audit.lean` fails `lake build` if any declaration of the
-specification, `Model`, `Contracts`, `Digest`, `Positions` or `Refinement` depends on an axiom other than `propext`, `Classical.choice` and
+specification, `Params`, `Model`, `Contracts`, `Digest`, `Positions` or `Refinement` depends on an axiom other than `propext`, `Classical.choice` and
 `Quot.sound`, `sorryAx` included.
 
 ## Not yet proved
@@ -65,11 +71,11 @@ specification, `Model`, `Contracts`, `Digest`, `Positions` or `Refinement` depen
 
 ## Pins
 
-- LeanCIL `783b78f4d1bc288c43c927087810d4ac86041c7c` (Lean 4.35.0, .NET SDK 11), the head of the branch
-  `integration/nethermind-pq-leansphincs`: LeanCIL `main` with the open NethermindEth/LeanCIL#763, #764, #799, #809 and
-  #810 (contract imports and assumed contracts, for `Keccak256`), #800 (`SequenceEqual`), #811 (calls preserve the
-  stack limit) and #755 (the Arm64 `Sha3` feature getters, which `main`'s Keccak reads) merged in. The pin moves to
-  `main` once those merge.
+- LeanCIL `783b78f4d1bc288c43c927087810d4ac86041c7c` (Lean 4.35.0, .NET SDK 11), from the integration branch
+  `integration/nethermind-pq-leansphincs`. The contract interface uses recursive definitions, which need
+  [LeanCIL #810](https://github.com/NethermindEth/LeanCIL/pull/810). The other prerequisites have merged into
+  LeanCIL `main` (contract handling in #763, #764, #799 and #809, `SequenceEqual` in #800, stack limits in #811
+  and Arm64 SHA3 in #755).
 - ethereum/lean-sphincs `b8baf1b`.
 - .NET SDK `11.0.100`, which builds the `Nethermind.PQ.dll` (SHA-256 in `gates.json`) that the gates and the `Keccak256`
   contract pin. Another SDK, `11.0.100-rc.1.26425.128` among them, can compile a different assembly that the gates
@@ -77,16 +83,26 @@ specification, `Model`, `Contracts`, `Digest`, `Positions` or `Refinement` depen
 
 ## Run
 
-Install elan, .NET SDK `11.0.100` (pinned in `global.json` with `rollForward` set to `disable`) and the `leancil` tool
-built from the pinned revision.
+Install elan, jq, .NET SDK `11.0.100` and the `leancil` tool built from the pinned revision.
+Run from the repository root. The checked-in `global.json` permits roll-forward. As in CI, pin the
+SDK for the proof build. This subshell restores your original SDK selection on exit.
 
 ```bash
+(
+set -eu
+root=$PWD
+original=$(mktemp)
+cp -p global.json "$original"
+trap 'mv "$original" "$root/global.json"' EXIT
+jq '.sdk.version = "11.0.100" | .sdk.rollForward = "disable"' "$original" > global.json
+dotnet --version
 dotnet build src/Nethermind.PQ.Ethereum/Nethermind.PQ.Ethereum.csproj -c Release -f net11.0 \
   -p:ContinuousIntegrationBuild=true -p:IncludeSourceRevisionInInformationalVersion=false -p:DebugType=none
 
 cd verification
 lake build
 leancil gates gates.json
+)
 ```
 
 A cold `leancil gates` first builds LeanCIL's certified library (several minutes). `.github/workflows/verification.yml`

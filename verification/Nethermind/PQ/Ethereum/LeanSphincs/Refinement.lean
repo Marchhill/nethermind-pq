@@ -690,7 +690,7 @@ theorem verifyLayer_eq (P : List (BitVec 8)) (index : BitVec 32) (layer : Fin 3)
     exact place.symm
   rw [placeNat]
   dsimp only
-  rw [show 4 + V * N = 804 from rfl, ← List.map_take, key]
+  rw [← layerSigLen_eq, ← List.map_take, key]
   have take4 : (part.take 804).take 4 = part.take 4 := by simp [List.take_take]
   rw [take4]
   by_cases accepted : (digitList (wotsHash P (BitVec.ofNat 32 layer) (positionTree index (BitVec.ofNat 32 layer))
@@ -717,7 +717,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
     verifyBytes publicKey message signature =
       verify (publicKey.map (·.toNat.toUInt8)) (message.map (·.toNat.toUInt8)) (signature.map (·.toNat.toUInt8)) := by
   unfold verifyBytes verify
-  simp only [List.length_map, show 2 * N = 40 from rfl, show MSG_LEN = 40 from rfl, show SIG = 6772 from rfl]
+  simp only [List.length_map, ← pkLen_eq, ← msgLen_eq, ← sigLen_eq]
   by_cases lengths : publicKey.length ≠ 40 ∨ message.length ≠ 40 ∨ signature.length ≠ 6772
   · rw [if_pos lengths, if_pos lengths]; rfl
   rw [if_neg lengths, if_neg lengths]
@@ -730,7 +730,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
     (by rw [← hashDef, keccakBytes_map])
   simp only [List.map_take, List.map_drop] at split
   try simp only [id_bind, id_map]
-  rw [show N = 20 from rfl, ← split]
+  rw [← forsOpeningLen_eq, show N = 20 from rfl, ← split]
   try simp only [id_bind, id_map]
   have place := position_eq (leafIndex hash) 0
   rw [show position (leafIndex hash).toNat 0 = ((positionTree (leafIndex hash) 0#32).toNat,
@@ -747,7 +747,7 @@ theorem verify_eq (publicKey message signature : List (BitVec 8)) :
   have fors := forsKey_eq (publicKey.take 20) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
     (forsIndices hash 17) ((signature.drop 20).take 3740) indicesLong indicesSmall (by simp [sigLong])
   simp only [List.map_take, List.map_drop] at fors
-  rw [show K * (A + 1) * 20 = 3740 from rfl, show K = 17 from rfl, ← fors]
+  rw [show K = 17 from rfl, ← fors]
   try simp only [id_bind, id_map]
   have layer0 := verifyLayer_eq (publicKey.take 20) (leafIndex hash) 0 signature
   have layer1 := verifyLayer_eq (publicKey.take 20) (leafIndex hash) 1 signature

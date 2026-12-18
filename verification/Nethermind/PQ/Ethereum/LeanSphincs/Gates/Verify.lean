@@ -184,62 +184,17 @@ private theorem word_eq_iff (n k : Nat) (bound : n < 2 ^ 31) (small : k < 2 ^ 31
 
 /-- What holds at `Verify`'s layer test: at most three layers done, the node they reach from the FORS key in `node`,
     `P` at the start of the buffer, and both buffers writable. -/
-def layerInvariant (memory : Memory) (publicKey message signature p : SpanView)
+def layerInvariant (rest : CIL.Program) (memory : Memory) (publicKey message signature p : SpanView)
     (digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8 home9 home10 : Reference) (pk sig hash : List (BitVec 8))
     (s : VerifyState memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
       home9 home10 (leafIndex hash)) : Prop :=
   s.values.2.2.1.toNat ≤ 3 ∧ s.memory.stackLimit = memory.stackLimit ∧
+  StaticWorldValid (hashDescriptors (Extracted.program ++ rest)) s.memory ∧
     (∃ v, verifyLayers (pk.take 20) (leafIndex hash) sig s.values.2.2.1.toNat
         (forsKey (pk.take 20) (positionTree (leafIndex hash) 0#32) (positionLeaf (leafIndex hash) 0#32)
           (forsIndices hash 17) ((sig.drop 20).take forsOpeningLen)) = some v ∧ read s.memory nodeAt 20 1 = .ok v) ∧
     read s.memory bufferAt 20 1 = .ok (pk.take 20) ∧ access s.memory bufferAt verifyBufLen 1 true = .ok () ∧
     access s.memory nodeAt 20 1 true = .ok ()
-
-open Lean Elab Tactic Meta in
-/-- Steps the Climb call through `step_call_direct_of_checked`, splitting the stack at the call's
-    argument count, so the kernel checks each argument on its own instead of unfolding `callStep`. -/
-elab "climb_call_step " "[" facts:term,* "]" : tactic => withMainContext do
-  let target ← instantiateMVars (← getMainTarget)
-  let some (_, lhs, _) := target.consumeMData.eq? | throwError "climb_call_step: not an equation"
-  let lhs ← instantiateMVars lhs
-  unless lhs.isAppOfArity ``CIL.Safety.step 7 do throwError "climb_call_step: not a step: {lhs}"
-  let args := lhs.getAppArgs
-  let op ← whnfR (← instantiateMVars args[1]!)
-  let some #[methodExpr, _] := CIL.argumentsOf? op ``CIL.Instruction.call 2
-    | throwError "climb_call_step: not a call: {op}"
-  let countExpr ← reduce (mkApp (mkConst ``CIL.Extraction.MethodRef.argumentCount) methodExpr)
-  let some count ← getNatValue? countExpr | throwError "climb_call_step: argument count {countExpr}"
-  let mut cursor := args[5]!
-  let mut revArgs : Array Expr := #[]
-  for _ in [:count] do
-    let some #[_, head, tail] := CIL.argumentsOf? cursor ``List.cons 3
-      | throwError "climb_call_step: stack {cursor}"
-    revArgs := revArgs.push head
-    cursor := tail
-  let emptyVals := mkApp (mkConst ``List.nil [Level.zero]) (mkConst ``CIL.Safety.Value)
-  let rawList ← revArgs.foldlM (init := emptyVals) fun acc item => mkAppM ``List.cons #[item, acc]
-  let rawTerm ← Term.exprToSyntax rawList
-  let restTerm ← Term.exprToSyntax cursor
-  evalTactic (← `(tactic| (
-    apply CIL.Safety.step_call_direct_of_checked _ _ _ _ _
-      (raw := $rawTerm) (rest := $restTerm) rfl rfl verifyClimbSite.link
-    · repeat (first
-        | exact CIL.Safety.callArguments_nil _ _
-        | (apply CIL.Safety.callArguments_cons
-           · first
-             | exact CIL.Safety.callArgument_i64 _ _ _
-             | exact CIL.Safety.callArgument_i32 _ _ _
-             | exact CIL.Safety.callArgument_aggregate _ _ _
-             | (cil_try_simp_only [cil_step, cil_guard, cil_checked, cil_side,
-                  $[$facts:term],*]; rfl)))
-    · repeat (first
-        | exact CIL.Safety.arguments_known_nil
-        | (apply CIL.Safety.arguments_known_cons
-           · first
-             | exact CIL.Safety.value_known_i64 _
-             | exact CIL.Safety.value_known_i32 _
-             | exact CIL.Safety.value_known_aggregate _
-             | (cil_try_simp_only [cil_guard, $[$facts:term],*]; rfl))))))
 
 set_option maxHeartbeats 40000000 in
 theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ rest)[verify]? = some verifyBody)
@@ -247,8 +202,8 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     (leafHolds : positionLeafContract.Holds (Extracted.program ++ rest) leafMethod)
     (heightHolds : heightContract.Holds (Extracted.program ++ rest) heightMethod)
     (offsetHolds : layerOffsetContract.Holds (Extracted.program ++ rest) layerOffsetMethod)
-    (wotsHolds : wotsContract.Holds (Extracted.program ++ rest) wots)
-    (climbHolds : climbContract.Holds (Extracted.program ++ rest) climb)
+    (wotsHolds : (withHashStatics (Extracted.program ++ rest) wotsContract).Holds (Extracted.program ++ rest) wots)
+    (climbHolds : (withHashStatics (Extracted.program ++ rest) climbContract).Holds (Extracted.program ++ rest) climb)
     (memory : Memory) (publicKey message signature p : SpanView)
     (digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8 home9 home10 : Reference)
     (publicKeyAt messageAt signatureAt : Reference) (pk mBytes sig hash : List (BitVec 8))
@@ -275,9 +230,9 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     (sOldN : signatureAt.allocation < nodeAt.allocation) (sOldB : signatureAt.allocation < bufferAt.allocation)
     (current : VerifyState memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7
       home8 home9 home10 (leafIndex hash))
-    (inv : layerInvariant memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
+    (inv : layerInvariant rest memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
       home9 home10 pk sig hash current)
-    (recurse : ∀ next, layerInvariant memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4
+    (recurse : ∀ next, layerInvariant rest memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4
         home7 home8 home9 home10 pk sig hash next → 3 - next.values.2.2.1.toNat < 3 - current.values.2.2.1.toNat →
       LoopTerminates (Extracted.program ++ rest) verify [.bufferSpan publicKey, .bufferSpan message, .bufferSpan signature]
         (fun final values => Confined [] memory final ∧ (verifyContract digestContextDescriptors).Returns
@@ -290,9 +245,9 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       (layerHeader memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8 home9
         home10 (leafIndex hash) current) := by
   obtain ⟨⟨tree, leaf, layer, h, part⟩, sm, frame⟩ := current
-  obtain ⟨bounded, limit, ⟨v, reached, nodeRead⟩, prefixS, bufferAccS, nodeAccS⟩ := inv
+  obtain ⟨bounded, limit, worldM, ⟨v, reached, nodeRead⟩, prefixS, bufferAccS, nodeAccS⟩ := inv
   have small3 : (3 : W32).toNat < 2 ^ 31 := by decide
-  dsimp only [layerInvariant] at bounded limit reached nodeRead prefixS bufferAccS nodeAccS recurse ⊢
+  dsimp only [layerInvariant] at bounded limit worldM reached nodeRead prefixS bufferAccS nodeAccS recurse ⊢
   by_cases go : layer.toNat < 3
   · have cases3 : layer = 0 ∨ layer = 1 ∨ layer = 2 := by
       rcases (by omega : layer.toNat = 0 ∨ layer.toNat = 1 ∨ layer.toNat = 2) with e | e | e
@@ -384,6 +339,13 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       have a3 := storeLocal_bytes_access storing10
         ((confined3.access_write r (frame2s.wellFormed.access_bound a2) n 1).trans a2)
       exact (confined4.access_write r (frame3s.wellFormed.access_bound a3) n 1).trans a3
+    have world1 := hash_world_invoke frame.wellFormed worldM invoked1
+    have world2 := hash_world_invoke frame1s.wellFormed
+      (storeLocal_preserves_static_world _ _ _ _ _ _ world1 storing7) invoked2
+    have world3 := hash_world_invoke frame2s.wellFormed
+      (storeLocal_preserves_static_world _ _ _ _ _ _ world2 storing8) invoked3
+    have world4 := hash_world_invoke frame3s.wellFormed
+      (storeLocal_preserves_static_world _ _ _ _ _ _ world3 storing10) invoked4
     have limit4 : m4.stackLimit = memory.stackLimit := by
       rw [invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked4, storeLocal_stackLimit storing10,
         invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked3, storeLocal_stackLimit storing8,
@@ -458,7 +420,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
       (by cil_checked_step_normalized [CIL.truth, bufferValid4, nodeROValid4, wotsValid4, nodeValid4, wotsWidth,
         wotsWritable, partWidth, partWritable, sWidth, sReadOnly])
       (by rfl) ?_ ?_
-    · refine ⟨frame4p.wellFormed, bufferValid4, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix4,
+    · refine ⟨world4, frame4p.wellFormed, bufferValid4, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix4,
         by simpa [Reference.element] using access_slice frame4.wellFormed bufferAcc4 20 822 (by decide) (by decide),
         nodeROValid4, rfl, rfl, rfl, rfl, node4, wotsValid4, by rw [wotsWidth, partWidth, sWidth],
         by rw [wotsWritable, partWritable, sReadOnly], wotsAt, wotsLength, wotsBytes, nodeValid4, rfl, rfl, rfl, rfl,
@@ -469,7 +431,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     have confined5 := call5.framed
     have post5 := call5.post
     clear call5
-    dsimp only [wotsContract, WotsCall.digits] at post5 confined5 ⊢
+    dsimp only [withHashStatics, wotsContract, WotsCall.digits] at post5 confined5 ⊢
     obtain ⟨okEq, keyRead⟩ := post5
     have formed5 := invoke_preserves_wellFormed _ _ _ _ _ _ _ frame4p.wellFormed invoked5
     have frame5 := frame4p.after_owned confined5 formed5 (fresh := [(bufferAt, 842), (nodeAt, 20)])
@@ -537,6 +499,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         375#32 := of_decide_eq_true okEq.symm
     have key5 := keyRead rfl
     clear keyRead okEq
+    have world5 := hash_world_invoke frame4p.wellFormed world4 invoked5
     have limit5 : m5.stackLimit = memory.stackLimit := (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked5).trans limit4
     have bufferAcc5 : access m5 bufferAt 842 1 true = .ok () :=
       (confined5.access_write bufferAt (frame4.wellFormed.access_bound bufferAcc4) 842 1).trans bufferAcc4
@@ -587,10 +550,18 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
             ((((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804).take 4)) 40)
           (((sig.drop (layerOffset layer).toNat).take (804 + 20 * (height layer).toNat)).take 804)⟩ : ClimbCall)
       (by cil_lookup [verifyFrame]) verifyClimbSite.call
-      (by climb_call_step [CIL.truth, bufferValid5, pathValid5, nodeValid5, pathWidth, pathWritable,
-        partWidth, partWritable, sWidth, sReadOnly])
+      (by
+        apply CIL.Safety.step_call_direct_of_checked _ _ _ _ _
+          (raw := [_, _, _, _, _, _, _, _, _]) (rest := []) rfl rfl verifyClimbSite.link
+        · repeat' first
+            | exact callArguments_nil _ _
+            | apply callArguments_cons
+            | exact callArgument_i64 _ _ _
+            | exact callArgument_i32 _ _ _
+            | (apply callArgument_of_checked; apply checkedValue_span; assumption)
+        · rfl)
       (by rfl) ?_ ?_
-    · refine ⟨formed5, bufferValid5, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix5,
+    · refine ⟨world5, formed5, bufferValid5, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefix5,
         by simpa [Reference.element] using access_slice formed5 bufferAcc5 20 62 (by decide) (by decide),
         pathValid5, by rw [pathWidth, partWidth, sWidth], by rw [pathWritable, partWritable, sReadOnly], pathAt,
         by dsimp only; rw [pathLength, partLength, lengthNat]; omega, pathBytes, nodeValid5, rfl, rfl, rfl, rfl, key5, nodeAcc5,
@@ -601,7 +572,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     have confined6 := call6.framed
     have climbed := call6.post
     clear call6
-    dsimp only [climbContract] at climbed confined6 ⊢
+    dsimp only [withHashStatics, climbContract] at climbed confined6 ⊢
     have formed6 := invoke_preserves_wellFormed _ _ _ _ _ _ _ formed5 invoked6
     have frame6 := frame5.after_owned confined6 formed6 (fresh := [(bufferAt, 842), (nodeAt, 20)])
       (fun entry member => by
@@ -648,6 +619,7 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
         rcases member with rfl | rfl
         · exact Or.inr (Or.inl (by simp [Reference.element]))
         · exact Or.inl (Nat.ne_of_lt nodeAfter))
+    have world6 := hash_world_invoke formed5 world5 invoked6
     have limit6 : m6.stackLimit = memory.stackLimit := (invoke_preserves_stackLimit _ _ _ _ _ _ _ invoked6).trans limit5
     have load9 := frame6.load 9
     obtain ⟨m7, storing9, frame7, -⟩ := frame6.store 9 (.i32 (layer + 1)) rfl
@@ -658,7 +630,8 @@ theorem verify_layer_step (rest : CIL.Program) (found : (Extracted.program ++ re
     case invariant =>
       dsimp only [layerInvariant]
       have st := ‹storeLocal m6 (.bytes CIL.LocalKind.word32 home9) _ = _›
-      refine ⟨by rw [cs]; omega, (storeLocal_stackLimit st).trans limit6, ⟨_, by rw [cs]; exact next,
+      refine ⟨by rw [cs]; omega, (storeLocal_stackLimit st).trans limit6,
+        storeLocal_preserves_static_world _ _ _ _ _ _ world6 st, ⟨_, by rw [cs]; exact next,
         storeLocal_bytes_read st (nodeNe home9 (by simp)) climbed⟩,
         storeLocal_bytes_read st (bufferNe home9 (by simp)) prefix6, storeLocal_bytes_access st bufferAcc6,
         storeLocal_bytes_access st nodeAcc6⟩
@@ -740,15 +713,16 @@ set_option maxHeartbeats 10000000 in
 theorem verify_runs (c : VerifyCall) (memory : Memory)
     (permitted : (verifyContract digestContextDescriptors).pre c memory) (rest : CIL.Program)
     (found : (Extracted.program ++ rest)[verify]? = some verifyBody)
+    (hashWorld : StaticWorldValid (hashDescriptors (Extracted.program ++ rest)) memory)
     (wdHolds : (writeDigestInputContract digestContextDescriptors).Holds (Extracted.program ++ rest) writeDigestInput)
     (splitHolds : splitDigestContract.Holds (Extracted.program ++ rest) splitDigest)
     (treeHolds : positionTreeContract.Holds (Extracted.program ++ rest) treeMethod)
     (leafHolds : positionLeafContract.Holds (Extracted.program ++ rest) leafMethod)
     (heightHolds : heightContract.Holds (Extracted.program ++ rest) heightMethod)
     (offsetHolds : layerOffsetContract.Holds (Extracted.program ++ rest) layerOffsetMethod)
-    (forsHolds : forsContract.Holds (Extracted.program ++ rest) fors)
-    (wotsHolds : wotsContract.Holds (Extracted.program ++ rest) wots)
-    (climbHolds : climbContract.Holds (Extracted.program ++ rest) climb)
+    (forsHolds : (withHashStatics (Extracted.program ++ rest) forsContract).Holds (Extracted.program ++ rest) fors)
+    (wotsHolds : (withHashStatics (Extracted.program ++ rest) wotsContract).Holds (Extracted.program ++ rest) wots)
+    (climbHolds : (withHashStatics (Extracted.program ++ rest) climbContract).Holds (Extracted.program ++ rest) climb)
     (keccakHolds : Nethermind.PQ.Hashing.keccak256Contract.Holds (Extracted.program ++ rest) 15) :
     ∃ fuel final values, invoke (Extracted.program ++ rest) fuel verify
         ((verifyContract digestContextDescriptors).args c) memory = .ok (final, values) ∧
@@ -863,6 +837,9 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   have indicesStore := storeLocal_span m3 (some ⟨.null, 0, 4, true⟩) ⟨.address indicesAt, 17, 4, true⟩ 4 true
     indicesValid rfl rfl
   simp only [verifyEntry.frame, List.set] at allocated1 allocated2 allocated3
+  have hashWorldE := enterFrame_preserves_static_world _ _ _ _ _ _ formed hashWorld enter.setup
+  have hashWorld3 := allocateStack_preserves_static_world formed2 (allocateStack_preserves_static_world formed1
+    (allocateStack_preserves_static_world enteredFormed hashWorldE allocated1) allocated2) allocated3
   have world3 : StaticWorldValid digestContextDescriptors m3 :=
     allocateStack_preserves_static_world formed2 (allocateStack_preserves_static_world formed1
       (allocateStack_preserves_static_world enteredFormed worldE allocated1) allocated2) allocated3
@@ -965,6 +942,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (fun index kind home slot entry member => by
       simp only [List.mem_singleton] at member; subst member
       exact homeApart digestAt (Nat.le_of_eq digestYoung) index kind home slot)
+  have worldW := hash_world_invoke frame3.wellFormed hashWorld3 invokedW
   have limitW : mW.stackLimit = memory.stackLimit := by
     rw [invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedW, allocateStack_stackLimit allocated3,
       allocateStack_stackLimit allocated2, allocateStack_stackLimit allocated1, frameSetup.stackLimit]
@@ -1013,7 +991,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       digestInputBytes (sig.take 20) (pk.take 20) (pk.drop 20) mBytes⟩ : Nethermind.PQ.Hashing.Keccak256Call)
     (by cil_lookup [verifyPrefixFrame]) verifyKeccakSite.call
     (by cil_checked_step_normalized [CIL.truth, digestROValid, hashValidW]) (by rfl) ?_ ?_
-  · exact ⟨formedW, digestROValid, rfl, rfl, rfl, inputLength.symm, by rw [inputLength]; exact inputRead, hashValidW,
+  · exact ⟨formedW, rounds_world worldW, digestROValid, rfl, rfl, rfl, inputLength.symm, by rw [inputLength]; exact inputRead, hashValidW,
       rfl, rfl, rfl, Nat.le_refl _, hashAccW, by rw [limitW]; exact Nat.le_trans (by decide) forsStack,
       by rw [limitW]; exact stackMax⟩
   intro mK outK callK
@@ -1082,6 +1060,9 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       exact homeApart indicesAt (by rw [digestYoung]; exact Nat.le_of_lt (Nat.lt_trans hashAfter indicesAfter))
         index kind home slot)
   obtain ⟨mI, storing4, frameI, belowI⟩ := frameS.store 4 (.i32 (leafIndex hash)) rfl
+  have worldK := hash_world_invoke formedW worldW invokedK
+  have worldS := hash_world_invoke formedK worldK invokedS
+  have worldI := storeLocal_preserves_static_world _ _ _ _ _ _ worldS storing4
   have limitS : mS.stackLimit = memory.stackLimit := by
     rw [invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedS, invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedK, limitW]
   have limitI : mI.stackLimit = memory.stackLimit := (storeLocal_stackLimit storing4).trans limitS
@@ -1178,6 +1159,9 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       rw [below5.access indicesAt (Nat.lt_of_lt_of_le indicesOldI (by rw [← fresh4]; exact Nat.le_of_lt live4))]
       exact a4
     exact write_preserves_access wC a5
+  have world4 := allocateStack_preserves_static_world frameI.wellFormed worldI allocated4
+  have world5 := allocateStack_preserves_static_world formed4 world4 allocated5
+  have worldC := world_after_write wC world5
   have limitC : mC.stackLimit = memory.stackLimit := by
     rw [write_stackLimit wC, allocateStack_stackLimit allocated5, allocateStack_stackLimit allocated4, limitI]
   -- `PositionTree(index, 0)` and `PositionLeaf(index, 0)`
@@ -1237,6 +1221,10 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     carryRead (r := indicesAt.element 4 index) (by simpa [Reference.element] using indicesE)
       (by simpa [Reference.element] using indicesOldC) (indicesC index x found)
   have indicesAccL := carryAccess indicesOldC indicesAccC
+  have worldT := hash_world_invoke frameC.wellFormed worldC invokedT
+  have worldL := hash_world_invoke frameT7.wellFormed
+    (storeLocal_preserves_static_world _ _ _ _ _ _ worldT storing7) invokedL
+  have worldL8 := storeLocal_preserves_static_world _ _ _ _ _ _ worldL storing8
   have limitL : mL8.stackLimit = memory.stackLimit := by
     rw [storeLocal_stackLimit storing8, invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedL,
       storeLocal_stackLimit storing7, invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedT, limitC]
@@ -1284,7 +1272,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
     (by cil_checked_step_normalized [CIL.truth, bufferValidL, indicesROValidL, openingValidL, nodeValidL, openingW,
       openingWr, sWidth, sReadOnly])
     (by rfl) ?_ ?_
-  · refine ⟨frameL8.wellFormed, bufferValidL, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefixL, bufferRoomL, indicesROValidL, rfl,
+  · refine ⟨worldL8, frameL8.wellFormed, bufferValidL, rfl, rfl, rfl, Nat.le_of_ble_eq_true rfl, prefixL, bufferRoomL, indicesROValidL, rfl,
       ⟨rfl, by simp [forsIndices], indicesL⟩, by simp [forsIndices], openingValidL, by rw [openingW, sWidth],
       by rw [openingWr, sReadOnly], openingAt, by dsimp only; omega, openingRead, nodeValidL, rfl, rfl, rfl, rfl, nodeAccL,
       Or.inl (Nat.ne_of_gt nodeAfter), Or.inl (Nat.ne_of_lt (Nat.lt_of_lt_of_le sOld bufferYoung)),
@@ -1301,7 +1289,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   have confinedF := callF.framed
   have forsF := callF.post
   clear callF
-  dsimp only [forsContract] at forsF confinedF ⊢
+  dsimp only [withHashStatics, forsContract] at forsF confinedF ⊢
   have formedF := invoke_preserves_wellFormed _ _ _ _ _ _ _ frameL8.wellFormed invokedF
   have frameF := frameL8.after_owned confinedF formedF (fresh := [(bufferAt, 842), (nodeAt, 20)])
     (fun entry member => by
@@ -1331,6 +1319,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       rcases member with rfl | rfl
       · exact Or.inr (Or.inl (by simp [Reference.element]))
       · exact Or.inl (Nat.ne_of_lt nodeAfter))
+  have worldF := hash_world_invoke frameL8.wellFormed worldL8 invokedF
   have limitF : mF.stackLimit = memory.stackLimit :=
     (invoke_preserves_stackLimit _ _ _ _ _ _ _ invokedF).trans limitL
   have bufferNe : ∀ home ∈ [home4, home7, home8, home9, home10], bufferAt.allocation ≠ home.allocation :=
@@ -1343,7 +1332,7 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
   refine loop_terminates_then
     (layerHeader memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8 home9
       home10 (leafIndex hash))
-    (layerInvariant memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
+    (layerInvariant rest memory publicKey message signature p digestAt hashAt indicesAt bufferAt nodeAt home4 home7 home8
       home9 home10 pk sig hash)
     (fun s => 3 - s.values.2.2.1.toNat) (fun outer => ?_)
     (fun s inv recurse => verify_layer_step rest found treeHolds leafHolds heightHolds offsetHolds wotsHolds climbHolds
@@ -1358,12 +1347,13 @@ theorem verify_runs (c : VerifyCall) (memory : Memory)
       dsimp only [layerInvariant]
       have st := ‹storeLocal mF (.bytes CIL.LocalKind.word32 home9) _ = _›
       exact ⟨by decide, (storeLocal_stackLimit st).trans limitF,
+        storeLocal_preserves_static_world _ _ _ _ _ _ worldF st,
         ⟨_, rfl, storeLocal_bytes_read st (nodeNe home9 (by simp)) forsF⟩,
         storeLocal_bytes_read st (bufferNe home9 (by simp)) prefixF, storeLocal_bytes_access st bufferAccF,
         storeLocal_bytes_access st nodeAccF⟩
 
 theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
-    (fun linked => (verifyContract digestContextDescriptors).Holds linked verify) := by
+    (fun linked => (withHashStatics linked (verifyContract digestContextDescriptors)).Holds linked verify) := by
   rintro linked ⟨rest, rfl⟩ keccak
   have forsHolds := fors_holds _ ⟨rest, rfl⟩ keccak
   have wotsHolds := wots_holds _ ⟨rest, rfl⟩ keccak
@@ -1377,9 +1367,9 @@ theorem correctness : HoldsGiven Extracted.program Extracted.ImportsHold
   have keccakHolds : Nethermind.PQ.Hashing.keccak256Contract.Holds (Extracted.program ++ rest) 15 := keccak
   have found : (Extracted.program ++ rest)[verify]? = some verifyBody := by
     rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp verify.found).1]; exact verify.found
-  intro c memory permitted
+  rintro c memory ⟨hashWorld, permitted⟩
   obtain ⟨fuel, final, values, ran, framed, out, rfl, post⟩ :=
-    verify_runs c memory permitted rest found wdHolds splitHolds treeHolds leafHolds heightHolds offsetHolds forsHolds
+    verify_runs c memory permitted rest found hashWorld wdHolds splitHolds treeHolds leafHolds heightHolds offsetHolds forsHolds
       wotsHolds climbHolds keccakHolds
   exact MethodContract.Holds.intro final out ⟨fuel, ran⟩ framed post
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Fails if a file under the given paths differs from the commit, is untracked or is deleted.
 set -euo pipefail
-changes=$(git status --porcelain --untracked-files=all -- "$@")
-if [[ -n "$changes" ]]; then
-  echo "Files under $* do not match the commit:" >&2
-  echo "$changes" >&2
-  git diff -- "$@" >&2
+git diff --exit-code HEAD -- "$@"
+# Regeneration can recreate a missing tracked artifact under an ignore rule.
+untracked=$(git ls-files --others -- "$@")
+if [[ -n "$untracked" ]]; then
+  echo "Files under $* are missing from the commit:" >&2
+  echo "$untracked" >&2
   exit 1
 fi
