@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Nethermind.PQ.Ethereum.LeanSphincs;
 using static Nethermind.PQ.Ethereum.LeanSphincs.LeanSphincsN18Core;
 
@@ -152,11 +153,20 @@ internal static class LeanSphincsN18Tests
 
         byte[] high = Vector("highSignature"), highKey = Vector("highPublicKey");
         byte[] sum341 = (byte[])high.Clone();
-        Vector("sum341Wots").CopyTo(sum341, LayerOffset(1));
+        byte[] wots = Vector("sum341Wots");
+        Check.Equal("9d540f64cc56f61e7d3b02a3093a1bff8369254225b7c3576ae67c8830368710",
+            Convert.ToHexStringLower(SHA256.HashData(wots)), "sum341Wots");
+        wots.CopyTo(sum341, LayerOffset(1));
         Check.True(!LeanSphincsN18.Verify(highKey, Message, sum341), "digit sum 341");
         Check.True(!LeanSphincsN18.Verify(highKey, Message, high[..^1]), "a byte short");
         Check.True(!LeanSphincsN18.Verify(highKey, Message, [.. high, 0]), "a byte long");
-        Check.True(!LeanSphincsN18.Verify(Vector("rootBitPublicKey"), Message, Vector("rootBitSignature")), "root one bit away");
+
+        byte[] rootBitKey = Vector("rootBitPublicKey"), rootBitSignature = Vector("rootBitSignature");
+        highKey[^1] ^= 1;
+        Check.Equal(highKey.AsSpan(), rootBitKey, "rootBitPublicKey differs only in the last bit");
+        Check.Equal("19e7e49ccd068a753a0e5ac1fed966ec3f2c576628009646df438964ddc4bd48",
+            Convert.ToHexStringLower(SHA256.HashData(rootBitSignature)), "rootBitSignature");
+        Check.True(!LeanSphincsN18.Verify(rootBitKey, Message, rootBitSignature), "root one bit away");
 
         Random random = new(36);
         int[] starts = [0, N, LayerOffset(0), LayerOffset(1), LayerOffset(2), LeanSphincsN18.SignatureSize];
