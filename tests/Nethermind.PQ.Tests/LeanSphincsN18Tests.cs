@@ -29,6 +29,7 @@ internal static class LeanSphincsN18Tests
         KeyGenerationParts();
         SpecVectors();
         PythonVector();
+        SolidityCases();
         Rejections();
         Failures();
         Parallelism();
@@ -130,6 +131,22 @@ internal static class LeanSphincsN18Tests
 
         Check.True(LeanSphincsN18.Verify(Vector("highPublicKey"), Message, Vector("highSignature")), "top leaf 2^18 - 1 verifies");
         Check.True(LeanSphincsN18.Verify(Vector("counterPublicKey"), Vector("counterMessage"), Vector("counterSignature")), "WOTS counter fedcc3cc verifies");
+    }
+
+    private static void SolidityCases()
+    {
+        const int size = 2 * N + MessageSize + SignatureSize;
+        byte[] data = Check.ReadVerifiedData("LeanSphincsN18Solidity.bin",
+            "d176f7b9f74a0eb986cd684395de713c4e038b83f002b7d339263d5f2b7919c4");
+        Check.Equal(35 * size, data.Length);
+        for (int i = 0; i < 35; i++)
+        {
+            ReadOnlySpan<byte> record = data.AsSpan(i * size, size);
+            ReadOnlySpan<byte> key = record[..(2 * N)];
+            ReadOnlySpan<byte> message = record.Slice(2 * N, MessageSize);
+            ReadOnlySpan<byte> signature = record[(2 * N + MessageSize)..];
+            Check.Equal(i < 10, LeanSphincsN18.Verify(key, message, signature), $"Solidity case {i}");
+        }
     }
 
     /// <summary>A key and a signature of evm/sphincs.py: the seed 0^32, the standard profile, the message 00 … 23.</summary>

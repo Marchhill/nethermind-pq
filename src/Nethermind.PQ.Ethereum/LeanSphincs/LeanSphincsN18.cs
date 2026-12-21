@@ -14,7 +14,7 @@ public enum LeanSphincsN18Profile
 }
 
 /// <summary>
-/// leanSPHINCS as specified by ethereum/lean-sphincs (formal/Scheme/Spec.lean at commit 164608f): the stateless
+/// leanSPHINCS as specified by ethereum/lean-sphincs (formal/Scheme/Spec.lean at commit e03316d): the stateless
 /// hash-based signature with the structure of SLH-DSA (FORS under a hypertree) on Keccak-256 and SHAKE256, with
 /// WOTS+C one-time keys, n = 18, layers of heights 5, 5 and 18 (bottom first), FORS with k = 16 trees of height 10 and
 /// WOTS+C with 36 chains of 16 positions whose digits sum to 340. Messages are 36 bytes.
