@@ -140,7 +140,7 @@ internal static class LeanSphincsN20Vector
         return valid;
     }
 
-    /// <summary>Returns the lanes that meet the digit target at all three layers. Only those roots may be compared.</summary>
+    /// <summary>Returns the lanes that meet the digit target at all three layers. Only those lanes can contribute to the final verdict.</summary>
     /// <remarks>The buffer holds eight 32-byte digests, then the packed 20-byte roots.</remarks>
     internal static int RecoverRoots(ReadOnlySpan<byte> keys, ReadOnlySpan<byte> messages, int stride,
         ReadOnlySpan<byte> signatures, int count, Span<byte> nodes)
