@@ -21,7 +21,7 @@ The repository builds two packages:
 | Lamport, WOTS, WOTS+, target-sum WOTS, HORS, FORS, Merkle tree | the textbook constructions, on one tweakable hash (Keccak-256) | | | `Nethermind.PQ.Primitives` |
 | leanXMSS | draft of November 2026: Keccak-256, 2^32 one-time keys in two layers, WOTS+C | 32 B | 2,404 B | `Nethermind.PQ.Ethereum.LeanXmss` |
 | leanSPHINCS | draft of November 2026: Keccak-256, stateless, 2^30 signatures | 32 B | 7,740 B | `Nethermind.PQ.Ethereum.LeanSphincs` |
-| leanSPHINCS (n = 20) | [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs) at b8baf1b: Keccak-256 and SHAKE256, stateless, 130,687 or 33,981,680 signing requests per key (two profiles) | 40 B | 6,772 B | `Nethermind.PQ.Ethereum.LeanSphincs` (`LeanSphincsN20`) |
+| leanSPHINCS (n = 20) | [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs) at d06a1ad: Keccak-256 and SHAKE256, stateless, 130,687 or 33,981,680 signing requests per key (two profiles) | 40 B | 6,772 B | `Nethermind.PQ.Ethereum.LeanSphincs` (`LeanSphincsN20`) |
 | leanSig | lean consensus specification: Poseidon1 over KoalaBear, generalised XMSS, lifetime 2^32 | 52 B | 2,536 B | `Nethermind.PQ.Ethereum.LeanSig` |
 
 The hash engines are public as well (`Nethermind.PQ.Hashing`): `Keccak`, `KeccakF1600`, `Sha256`, `Sha512`.
