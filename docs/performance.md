@@ -156,7 +156,16 @@ The other column is the Rust reference implementation of the scheme (leanVM, `cr
 
 The reference also hashes eight states at a time with AVX-512, and it has no batch verification; the last row compares a signature in a batch here with a single verification there. The floor is the hash count multiplied by the kernel time: a tree is 13.9 million hashes, which is 264 ms at 19 ns each; a verification is 186 hashes, 3.5 µs when every state of every call is used, which the batch nearly reaches.
 
-## leanSPHINCS
+## leanSPHINCS n = 20
+
+The Standard profile benchmark uses 64 different messages and checks every signature before timing.
+On a Ryzen 9 9950X3D, Windows x64, .NET 11.0.1 Release with AVX-512, a short run measured 19.54 ms
+for key generation and 3.38 ms per signature (mean of 64) on one thread. Verification took 151.7 µs
+with the scalar reference and 46.5 µs with `LeanSphincsN20.Verify`. A `VerifyBatch` call on 64 signatures
+took 2.10 ms on one thread (32.8 µs per signature) and 0.58 ms with a limit of 12 threads. The benchmark
+prints the time for the whole batch. These timings exclude the transaction envelope and gas accounting.
+
+## Earlier leanSPHINCS n = 16
 
 The other column is the Rust reference implementation (leanVM, `crates/lean_sphincs`, the same commit), with the same seed and the same 64 messages.
 

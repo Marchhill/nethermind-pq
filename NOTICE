@@ -90,6 +90,13 @@ Test data taken from other projects (tests only, not part of the packages):
   (https://github.com/NethermindEth/lean-bindings, MIT License, directory
   src/bindings/Nethermind.Crypto.Lean/testing/lean-vectors, commit
   8dbfc66e4bf0dd7723e531e62bc316c2f416eb53), unchanged.
+- Data/LeanSphincsN20Vectors.txt contains the known answers from
+  formal/Tests/Spec.lean, a zero-seed key and signature produced by
+  evm/sphincs.py and the full-width WOTS counter case. Data/LeanSphincsN20Solidity.bin
+  contains the 37 verification cases from evm/test/LeanSphincs.t.sol
+  in https://github.com/ethereum/lean-sphincs, MIT or Apache-2.0, commit
+  d06a1ad1e1173ff2a8fcdcfd7233e633ab85423f. The script
+  scripts/extract-lean-sphincs-vectors.py assembles both fixtures.
 
 The tests and benchmarks use BouncyCastle.Cryptography from NuGet and, when
 it is present on the machine, the libcrypto of OpenSSL. The tests also use
