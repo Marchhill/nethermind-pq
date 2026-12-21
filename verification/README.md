@@ -115,10 +115,13 @@ dotnet run --file check-gates.cs
 
 A cold `leancil gates` first builds LeanCIL's certified library. [CI](../.github/workflows/verification.yml) records
 the proved assembly SHA-256 in each `verified.json`. [check-gates.cs](check-gates.cs) checks the build, scalar
-production results and proof records, then compares gate names, methods, assumptions and Lean's printed statements
-and axioms with [expected-gates.txt](expected-gates.txt). Review any difference against
-`artifacts/gate-statements.txt` before updating the expected file. A statement can reference a named contract.
-Review changes to the contract definition even when the printed statement stays the same.
+production results and proof records against [expected-gates.txt](expected-gates.txt). Each gate pins its name,
+method, assumptions, printed statement, axioms and the SHA-256 of `statementIdentity.term` serialized as compact
+UTF-8 JSON by System.Text.Json. A missing term fails the check.
+
+LeanCIL expands definitions local to the proof module, including `verifyContract`. Its argument type `VerifyCall`
+lives in the imported `Contracts` module so the term can be recorded. Imported definitions remain references.
+Review those definitions and the diff against `artifacts/gate-statements.txt` before updating the expected file.
 
 CI packs both projects in an isolated output directory. [check-packages.cs](check-packages.cs) compares the
 static method signatures, locals and IL of the scalar core, public API and Keccak with the copies in the
