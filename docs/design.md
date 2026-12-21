@@ -156,11 +156,14 @@ starting value is a hash output that reveals nothing), and the chain positions (
 
 ## leanSPHINCS
 
-Both `LeanSphincsN20.Verify` and `VerifyBatch` use the scalar reference when the Keccak vector width is one.
+`LeanSphincsN20.Verify` and `VerifyBatch` select the scalar reference when the Keccak vector width is one.
+Use `LeanSphincsN20.VerifyScalar` to call it explicitly on any machine.
 With vectors, a single verification hashes eight FORS trees at a time and groups WOTS chains by step.
 A full batch group uses one signature per lane for the trees and packs active chains across all eight signatures.
 The batch takes concatenated keys and signatures and either one shared message or one message per result.
 Each of the 37 Solidity cases runs through the reference, the public verifier and each batch lane.
+
+### Earlier leanVM draft (n = 16)
 
 The stateless scheme of the draft *leanSPHINCS*: a hypertree of three layers (heights 8, 8 and 10) over a FORS+C
 few-time signature with 24 trees of height 10, WOTS+C with 64 chains of four positions, 16-byte values, Keccak-256;
