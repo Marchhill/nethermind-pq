@@ -268,6 +268,8 @@ internal static class LeanVmTests
         Transcript transcript = new(vm, guest.FiatShamirIv, publicInput);
         Expect(LeanVmVerifierError.BytecodeValue, () => LeanVmVerifier.VerifyExecution(transcript, changedProgram, publicInput), "a program with other values");
         Execution(LeanVmVerifierError.BytecodeShare, Flipped(transcript.StreamOffset - 1), openings, "the bytecode value changed");
+        // The last of the three scalars for the first Keccak layer in the root fixture.
+        Execution(LeanVmVerifierError.KeccakLayer, Flipped(909), openings, "the first Keccak layer's third value changed");
         // Found by changing each element of the fixture in turn: the KECCAK GKR's committed output word.
         Execution(LeanVmVerifierError.KeccakOutputOpening, Flipped(KeccakOutputWord), openings, "the committed Keccak output word changed");
         Execution(LeanVmVerifierError.WhirTerminal, Flipped(stream.Length - 1), openings, "the final sumcheck's last element changed");
