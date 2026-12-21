@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes tests/Nethermind.PQ.Tests/Data/LeanSphincsN18Vectors.txt from the Lean, Python and Solidity vectors of
-ethereum/lean-sphincs at e03316d, one `name = hex` line each.
+ethereum/lean-sphincs at e03316d, and LeanSphincsN18Solidity.bin with the Solidity cases.
 
     python3 scripts/extract-lean-sphincs-vectors.py <lean-sphincs checkout> <zero-seed vector file>
 
@@ -35,13 +35,31 @@ if not re.fullmatch(r"[0-9a-fA-F]{72}", pk) or not re.fullmatch(r"[0-9a-fA-F]{11
     sys.exit("Expected a 36-byte public key and 5,646-byte signature in hex.")
 out += [("zeroPublicKey", pk), ("zeroSignature", sig)]
 solidity = open(os.path.join(sys.argv[1], "evm", "test", "LeanSphincs.t.sol"), encoding="utf-8").read()
-counter = re.search(
-    r'check\("python_counter_fedcc3cc", 0x([0-9a-f]{36})0{28}, 0x([0-9a-f]{36})0{28}, '
-    r'0x([0-9a-f]{64}), 0x([0-9a-f]{8})0{56},\s+hex"([0-9a-f]{11292})"\)', solidity)
-if not counter or counter[5][2 * 3186:2 * 3190] != "fedcc3cc":
+# Fixed-width records, with the ten accepted cases first. Pin the complete file in the tests.
+accepted, rejected = [], []
+counter = None
+for name, body in re.findall(r'function test_python_(\w+)\(\).*?\{(.*?)\}', solidity, re.S):
+    p, root, m0, m1, signature = re.findall(r'(?:0x|hex")([0-9a-f]{64,})', body)
+    key, message = p[:36] + root[:36], m0 + m1[:8]
+    if (len(key), len(message), len(signature)) != (72, 72, 11292):
+        sys.exit(f"Wrong field length for {name}.")
+    record = bytes.fromhex(key + message + signature)
+    if 'refused(' in body:
+        rejected.append(record)
+    elif 'check(' in body:
+        accepted.append(record)
+        if name == "counter_fedcc3cc":
+            counter = key, message, signature
+    else:
+        sys.exit(f"Unknown verdict for {name}.")
+if (len(accepted), len(rejected)) != (10, 25):
+    sys.exit("Unexpected Solidity vector count.")
+if not counter or counter[2][2 * 3186:2 * 3190] != "fedcc3cc":
     sys.exit("Expected the Solidity vector with WOTS counter fedcc3cc.")
-out += [("counterPublicKey", counter[1] + counter[2]), ("counterMessage", counter[3] + counter[4]), ("counterSignature", counter[5])]
+out += [("counterPublicKey", counter[0]), ("counterMessage", counter[1]), ("counterSignature", counter[2])]
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "Nethermind.PQ.Tests", "Data", "LeanSphincsN18Vectors.txt")
+with open(os.path.join(os.path.dirname(path), "LeanSphincsN18Solidity.bin"), "wb") as f:
+    f.write(b"".join(accepted + rejected))
 with open(path, "w") as f:
     for name, value in out:
         f.write(f"{name} = {value}\n")
